@@ -1,30 +1,34 @@
 module climate_matrix
-
-! ===== Preamble =====
-! ====================
+  ! ===========================
+  ! == Climate matrix
+  ! ===========================
+  ! Climate matrix with warm + cold snapshots, forced with CO2 
+  ! (from record or from inverse routine) from Berends et al., 2018
+  ! Generalised for different timeframes, L.B. Stap (2021)
 
   use precisions                                             , only: dp
   use mpi_basic                                              , only: par, sync
-  use call_stack_and_comp_time_tracking                  , only: crash, init_routine, finalise_routine
+  use call_stack_and_comp_time_tracking                      , only: crash, init_routine, finalise_routine
   use model_configuration                                    , only: C
   use parameters
   use mpi_f08, only: MPI_ALLREDUCE, MPI_IN_PLACE, MPI_DOUBLE_PRECISION, MPI_SUM, MPI_COMM_WORLD, MPI_INTEGER
   use mesh_basic                                             , only: type_mesh
-  use ice_model_data, only: atype_ice_model_data
-  use ice_geometry_model_data, only: atype_ice_geometry_model_data
-  use ice_model_main, only: type_ice_model
-  use xy_grid_basic, only: type_xy_grid
+  use ice_model_data                                         , only: atype_ice_model_data
+  use ice_geometry_model_data                                , only: atype_ice_geometry_model_data
+  use ice_model_main                                         , only: type_ice_model
+  use xy_grid_basic                                          , only: type_xy_grid
   use climate_model_types                                    , only: type_climate_model, type_climate_model_matrix, type_climate_model_snapshot_deprecated
   use global_forcing_types                                   , only: type_global_forcing
-  use SMB_model, only: atype_SMB_model
-  use SMB_IMAU_ITM, only: type_SMB_model_IMAU_ITM
-  use climate_realistic                                      , only: initialise_climate_model_realistic, initialise_insolation_forcing, remap_insolation
+  use SMB_model                                              , only: atype_SMB_model
+  use SMB_IMAU_ITM                                           , only: type_SMB_model_IMAU_ITM
   use reallocate_mod                                         , only: reallocate_bounds
   use netcdf_io_main
-  use mesh_data_smoothing, only: smooth_Gaussian
+  use mesh_data_smoothing                                    , only: smooth_Gaussian
   use climate_model_utilities                                , only: allocate_climate_snapshot, read_climate_snapshot, adapt_precip_CC, adapt_precip_Roe, get_insolation_at_time
-  use assertions_basic, only: assert
-  use reference_geometry_types, only: type_reference_geometry
+  use assertions_basic                                       , only: assert
+  use reference_geometry_types                               , only: type_reference_geometry
+  use climate_model_basic                                    , only: atype_climate_model
+  use series_utilities                                       , only: update_timeframes_from_record, interpolate_value_from_forcing_record
 
  implicit none
 
@@ -36,11 +40,10 @@ module climate_matrix
 
 contains
 
-! == Climate matrix
-! ===========================
 
-  ! Climate matrix with warm + cold snapshots, forced with CO2 (from record or from inverse routine) from Berends et al., 2018
-  ! Generalised for different timeframes, L.B. Stap (2021)
+  ! ====================================
+  ! Main routines
+  ! ====================================
   subroutine run_climate_model_matrix( mesh, grid, geom, SMB, climate, region_name, time, forcing)
     ! Use CO2 (either prescribed or inversely modelled) to force the 2-snapshot (PI-LGM) climate matrix (Berends et al., 2018)
 
@@ -100,6 +103,7 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine run_climate_model_matrix
+  
   subroutine run_climate_model_matrix_temperature( mesh, grid, geom, IMAU_ITM, climate, region_name, forcing)
     ! The (CO2 + absorbed insolation)-based matrix interpolation for temperature, from Berends et al. (2018)
 
@@ -204,6 +208,7 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine run_climate_model_matrix_temperature
+  
   subroutine weighting_fields_matrix_temperature( climate, mesh, grid, region_name, w_CO2, w_tot)
     ! In/output variables:
     type(type_mesh),                          intent(in)    :: mesh
@@ -287,6 +292,7 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine weighting_fields_matrix_temperature
+  
   subroutine run_climate_model_matrix_precipitation( mesh, grid, geom, climate, region_name, forcing)
     ! The (CO2 + ice geometry)-based matrix interpolation for precipitation, from Berends et al. (2018)
     ! For NAM and EAS, this is based on local ice geometry and uses the Roe&Lindzen precipitation model for downscaling.
@@ -366,6 +372,10 @@ contains
 
   end subroutine run_climate_model_matrix_precipitation
 
+
+  ! ====================================
+  ! Private matrix-related routines
+  ! ====================================
   subroutine weighting_fields_matrix_precipitation( climate, mesh, grid, geom, region_name, forcing, w_tot, w_warm, w_cold)
     ! In/output variables
     type(type_mesh),                         intent(in)    :: mesh
@@ -560,6 +570,7 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine initialise_matrix_calc_GCM_bias
+  
   subroutine initialise_matrix_apply_bias_correction( mesh, snapshot, bias_T2m, bias_Precip)
     ! Apply a bias correction to this (GCM) snapshot
 
@@ -589,6 +600,7 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine initialise_matrix_apply_bias_correction
+  
   subroutine initialise_matrix_calc_spatially_variable_lapserate( mesh, grid_smooth, snapshot_PI, snapshot)
     ! Calculate the spatially variable lapse-rate (for non-PI GCM climates; see Berends et al., 2018)
     ! Only meaningful for climates where there is ice (LGM, M2_Medium, M2_Large),
@@ -688,6 +700,7 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_regional_avrg_temperature_outside_icesheet
+  
   subroutine calc_lapse_rate_over_ice(mesh, snapshot, snapshot_PI, dT_mean_nonice, mask_calc_lambda, lambda_mean_ice)
     ! In/output variables:
     type(type_mesh),                       intent(in)    :: mesh
@@ -990,5 +1003,8 @@ contains
 
   end subroutine remap_climate_matrix_snapshot
 
+  ! ====================================
+  ! Insolation
+  ! ====================================
 
 end module climate_matrix

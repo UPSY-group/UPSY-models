@@ -13,6 +13,7 @@ MODULE climate_model_types
   use climate_snapshot_plus_uniform_deltaT, only: type_climate_model_snapshot_plus_uniform_deltaT
   use climate_snapshot_plus_transient_deltaT, only: type_climate_model_snapshot_plus_transient_deltaT
   use climate_snapshot_plus_anomalies,        only: type_climate_model_snapshot_plus_anomalies
+  use climate_matrix,                         only: type_climate_model_matrix
   IMPLICIT NONE
 
 ! ===== Types =====
@@ -112,29 +113,29 @@ MODULE climate_model_types
 
   ! END TYPE type_climate_model_snapshot_plus_anomalies
 
-  TYPE type_climate_model_matrix
-    ! The "matrix" climate model option: three GCM snapshots (warm, cold, and PI), and a PD reanalysis snapshot to use for bias correction
+  ! TYPE type_climate_model_matrix
+  !   ! The "matrix" climate model option: three GCM snapshots (warm, cold, and PI), and a PD reanalysis snapshot to use for bias correction
 
-    ! The three GCM snapshots
-    TYPE(type_climate_model_snapshot_deprecated)             :: GCM_PI
-    TYPE(type_climate_model_snapshot_deprecated)             :: GCM_warm
-    TYPE(type_climate_model_snapshot_deprecated)             :: GCM_cold
+  !   ! The three GCM snapshots
+  !   TYPE(type_climate_model_snapshot_deprecated)             :: GCM_PI
+  !   TYPE(type_climate_model_snapshot_deprecated)             :: GCM_warm
+  !   TYPE(type_climate_model_snapshot_deprecated)             :: GCM_cold
 
-    ! The present-day climate
-    TYPE(type_climate_model_snapshot_deprecated)             :: PD_obs
+  !   ! The present-day climate
+  !   TYPE(type_climate_model_snapshot_deprecated)             :: PD_obs
 
-    ! GCM bias
-    REAL(dp), DIMENSION(:,:), ALLOCATABLE     :: GCM_bias_T2m
-    REAL(dp), DIMENSION(:,:), ALLOCATABLE     :: GCM_bias_Precip
-    REAL(dp), DIMENSION(:  ), ALLOCATABLE     :: GCM_bias_Hs
-    REAL(dp), DIMENSION(:,:), ALLOCATABLE     :: GCM_bias_Wind_LR
-    REAL(dp), DIMENSION(:,:), ALLOCATABLE     :: GCM_bias_Wind_DU
-    !    INTEGER :: wGCM_bias_T2m, wGCM_bias_Precip, wGCM_bias_Hs, wGCM_bias_Wind_LR, wGCM_bias_Wind_DU
+  !   ! GCM bias
+  !   REAL(dp), DIMENSION(:,:), ALLOCATABLE     :: GCM_bias_T2m
+  !   REAL(dp), DIMENSION(:,:), ALLOCATABLE     :: GCM_bias_Precip
+  !   REAL(dp), DIMENSION(:  ), ALLOCATABLE     :: GCM_bias_Hs
+  !   REAL(dp), DIMENSION(:,:), ALLOCATABLE     :: GCM_bias_Wind_LR
+  !   REAL(dp), DIMENSION(:,:), ALLOCATABLE     :: GCM_bias_Wind_DU
+  !   !    INTEGER :: wGCM_bias_T2m, wGCM_bias_Precip, wGCM_bias_Hs, wGCM_bias_Wind_LR, wGCM_bias_Wind_DU
 
-   ! Total yearly absorbed insolation, used in the climate matrix for interpolation
-    REAL(dp), DIMENSION(:  ), ALLOCATABLE     :: I_abs
+  !  ! Total yearly absorbed insolation, used in the climate matrix for interpolation
+  !   REAL(dp), DIMENSION(:  ), ALLOCATABLE     :: I_abs
 
-  END TYPE type_climate_model_matrix
+  ! END TYPE type_climate_model_matrix
 
   TYPE type_climate_model
     ! The climate model data structure.

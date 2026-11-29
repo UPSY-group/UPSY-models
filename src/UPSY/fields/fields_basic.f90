@@ -20,6 +20,7 @@ module fields_basic
   use mpi_distributed_shared_memory, only: hybrid_to_dist, dist_to_hybrid
   use reallocate_dist_shared_mod, only: reallocate_dist_shared
   use checksum_mod, only: checksum
+  use remapping_basic, only: remap_and_reallocate
 
   implicit none
 

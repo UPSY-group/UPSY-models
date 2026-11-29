@@ -211,21 +211,21 @@ contains
       name      = 'Hi', &
       long_name = 'Ice thickness', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Hb, self%wHb, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'Hb', &
       long_name = 'Bedrock elevation', &
       units     = 'm w.r.t. PD sea level', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%SL, self%wSL, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'SL', &
       long_name = 'Geoid elevation', &
       units     = 'm w.r.t. PD sea level', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Derived ice geometry variables
     call self%create_field( self%Hs, self%wHs, &
@@ -233,42 +233,42 @@ contains
       name      = 'Hs', &
       long_name = 'Ice surface elevation', &
       units     = 'm w.r.t. PD sea level', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Hib, self%wHib, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'Hib', &
       long_name = 'Ice base elevation', &
       units     = 'm w.r.t. PD sea level', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%TAF, self%wTAF, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'TAF', &
       long_name = 'Ice thickness above floatation', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Hi_eff, self%wHi_eff, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'Hi_eff', &
       long_name = 'Effective ice thickness', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Hs_slope, self%wHs_slope, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'Hs_slope', &
       long_name = 'Absolute surface gradient', &
       units     = '-', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Ho, self%wHo, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'Ho', &
       long_name = 'Depth of ocean column adjacent to the ice front', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Horizontal derivatives
     call self%create_field( self%dHib_dx_b, self%wdHib_dx_b, &
@@ -276,14 +276,14 @@ contains
       name      = 'dHib_dx_b', &
       long_name = 'Horizontal derivative in x-direction of ice draft on b-grid', &
       units     = '-', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%dHib_dy_b, self%wdHib_dy_b, &
       self%mesh, Arakawa_grid%b(), &
       name      = 'dHib_dy_b', &
       long_name = 'Horizontal derivative in y-direction of ice draft on b-grid', &
       units     = '-', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Sub-grid bedrock cumulative density functions (CDFs)
     call self%create_field( self%bedrock_cdf, self%wbedrock_cdf, &
@@ -291,14 +291,14 @@ contains
       name      = 'bedrock_cdf', &
       long_name = 'Bedrock CDF of vertices', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%bedrock_cdf_b, self%wbedrock_cdf_b, &
       self%mesh, Arakawa_grid%b(), third_dimension%bedrock_CDF( C%subgrid_bedrock_cdf_nbins), &
       name      = 'bedrock_cdf_b', &
       long_name = 'Bedrock CDF of triangles', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Area fractions
     call self%create_field( self%fraction_gr, self%wfraction_gr, &
@@ -306,21 +306,21 @@ contains
       name      = 'fraction_gr', &
       long_name = 'Grounded area fractions of vertices', &
       units     = '0-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%fraction_gr_b, self%wfraction_gr_b, &
       self%mesh, Arakawa_grid%b(), &
       name      = 'fraction_gr_b', &
       long_name = 'Grounded area fractions of triangles', &
       units     = '0-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%fraction_margin, self%wfraction_margin, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'fraction_margin', &
       long_name = 'Ice-covered area fractions of ice margins', &
       units     = '0-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Ice masks
     call self%create_field( self%mask_icefree_land, self%wmask_icefree_land, &
@@ -328,77 +328,77 @@ contains
       name      = 'mask_icefree_land', &
       long_name = 'Mask indicating ice-free land', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%mask_icefree_ocean, self%wmask_icefree_ocean, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'mask_icefree_ocean', &
       long_name = 'Mask indicating ice-free ocean', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%mask_grounded_ice, self%wmask_grounded_ice, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'mask_grounded_ice', &
       long_name = 'Mask indicating grounded ice', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%mask_floating_ice, self%wmask_floating_ice, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'mask_floating_ice', &
       long_name = 'Mask indicating floating ice', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%mask_margin, self%wmask_margin, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'mask_margin', &
       long_name = 'Mask indicating ice next to ice-free', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%mask_gl_gr, self%wmask_gl_gr, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'mask_gl_gr', &
       long_name = 'Mask indicating grounded side of grounding line', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%mask_gl_fl, self%wmask_gl_fl, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'mask_gl_fl', &
       long_name = 'Mask indicating floating side of grounding line', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%mask_cf_gr, self%wmask_cf_gr, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'mask_cf_gr', &
       long_name = 'Mask indicating grounded calving front', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%mask_cf_fl, self%wmask_cf_fl, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'mask_cf_fl', &
       long_name = 'Mask indicating floating calving front', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%mask_coastline, self%wmask_coastline, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'mask_coastline', &
       long_name = 'Mask indicating ice-free land next to ice-free ocean', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%mask, self%wmask, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'mask', &
       long_name = 'General mask', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Remove routine from call stack
     call finalise_routine( routine_name, n_extra_MPI_windows_expected = 27)

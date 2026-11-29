@@ -19,6 +19,7 @@ module ut_fields_create_field
   use mesh_dummy_meshes, only: initialise_dummy_mesh_5
   use mesh_refinement_basic, only: refine_mesh_uniform
   use mesh_secondary, only: calc_all_secondary_mesh_data
+  use remapping_methods, only: remapping_method
 
   implicit none
 
@@ -128,7 +129,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -172,7 +173,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -226,7 +227,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -281,7 +282,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -375,7 +376,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -419,7 +420,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -473,7 +474,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -528,7 +529,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -622,7 +623,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -666,7 +667,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -720,7 +721,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -775,7 +776,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -869,7 +870,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -913,7 +914,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -967,7 +968,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -1022,7 +1023,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -1116,7 +1117,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -1160,7 +1161,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -1214,7 +1215,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -1269,7 +1270,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -1363,7 +1364,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -1407,7 +1408,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -1461,7 +1462,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -1516,7 +1517,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -1610,7 +1611,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -1654,7 +1655,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -1708,7 +1709,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -1763,7 +1764,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -1857,7 +1858,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -1901,7 +1902,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -1955,7 +1956,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2010,7 +2011,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2104,7 +2105,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2148,7 +2149,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2202,7 +2203,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2257,7 +2258,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2351,7 +2352,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2395,7 +2396,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2449,7 +2450,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2504,7 +2505,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2598,7 +2599,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2642,7 +2643,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2696,7 +2697,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2751,7 +2752,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2845,7 +2846,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2889,7 +2890,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2943,7 +2944,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 
@@ -2998,7 +2999,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     i = flds_reg%find( name)
 

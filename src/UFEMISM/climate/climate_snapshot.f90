@@ -6,7 +6,7 @@ module climate_snapshot
   ! ====================
 
   use precisions,                        only: dp
-  use upsy_main,                         only: upsy
+  use UPSY_main, only: UPSY
   use mpi_basic,                         only: par, sync
   use call_stack_and_comp_time_tracking, only: crash, init_routine, finalise_routine, warning
   use model_configuration,               only: C
@@ -49,7 +49,7 @@ module climate_snapshot
         real(dp), dimension(:,:), contiguous, pointer :: Wind_LR         => null()   ! [m s^-1]     10m wind velocity in x-direction
         real(dp), dimension(:,:), contiguous, pointer :: Wind_DU         => null()   ! [m s^-1]     10m wind velocity in y-direction
         type(MPI_WIN) :: wWind_LR, wWind_DU
-        
+
         ! Region-specific info
         character(len=1024)                           :: filename_climate_snapshot
         logical                                       :: do_lapse_rate_corrections
@@ -67,7 +67,7 @@ module climate_snapshot
         ! Reference absorbed insolation (for GCM snapshots), or insolation at model time for the applied climate
         real(dp), dimension(:,:),   allocatable       :: Albedo  ! Monthly mean surface albedo (calculated using our own SMB scheme for consistency)
         real(dp), dimension(:  ),   allocatable       :: I_abs   ! Total yearly absorbed insolation, used in the climate matrix for interpolation
-        
+
         contains
 
           procedure, public :: allocate_climate_model   => climate_model_snapshot_allocate
@@ -84,7 +84,7 @@ module climate_snapshot
           procedure, private :: update_insolation_timeframes_from_file
 
     end type type_climate_model_snapshot
-  
+
 
 contains
 
@@ -107,56 +107,56 @@ contains
       name      = 'T2m_baseline', &
       long_name = 'Baseline monthly mean 2-m air temperature', &
       units     = 'K', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Precip_baseline, self%wPrecip_baseline, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Precip_baseline', &
       long_name = 'Baseline monthly total precipitation', &
       units     = 'm.w.e. month^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Hs_baseline, self%wHs_baseline, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'Hs_baseline', &
       long_name = 'Baseline Surface elevation', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Q_TOA, self%wQ_TOA, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Q_TOA', &
       long_name = 'Monthly insolation', &
       units     = 'W m^-2', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%ins_Q_TOA0, self%wins_Q_TOA0, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'ins_Q_TOA0', &
       long_name = 'Monthly insolation (prev timeframe)', &
       units     = 'W m^-2', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%ins_Q_TOA1, self%wins_Q_TOA1, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'ins_Q_TOA1', &
       long_name = 'Monthly insolation (next timeframe)', &
       units     = 'W m^-2', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Wind_LR, self%wWind_LR, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Wind_LR', &
       long_name = 'Monthly 10m wind velocity in x-direction', &
       units     = 'm s^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Wind_DU, self%wWind_DU, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Wind_DU', &
       long_name = 'Monthly 10m wind velocity in y-direction', &
       units     = 'm s^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
 
     ! Remove routine from call stack
@@ -218,7 +218,7 @@ contains
 
     ! Run the chosen realistic climate model
     self%has_insolation = .FALSE.
-    
+
     ! Determine which region to initialise
     select case (self%region_name())
       case('NAM')
@@ -312,7 +312,7 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine climate_model_snapshot_run
-  
+
   subroutine climate_model_snapshot_remap(self, mesh_new)
     ! In/out variables
     class(type_climate_model_snapshot),     intent(inout) :: self
@@ -354,7 +354,7 @@ contains
     ! Add routine to path
     CALL init_routine( routine_name)
 
-    
+
     allocate( T_inv     (self%mesh%vi1:self%mesh%vi2, 12))
     allocate( T_inv_ref (self%mesh%vi1:self%mesh%vi2, 12))
 
@@ -370,7 +370,7 @@ contains
         ! Calculate inversion-layer temperatures
         T_inv_ref( vi, m) = 88.9_dp + 0.67_dp *  self%T2m( vi, m)
         T_inv(     vi, m) = 88.9_dp + 0.67_dp * (self%T2m( vi, m) - self%lapse_rate_temp * (geom%Hs( vi) - self%Hs_baseline( vi)))
-        
+
         ! Correct precipitation based on a simple Clausius-Clapeyron method (Jouzel & Merlivat, 1984; Huybrechts, 2002)
         ! Same as implemented in IMAU-ICE
         self%Precip( vi, m) = self%Precip_baseline( vi, m) * (T_inv_ref( vi, m) / T_inv( vi, m))**2 * EXP(22.47_dp * (T0 / T_inv_ref( vi, m) - T0 / T_inv( vi, m)))

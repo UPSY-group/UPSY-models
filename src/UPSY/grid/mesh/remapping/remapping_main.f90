@@ -785,7 +785,7 @@ contains
                 call create_map_from_mesh_to_mesh_nearest_neighbour(      mesh_src, mesh_dst, output_dir, Atlas( mi))
               CASE('trilin')
                 call create_map_from_mesh_to_mesh_trilin(                 mesh_src, mesh_dst, output_dir, Atlas( mi))
-              CASE('2nd_order_conservative')
+              CASE('2nd_order_conservative','second_order_conservative')
                 call create_map_from_mesh_to_mesh_2nd_order_conservative( mesh_src, mesh_dst, output_dir, Atlas( mi))
               CASE DEFAULT
                 call crash('unknown remapping method "' // trim( method) // '"')
@@ -863,7 +863,7 @@ contains
                 call create_map_from_mesh_to_mesh_nearest_neighbour(      mesh_src, mesh_dst, output_dir, Atlas( mi))
               CASE ('trilin')
                 call create_map_from_mesh_to_mesh_trilin(                 mesh_src, mesh_dst, output_dir, Atlas( mi))
-              CASE ('2nd_order_conservative')
+              CASE('2nd_order_conservative','second_order_conservative')
                 call create_map_from_mesh_to_mesh_2nd_order_conservative( mesh_src, mesh_dst, output_dir, Atlas( mi))
               CASE DEFAULT
                 call crash('unknown remapping method "' // trim( method) // '"')
@@ -1001,7 +1001,7 @@ contains
           found_empty_page = .true.
           if (present( method)) then
             SELECT CASE (method)
-              CASE('2nd_order_conservative')
+              CASE('2nd_order_conservative','second_order_conservative')
                 call create_map_from_mesh_tri_to_mesh_tri_2nd_order_conservative( &
                   mesh_src, mesh_dst, output_dir, Atlas( mi))
               CASE DEFAULT
@@ -1078,7 +1078,7 @@ contains
           found_empty_page = .true.
           if (present( method)) then
             SELECT CASE (method)
-              CASE('2nd_order_conservative')
+              CASE('2nd_order_conservative','second_order_conservative')
                 call create_map_from_mesh_tri_to_mesh_tri_2nd_order_conservative( &
                   mesh_src, mesh_dst, output_dir, Atlas( mi))
               CASE DEFAULT

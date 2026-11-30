@@ -132,12 +132,14 @@ contains
     call init_routine( routine_name)
 
     ! First, naively remap ice thickness and surface elevation without any restrictions
-    call map_from_mesh_to_mesh_2D( mesh_old, mesh_new, C%output_dir, Hi_old, Hi_new, '2nd_order_conservative')
-    call map_from_mesh_to_mesh_2D( mesh_old, mesh_new, C%output_dir, Hs_old, Hs_new, '2nd_order_conservative')
+    call UPSY%remapping%remap( mesh_old, UPSY%Arakawa_grid%a(), Hi_old, &
+      mesh_new, UPSY%Arakawa_grid%a(), Hi_new, UPSY%remapping%method%second_order_conservative())
+    call UPSY%remapping%remap( mesh_old, UPSY%Arakawa_grid%a(), Hs_old, &
+      mesh_new, UPSY%Arakawa_grid%a(), Hs_new, UPSY%remapping%method%second_order_conservative())
 
     ! In grid cells where the remapping predicts there should be ice,
     ! recalculate the remapped ice thickness as the difference between
-    ! the new bedrock elevationand the remapped surface elevation
+    ! the new bedrock elevation and the remapped surface elevation
 
     do vi = mesh_new%vi1, mesh_new%vi2
       if (Hi_new( vi) > 0._dp) then

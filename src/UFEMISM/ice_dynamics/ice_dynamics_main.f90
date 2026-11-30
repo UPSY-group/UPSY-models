@@ -26,7 +26,6 @@ module ice_dynamics_main
   use zeta_gradients, only: calc_zeta_gradients
   use mpi_distributed_memory, only: gather_to_all, distribute_from_primary
   use mpi_distributed_shared_memory, only: gather_dist_shared_to_all
-  use remapping_main, only: map_from_mesh_to_mesh_2D
   use reallocate_mod, only: reallocate_bounds
   use inversion_utilities, only: initialise_dHi_dt_target
   use mesh_disc_apply_operators, only: ddx_a_a_2D, ddy_a_a_2D
@@ -952,10 +951,14 @@ contains
     ! ================================================================
 
     SMB_old( mesh_old%vi1: mesh_old%vi2) = SMB%SMB( mesh_old%vi1: mesh_old%vi2)
-    call map_from_mesh_to_mesh_2D( mesh_old, mesh, C%output_dir, SMB_old, SMB_new, '2nd_order_conservative')
-    call map_from_mesh_to_mesh_2D( mesh_old, mesh, C%output_dir, BMB%BMB, BMB_new, '2nd_order_conservative')
-    call map_from_mesh_to_mesh_2D( mesh_old, mesh, C%output_dir, LMB%LMB, LMB_new, '2nd_order_conservative')
-    call map_from_mesh_to_mesh_2D( mesh_old, mesh, C%output_dir, AMB%AMB, AMB_new, '2nd_order_conservative')
+    call UPSY%remapping%remap( mesh_old, UPSY%Arakawa_grid%a(), SMB_old, &
+      mesh, UPSY%Arakawa_grid%a(), SMB_new, UPSY%remapping%method%second_order_conservative())
+    call UPSY%remapping%remap( mesh_old, UPSY%Arakawa_grid%a(), BMB%BMB, &
+      mesh, UPSY%Arakawa_grid%a(), BMB_new, UPSY%remapping%method%second_order_conservative())
+    call UPSY%remapping%remap( mesh_old, UPSY%Arakawa_grid%a(), LMB%LMB, &
+      mesh, UPSY%Arakawa_grid%a(), LMB_new, UPSY%remapping%method%second_order_conservative())
+    call UPSY%remapping%remap( mesh_old, UPSY%Arakawa_grid%a(), AMB%AMB, &
+      mesh, UPSY%Arakawa_grid%a(), AMB_new, UPSY%remapping%method%second_order_conservative())
 
     ! == Relax the ice thickness for a few time steps
     ! ===============================================

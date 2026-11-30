@@ -34,6 +34,7 @@ module remapping_basic
   use mpi_distributed_shared_memory, only: allocate_dist_shared, reallocate_dist_shared, &
     deallocate_dist_shared
   use mpi_f08, only: MPI_WIN
+  use halo_exchange_mod, only: basic_halo_exchange
 
   implicit none
 

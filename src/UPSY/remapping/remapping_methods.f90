@@ -15,6 +15,8 @@ module remapping_methods
     procedure :: nearest_neighbour         => remapping_method_factory_nearest_neighbour
     procedure :: first_order_conservative  => remapping_method_factory_first_order_conservative
     procedure :: second_order_conservative => remapping_method_factory_second_order_conservative
+    procedure :: minval_over_cell          => remapping_method_factory_minval_over_cell
+    procedure :: maxval_over_cell          => remapping_method_factory_maxval_over_cell
   end type type_remapping_method_factory
 
   type type_remapping_method
@@ -36,12 +38,18 @@ contains
     select case (str)
     case default
       call crash("invalid remapping method '" // trim( str) // "'")
+    case ('reallocate')
+      res = self%reallocate()
     case ('nearest_neighbour')
       res = self%nearest_neighbour()
     case ('1st_order_conservative','first_order_conservative')
       res = self%first_order_conservative()
     case ('2nd_order_conservative','second_order_conservative')
       res = self%second_order_conservative()
+    case ('minval_over_cell')
+      res = self%minval_over_cell()
+    case ('maxval_over_cell')
+      res = self%maxval_over_cell()
     end select
   end function create_remapping_method_from_string
 
@@ -69,6 +77,18 @@ contains
     res%g = 3
   end function remapping_method_factory_second_order_conservative
 
+  function remapping_method_factory_minval_over_cell( self) result( res)
+    class(type_remapping_method_factory), intent(in) :: self
+    type(type_remapping_method) :: res
+    res%g = 4
+  end function remapping_method_factory_minval_over_cell
+
+  function remapping_method_factory_maxval_over_cell( self) result( res)
+    class(type_remapping_method_factory), intent(in) :: self
+    type(type_remapping_method) :: res
+    res%g = 5
+  end function remapping_method_factory_maxval_over_cell
+
   pure function test_remapping_method_equality( self, other) result( res)
     class(type_remapping_method), intent(in) :: self
     class(type_remapping_method), intent(in) :: other
@@ -87,6 +107,10 @@ contains
       str = 'first_order_conservative'
     elseif (self == remapping_method%second_order_conservative()) then
       str = 'second_order_conservative'
+    elseif (self == remapping_method%minval_over_cell()) then
+      str = 'minval_over_cell'
+    elseif (self == remapping_method%maxval_over_cell()) then
+      str = 'maxval_over_cell'
     else
       call crash('invalid remapping method in remapping_method_str')
     end if

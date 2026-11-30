@@ -13,7 +13,8 @@ module remapping_basic
   use ugrid_basic, only: type_ugrid
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use CSR_matrix_vector_multiplication, only: multiply_CSR_matrix_with_vector_1D_wrapper, &
-    multiply_CSR_matrix_with_vector_2D_wrapper
+    multiply_CSR_matrix_with_vector_2D_wrapper, CSR_matrix_vector_min_over_row, &
+    CSR_matrix_vector_max_over_row
   use netcdf_basic_wrappers, only: create_new_netcdf_file_for_writing, add_attribute_char, &
     close_netcdf_file
   use netcdf, only: NF90_GLOBAL
@@ -53,6 +54,7 @@ module remapping_basic
       procedure, private :: calc_CSR_remapping_operator_nearest_neighbour
       procedure, private :: calc_CSR_remapping_operator_first_order_conservative
       procedure, private :: calc_CSR_remapping_operator_second_order_conservative
+      procedure, private :: calc_CSR_remapping_operator_minmax_over_cell
 
       generic,   public :: apply => &
         apply_map_2D, &
@@ -98,6 +100,10 @@ module remapping_basic
       class(type_map),  intent(inout) :: self
     end subroutine calc_CSR_remapping_operator_second_order_conservative
 
+    module subroutine calc_CSR_remapping_operator_minmax_over_cell( self)
+      class(type_map),  intent(inout) :: self
+    end subroutine calc_CSR_remapping_operator_minmax_over_cell
+
     module subroutine remap_and_reallocate_dist_2D( mesh_src, Arakawa_grid_src, mesh_dst, Arakawa_grid_dst, method, d)
       type(type_mesh), target,             intent(in   ) :: mesh_src
       type(type_Arakawa_grid),             intent(in   ) :: Arakawa_grid_src
@@ -135,6 +141,18 @@ module remapping_basic
       real(dp), dimension(:,:), contiguous, pointer, intent(inout) :: d
       type(MPI_WIN),                                 intent(inout) :: wd
     end subroutine remap_and_reallocate_hybrid_3D
+
+    module subroutine apply_map_2D( self, d_src, d_dst)
+      class(type_map),        intent(in   ) :: self
+      real(dp), dimension(:), intent(in   ) :: d_src
+      real(dp), dimension(:), intent(  out) :: d_dst
+    end subroutine apply_map_2D
+
+    module subroutine apply_map_3D( self, d_src, d_dst)
+      class(type_map),          intent(in   ) :: self
+      real(dp), dimension(:,:), intent(in   ) :: d_src
+      real(dp), dimension(:,:), intent(  out) :: d_dst
+    end subroutine apply_map_3D
 
   end interface
 
@@ -281,13 +299,16 @@ contains
     ! Set up the remapping context object
     call self%ct%create( grid_src, Arakawa_grid_src, grid_dst, Arakawa_grid_dst, method)
 
-    ! Calculate remapping operator between the two ugrids
-    if     (method == remapping_method%nearest_neighbour()) then
+    if     (method == remapping_method%reallocate()) then
+      ! No need to calculate an operator at all
+    elseif (method == remapping_method%nearest_neighbour()) then
       call self%calc_CSR_remapping_operator_nearest_neighbour()
     elseif (method == remapping_method%first_order_conservative()) then
       call self%calc_CSR_remapping_operator_first_order_conservative()
     elseif (method == remapping_method%second_order_conservative()) then
       call self%calc_CSR_remapping_operator_second_order_conservative()
+    elseif (method == remapping_method%minval_over_cell() .or. method == remapping_method%maxval_over_cell()) then
+      call self%calc_CSR_remapping_operator_minmax_over_cell()
     else
       call crash("unsupported remapping method '" // method%str() // "'")
     end if
@@ -298,50 +319,6 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine create_map
-
-  subroutine apply_map_2D( self, d_src, d_dst)
-    ! Apply a remapping object as a sparse matrix multiplication
-
-    ! In/output variables:
-    class(type_map),        intent(in   ) :: self
-    real(dp), dimension(:), intent(in   ) :: d_src
-    real(dp), dimension(:), intent(  out) :: d_dst
-
-    ! Local variables:
-    character(len=*), parameter :: routine_name = 'apply_map_2D'
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    call multiply_CSR_matrix_with_vector_1D_wrapper( self%M, &
-      self%ct%pai_src, d_src, self%ct%pai_dst, d_dst)
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine apply_map_2D
-
-  subroutine apply_map_3D( self, d_src, d_dst)
-    ! Apply a remapping object as a sparse matrix multiplication
-
-    ! In/output variables:
-    class(type_map),          intent(in   ) :: self
-    real(dp), dimension(:,:), intent(in   ) :: d_src
-    real(dp), dimension(:,:), intent(  out) :: d_dst
-
-    ! Local variables:
-    character(len=*), parameter :: routine_name = 'apply_map_3D'
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    call multiply_CSR_matrix_with_vector_2D_wrapper( self%M, &
-      self%ct%pai_src, d_src, self%ct%pai_dst, d_dst)
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine apply_map_3D
 
   subroutine save_map_as_netcdf( self, filename)
     ! Save a remapping object as a NetCDF file

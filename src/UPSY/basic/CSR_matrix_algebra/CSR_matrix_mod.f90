@@ -74,7 +74,7 @@ module CSR_matrix_mod
       procedure, private :: extend                 => extend_matrix_CSR_dist
       procedure, private :: crop                   => crop_matrix_CSR_dist
       procedure, private :: calc_j_node_range
-      procedure, private :: set_row_to_value
+      procedure, public  :: set_row_to_value
       procedure, private :: set_row_diag_to_val
 
       generic,   public  :: operator(==) => eq

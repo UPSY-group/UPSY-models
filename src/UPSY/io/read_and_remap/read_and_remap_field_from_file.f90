@@ -389,7 +389,6 @@ contains
     type(type_mesh)                     :: mesh_from_file
     real(dp), dimension(:), allocatable :: d_grid_vec_partial_from_file
     real(dp), dimension(:), allocatable :: d_mesh_partial_from_file
-    character(len=1024), parameter      :: method_mesh2mesh = '2nd_order_conservative'
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -454,7 +453,8 @@ contains
       call read_field_from_mesh_file_dp_2D_b( filename, field_name_options, d_mesh_partial_from_file, time_to_read = time_to_read)
 
       ! Remap data
-      call map_from_mesh_tri_to_mesh_tri_2D( mesh_from_file, mesh, output_dir, d_mesh_partial_from_file, d_partial, method = method_mesh2mesh)
+      call UPSY%remapping%remap( mesh_from_file, UPSY%Arakawa_grid%b(), d_mesh_partial_from_file, &
+        mesh, UPSY%Arakawa_grid%b(), d_partial, UPSY%remapping%method%second_order_conservative())
 
     else
       call crash('file "' // trim( filename) // '" does not contain a recognised x/y-grid, lon/lat-grid, or mesh!')

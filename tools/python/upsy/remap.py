@@ -42,7 +42,12 @@ import netCDF4
 import numpy as np
 import scipy.sparse as sp
 
-METHODS = ('nearest_neighbour', 'linear', 'first_order_conservative', 'second_order_conservative')
+METHODS = ('nearest_neighbour', 'linear', 'first_order_conservative', 'second_order_conservative',
+           'minval_over_cell', 'maxval_over_cell')
+
+# Methods for which the weights only define which source cells overlap with each destination
+# cell; the destination value is the minimum/maximum over those source cells
+REDUCTION_METHODS = {'minval_over_cell': np.minimum, 'maxval_over_cell': np.maximum}
 ARAKAWA_GRIDS = ('a', 'b', 'c', 'cx', 'cy')
 
 EXECUTABLE_NAME = 'UPSY_calculate_remapping_weights'
@@ -143,7 +148,9 @@ def _read_grid_info_cached(filename, mtime_ns, size):
 
 
 class Map:
-    """A remapping operator between two grids/meshes: d_dst = M @ d_src."""
+    """A remapping operator between two grids/meshes: d_dst = M @ d_src.
+    For minval_over_cell/maxval_over_cell, d_dst(i) is instead the minimum/maximum
+    of d_src(j) over all j for which M(i,j) is non-zero."""
 
     def __init__(self, M, grid_src, Arakawa_grid_src, grid_dst, Arakawa_grid_dst, method, attrs=None):
         self.M                = M
@@ -181,7 +188,10 @@ class Map:
             # UPSY orders grid vectors as n = (i-1)*ny + j (y fastest), i.e. C-order of (x,y)
             d_vec = np.swapaxes(d, -1, -2).reshape(-1, self.M.shape[1])
 
-        d_dst_vec = (self.M @ d_vec.T).T
+        if self.method in REDUCTION_METHODS:
+            d_dst_vec = self._reduce_over_rows(d_vec, REDUCTION_METHODS[self.method])
+        else:
+            d_dst_vec = (self.M @ d_vec.T).T
         if self.empty_rows.any():
             d_dst_vec = d_dst_vec.astype(np.result_type(d_dst_vec, np.float64), copy=False)
             d_dst_vec[:, self.empty_rows] = np.nan
@@ -190,6 +200,18 @@ class Map:
             return d_dst_vec.reshape(*lead, self.M.shape[0])
         ny, nx = self.grid_dst.shape
         return np.swapaxes(d_dst_vec.reshape(*lead, nx, ny), -1, -2)
+
+    def _reduce_over_rows(self, d_vec, ufunc):
+        """Apply ufunc (np.minimum/np.maximum) over the source values in each row of M.
+        d_vec has shape (n_fields, n_src); empty rows are set to NaN."""
+        d_dst_vec = np.full((d_vec.shape[0], self.M.shape[0]), np.nan,
+                            dtype=np.result_type(d_vec, np.float64))
+        rows = ~self.empty_rows
+        if rows.any():
+            # Every segment between two consecutive starts of non-empty rows is exactly
+            # one row (empty rows have zero length), and the last one ends at nnz
+            d_dst_vec[:, rows] = ufunc.reduceat(d_vec[:, self.M.indices], self.M.indptr[:-1][rows], axis=1)
+        return d_dst_vec
 
 
 def _to_numpy_with_grid_dims_last(d, grid):

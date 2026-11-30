@@ -28,7 +28,8 @@ from upsy.remap import Remapper
 MESH_ARAKAWA_GRIDS = {'a': 'vertices', 'b': 'triangles'}
 
 # Remapping methods to test
-METHODS = ['nearest_neighbour', 'first_order_conservative', 'second_order_conservative']
+METHODS = ['nearest_neighbour', 'first_order_conservative', 'second_order_conservative',
+           'minval_over_cell', 'maxval_over_cell']
 
 # Number of processes to calculate weights with, and maximum time per set of weights
 N_PROCS = 2

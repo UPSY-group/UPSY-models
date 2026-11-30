@@ -77,9 +77,13 @@ module remapping_basic
 
       generic,   public :: remap_and_reallocate => &
         remap_and_reallocate_dist_2D, &
-        remap_and_reallocate_dist_3D
+        remap_and_reallocate_dist_3D, &
+        remap_and_reallocate_hybrid_2D, &
+        remap_and_reallocate_hybrid_3D
       procedure, public, nopass :: remap_and_reallocate_dist_2D
       procedure, public, nopass :: remap_and_reallocate_dist_3D
+      procedure, public, nopass :: remap_and_reallocate_hybrid_2D
+      procedure, public, nopass :: remap_and_reallocate_hybrid_3D
   end type type_remapping
 
   ! Collection of all the maps that have already been calculated

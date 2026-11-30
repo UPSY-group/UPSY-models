@@ -13,7 +13,8 @@ module remapping_basic
   use ugrid_basic, only: type_ugrid
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use CSR_matrix_vector_multiplication, only: multiply_CSR_matrix_with_vector_1D_wrapper, &
-    multiply_CSR_matrix_with_vector_2D_wrapper
+    multiply_CSR_matrix_with_vector_2D_wrapper, CSR_matrix_vector_min_over_row, &
+    CSR_matrix_vector_max_over_row
   use netcdf_basic_wrappers, only: create_new_netcdf_file_for_writing, add_attribute_char, &
     close_netcdf_file
   use netcdf, only: NF90_GLOBAL
@@ -53,6 +54,7 @@ module remapping_basic
       procedure, private :: calc_CSR_remapping_operator_nearest_neighbour
       procedure, private :: calc_CSR_remapping_operator_first_order_conservative
       procedure, private :: calc_CSR_remapping_operator_second_order_conservative
+      procedure, private :: calc_CSR_remapping_operator_minmax_over_cell
 
       generic,   public :: apply => &
         apply_map_2D, &
@@ -97,6 +99,10 @@ module remapping_basic
     module subroutine calc_CSR_remapping_operator_second_order_conservative( self)
       class(type_map),  intent(inout) :: self
     end subroutine calc_CSR_remapping_operator_second_order_conservative
+
+    module subroutine calc_CSR_remapping_operator_minmax_over_cell( self)
+      class(type_map),  intent(inout) :: self
+    end subroutine calc_CSR_remapping_operator_minmax_over_cell
 
     module subroutine remap_and_reallocate_dist_2D( mesh_src, Arakawa_grid_src, mesh_dst, Arakawa_grid_dst, method, d)
       type(type_mesh), target,             intent(in   ) :: mesh_src
@@ -293,7 +299,6 @@ contains
     ! Set up the remapping context object
     call self%ct%create( grid_src, Arakawa_grid_src, grid_dst, Arakawa_grid_dst, method)
 
-    ! Calculate remapping operator between the two ugrids
     if     (method == remapping_method%reallocate()) then
       ! No need to calculate an operator at all
     elseif (method == remapping_method%nearest_neighbour()) then
@@ -303,8 +308,7 @@ contains
     elseif (method == remapping_method%second_order_conservative()) then
       call self%calc_CSR_remapping_operator_second_order_conservative()
     elseif (method == remapping_method%minval_over_cell() .or. method == remapping_method%maxval_over_cell()) then
-      ! The first-order conservative operator lists those and only those source grid cells that intersect each destination grid cell
-      call self%calc_CSR_remapping_operator_first_order_conservative()
+      call self%calc_CSR_remapping_operator_minmax_over_cell()
     else
       call crash("unsupported remapping method '" // method%str() // "'")
     end if

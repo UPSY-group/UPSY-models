@@ -23,8 +23,8 @@ contains
   end subroutine set_units
 
   subroutine set_remap_method( self, remap_method)
-    class(atype_field), intent(inout) :: self
-    character(len=*),   intent(in   ) :: remap_method
+    class(atype_field),          intent(inout) :: self
+    type(type_remapping_method), intent(in   ) :: remap_method
     self%remap_method_val = remap_method
   end subroutine set_remap_method
 
@@ -48,7 +48,7 @@ contains
 
   function get_remap_method( self) result( remap_method)
     class(atype_field), intent(in) :: self
-    character(:), allocatable      :: remap_method
+    type(type_remapping_method)    :: remap_method
     remap_method = self%remap_method_val
   end function get_remap_method
 
@@ -74,9 +74,9 @@ contains
   end function is_units
 
   function is_remap_method( self, remap_method) result( res)
-    class(atype_field), intent(in) :: self
-    character(len=*),   intent(in) :: remap_method
-    logical                        :: res
+    class(atype_field),          intent(in) :: self
+    type(type_remapping_method), intent(in) :: remap_method
+    logical                                 :: res
     res = self%remap_method_val == remap_method
   end function is_remap_method
 

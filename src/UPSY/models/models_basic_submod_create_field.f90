@@ -14,7 +14,7 @@ contains
     character(len=*),                  optional, intent(in   ) :: name
     character(len=*),                  optional, intent(in   ) :: long_name
     character(len=*),                  optional, intent(in   ) :: units
-    character(len=*),                  optional, intent(in   ) :: remap_method
+    type(type_remapping_method),       optional, intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter  :: routine_name = 'atype_model_create_field_logical_2D'
@@ -45,7 +45,7 @@ contains
     character(len=*),                   optional, intent(in   ) :: name
     character(len=*),                   optional, intent(in   ) :: long_name
     character(len=*),                   optional, intent(in   ) :: units
-    character(len=*),                   optional, intent(in   ) :: remap_method
+    type(type_remapping_method),        optional, intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter  :: routine_name = 'atype_model_create_field_logical_3D'
@@ -75,7 +75,7 @@ contains
     character(len=*),                  optional, intent(in   ) :: name
     character(len=*),                  optional, intent(in   ) :: long_name
     character(len=*),                  optional, intent(in   ) :: units
-    character(len=*),                  optional, intent(in   ) :: remap_method
+    type(type_remapping_method),       optional, intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter  :: routine_name = 'atype_model_create_field_int_2D'
@@ -106,7 +106,7 @@ contains
     character(len=*),                   optional, intent(in   ) :: name
     character(len=*),                   optional, intent(in   ) :: long_name
     character(len=*),                   optional, intent(in   ) :: units
-    character(len=*),                   optional, intent(in   ) :: remap_method
+    type(type_remapping_method),        optional, intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter  :: routine_name = 'atype_model_create_field_int_3D'
@@ -136,7 +136,7 @@ contains
     character(len=*),                  optional, intent(in   ) :: name
     character(len=*),                  optional, intent(in   ) :: long_name
     character(len=*),                  optional, intent(in   ) :: units
-    character(len=*),                  optional, intent(in   ) :: remap_method
+    type(type_remapping_method),       optional, intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter  :: routine_name = 'atype_model_create_field_dp_2D'
@@ -167,7 +167,7 @@ contains
     character(len=*),                    optional, intent(in   ) :: name
     character(len=*),                    optional, intent(in   ) :: long_name
     character(len=*),                    optional, intent(in   ) :: units
-    character(len=*),                    optional, intent(in   ) :: remap_method
+    type(type_remapping_method),         optional, intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter  :: routine_name = 'atype_model_create_field_dp_3D'

@@ -130,7 +130,7 @@ contains
         name      = 'SMB_baseline', &
         long_name = 'Baseline yearly total SMB', &
         units     = 'm.i.e. yr^-1', &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       if (C%SMB_ISMIP7_choice_SMB_offset) then
         ! SMB offset
@@ -139,7 +139,7 @@ contains
           name      = 'SMB_offset', &
           long_name = 'Offset to shift SMB baseline period', &
           units     = 'm.i.e. yr^-1', &
-          remap_method = 'reallocate')
+          remap_method = UPSY%remapping%method%reallocate())
       end if
 
       ! Allocate anomalies (as ISMIP7 forcing fields)
@@ -156,21 +156,21 @@ contains
       name      = 'Hs_baseline', &
       long_name = 'Baseline surface elevation', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%delta_z, self%wdelta_z, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'delta_z', &
       long_name = 'Surface elevation change w.r.t. baseline', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%delta_SMB, self%wdelta_SMB, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'delta_SMB', &
       long_name = 'Elevation-induced SMB change', &
       units     = 'm.i.e. yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Monthly SMB
     ! ===========

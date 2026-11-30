@@ -2,6 +2,7 @@ module SMB_snapshot_plus_anomalies
 
   use mpi_basic, only: par
   use precisions, only: dp
+  use UPSY_main, only: UPSY
   use model_configuration, only: C
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, crash, warning
   use mesh_basic, only: type_mesh
@@ -87,14 +88,14 @@ contains
       name      = 'T2m_baseline', &
       long_name = 'baseline monthly 2-m air temperature', &
       units     = 'K', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%SMB_baseline, self%wSMB_baseline, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'SMB_baseline', &
       long_name = 'baseline surface mass balance', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Two anomaly timeframes enveloping the current model time
     call self%create_field( self%T2m_anomaly_0, self%wT2m_anomaly_0, &
@@ -102,28 +103,28 @@ contains
       name      = 'T2m_anomaly_0', &
       long_name = 'first 2-m air temperature anomaly timeframe', &
       units     = 'K', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%SMB_anomaly_0, self%wSMB_anomaly_0, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'SMB_anomaly_0', &
       long_name = 'first surface mass balance anomaly timeframe', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%T2m_anomaly_1, self%wT2m_anomaly_1, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'T2m_anomaly_1', &
       long_name = 'second 2-m air temperature anomaly timeframe', &
       units     = 'K', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%SMB_anomaly_1, self%wSMB_anomaly_1, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'SMB_anomaly_1', &
       long_name = 'second surface mass balance anomaly timeframe', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Time-weighted anomaly
     call self%create_field( self%T2m_anomaly, self%wT2m_anomaly, &
@@ -131,14 +132,14 @@ contains
       name      = 'T2m_anomaly', &
       long_name = '2-m air temperature anomaly', &
       units     = 'K', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%SMB_anomaly, self%wSMB_anomaly, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'SMB_anomaly', &
       long_name = 'surface mass balance anomaly', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Applied climate
     call self%create_field( self%T2m, self%wT2m, &
@@ -146,7 +147,7 @@ contains
       name      = 'T2m', &
       long_name = 'applied monthly 2-m air temperature', &
       units     = 'K', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Remove routine from call stack
     call finalise_routine( routine_name)

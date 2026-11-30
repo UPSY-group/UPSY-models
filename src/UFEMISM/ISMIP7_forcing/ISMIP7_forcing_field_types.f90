@@ -135,21 +135,21 @@ module ISMIP7_forcing_field_types
         name      = trim( name) // '_val0', &
         long_name = trim( long_name) // ' - timeframe 0', &
         units     = trim( units), &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       call model%create_field( self%val1, self%wval1, &
         model%mesh, Arakawa_grid%a(), third_dimension%month(), &
         name      = trim( name) // '_val1', &
         long_name = trim( long_name) // ' - timeframe 1', &
         units     = trim( units), &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       call model%create_field( self%val_interp, self%wval_interp, &
         model%mesh, Arakawa_grid%a(), third_dimension%month(), &
         name      = trim( name) // '_val_interp', &
         long_name = trim( long_name) // ' - time-interpolated', &
         units     = trim( units), &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       ! Remove routine from call stack
       call finalise_routine( routine_name)
@@ -177,21 +177,21 @@ module ISMIP7_forcing_field_types
         name      = trim( name) // '_val0', &
         long_name = trim( long_name) // ' - timeframe 0', &
         units     = trim( units), &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       call model%create_field( self%val1, self%wval1, &
         model%mesh, Arakawa_grid%a(), &
         name      = trim( name) // '_val1', &
         long_name = trim( long_name) // ' - timeframe 1', &
         units     = trim( units), &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       call model%create_field( self%val_interp, self%wval_interp, &
         model%mesh, Arakawa_grid%a(), &
         name      = trim( name) // '_val_interp', &
         long_name = trim( long_name) // ' - time-interpolated', &
         units     = trim( units), &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       ! Remove routine from call stack
       call finalise_routine( routine_name)

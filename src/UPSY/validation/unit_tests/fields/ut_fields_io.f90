@@ -20,6 +20,7 @@ module ut_fields_io
   use mesh_refinement_basic, only: refine_mesh_uniform
   use mesh_secondary, only: calc_all_secondary_mesh_data
   use netcdf_io_main
+  use remapping_methods, only: remapping_method
 
   implicit none
 
@@ -174,7 +175,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( grid%n1) = .true.
 
@@ -186,7 +187,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -240,7 +241,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( grid%n1,3) = .true.
 
@@ -252,7 +253,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -305,7 +306,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( grid%n1,3) = .true.
 
@@ -317,7 +318,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -371,7 +372,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( grid%n1,3) = .true.
 
@@ -383,7 +384,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -436,7 +437,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( grid%n1) = 1337
 
@@ -448,7 +449,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -502,7 +503,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( grid%n1,3) = 1337
 
@@ -514,7 +515,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -567,7 +568,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( grid%n1,3) = 1337
 
@@ -579,7 +580,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -633,7 +634,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( grid%n1,3) = 1337
 
@@ -645,7 +646,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -698,7 +699,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( grid%n1) = 13.37_dp
 
@@ -710,7 +711,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -764,7 +765,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( grid%n1,3) = 13.37_dp
 
@@ -776,7 +777,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -829,7 +830,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( grid%n1,3) = 13.37_dp
 
@@ -841,7 +842,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -895,7 +896,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( grid%n1,3) = 13.37_dp
 
@@ -907,7 +908,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -963,7 +964,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1) = .true.
 
@@ -975,7 +976,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -1029,7 +1030,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = .true.
 
@@ -1041,7 +1042,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -1094,7 +1095,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = .true.
 
@@ -1106,7 +1107,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -1160,7 +1161,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = .true.
 
@@ -1172,7 +1173,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -1225,7 +1226,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1) = 1337
 
@@ -1237,7 +1238,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -1291,7 +1292,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 1337
 
@@ -1303,7 +1304,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -1356,7 +1357,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 1337
 
@@ -1368,7 +1369,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -1422,7 +1423,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 1337
 
@@ -1434,7 +1435,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -1487,7 +1488,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1) = 13.37_dp
 
@@ -1499,7 +1500,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -1553,7 +1554,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 13.37_dp
 
@@ -1565,7 +1566,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -1618,7 +1619,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 13.37_dp
 
@@ -1630,7 +1631,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -1684,7 +1685,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 13.37_dp
 
@@ -1696,7 +1697,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -1752,7 +1753,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1) = .true.
 
@@ -1764,7 +1765,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -1818,7 +1819,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = .true.
 
@@ -1830,7 +1831,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -1883,7 +1884,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = .true.
 
@@ -1895,7 +1896,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -1949,7 +1950,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = .true.
 
@@ -1961,7 +1962,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -2014,7 +2015,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1) = 1337
 
@@ -2026,7 +2027,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -2080,7 +2081,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 1337
 
@@ -2092,7 +2093,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -2145,7 +2146,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 1337
 
@@ -2157,7 +2158,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -2211,7 +2212,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 1337
 
@@ -2223,7 +2224,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -2276,7 +2277,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1) = 13.37_dp
 
@@ -2288,7 +2289,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -2342,7 +2343,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 13.37_dp
 
@@ -2354,7 +2355,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -2407,7 +2408,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 13.37_dp
 
@@ -2419,7 +2420,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -2473,7 +2474,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 13.37_dp
 
@@ -2485,7 +2486,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -2541,7 +2542,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1) = .true.
 
@@ -2553,7 +2554,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -2607,7 +2608,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = .true.
 
@@ -2619,7 +2620,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -2672,7 +2673,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = .true.
 
@@ -2684,7 +2685,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -2738,7 +2739,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = .true.
 
@@ -2750,7 +2751,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -2803,7 +2804,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1) = 1337
 
@@ -2815,7 +2816,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -2869,7 +2870,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 1337
 
@@ -2881,7 +2882,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -2934,7 +2935,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 1337
 
@@ -2946,7 +2947,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -3000,7 +3001,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 1337
 
@@ -3012,7 +3013,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -3065,7 +3066,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1) = 13.37_dp
 
@@ -3077,7 +3078,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -3131,7 +3132,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 13.37_dp
 
@@ -3143,7 +3144,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -3196,7 +3197,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 13.37_dp
 
@@ -3208,7 +3209,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)
@@ -3262,7 +3263,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     d1( mesh%vi1,3) = 13.37_dp
 
@@ -3274,7 +3275,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call open_existing_netcdf_file_for_reading( filename, ncid)
     call flds_reg2%items(1)%p%read_from_netcdf( filename, ncid)

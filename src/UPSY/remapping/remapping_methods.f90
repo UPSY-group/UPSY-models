@@ -11,6 +11,7 @@ module remapping_methods
   type type_remapping_method_factory
   contains
     procedure :: create_from_string        => create_remapping_method_from_string
+    procedure :: reallocate                => remapping_method_factory_reallocate
     procedure :: nearest_neighbour         => remapping_method_factory_nearest_neighbour
     procedure :: first_order_conservative  => remapping_method_factory_first_order_conservative
     procedure :: second_order_conservative => remapping_method_factory_second_order_conservative
@@ -44,6 +45,12 @@ contains
     end select
   end function create_remapping_method_from_string
 
+  function remapping_method_factory_reallocate( self) result( res)
+    class(type_remapping_method_factory), intent(in) :: self
+    type(type_remapping_method) :: res
+    res%g = 0
+  end function remapping_method_factory_reallocate
+
   function remapping_method_factory_nearest_neighbour( self) result( res)
     class(type_remapping_method_factory), intent(in) :: self
     type(type_remapping_method) :: res
@@ -72,7 +79,9 @@ contains
   function remapping_method_str( self) result( str)
     class(type_remapping_method), intent(in) :: self
     character(len=:), allocatable :: str
-    if     (self == remapping_method%nearest_neighbour()) then
+    if     (self == remapping_method%reallocate()) then
+      str = 'reallocate'
+    elseif (self == remapping_method%nearest_neighbour()) then
       str = 'nearest_neighbour'
     elseif (self == remapping_method%first_order_conservative()) then
       str = 'first_order_conservative'

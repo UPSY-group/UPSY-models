@@ -11,6 +11,7 @@ module fields_init_field
   use Arakawa_grid_mod, only: type_Arakawa_grid, Arakawa_grid
   use fields_dimensions, only: type_third_dimension
   use mpi_f08, only: MPI_WIN
+  use remapping_methods, only: type_remapping_method
 
   implicit none
 
@@ -44,7 +45,7 @@ contains
     character(len=*),                           intent(in   ) :: name
     character(len=*),                           intent(in   ) :: long_name
     character(len=*),                           intent(in   ) :: units
-    character(len=*),                           intent(in   ) :: remap_method
+    type(type_remapping_method),                intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter :: routine_name = 'initialise_field_logical_2D'
@@ -86,7 +87,7 @@ contains
     character(len=*),                             intent(in   ) :: name
     character(len=*),                             intent(in   ) :: long_name
     character(len=*),                             intent(in   ) :: units
-    character(len=*),                             intent(in   ) :: remap_method
+    type(type_remapping_method),                  intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter :: routine_name = 'initialise_field_logical_3D'
@@ -130,7 +131,7 @@ contains
     character(len=*),                            intent(in   ) :: name
     character(len=*),                            intent(in   ) :: long_name
     character(len=*),                            intent(in   ) :: units
-    character(len=*),                             intent(in   ) :: remap_method
+    type(type_remapping_method),                 intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter :: routine_name = 'initialise_field_int_2D'
@@ -172,7 +173,7 @@ contains
     character(len=*),                             intent(in   ) :: name
     character(len=*),                             intent(in   ) :: long_name
     character(len=*),                             intent(in   ) :: units
-    character(len=*),                             intent(in   ) :: remap_method
+    type(type_remapping_method),                  intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter :: routine_name = 'initialise_field_int_3D'
@@ -216,7 +217,7 @@ contains
     character(len=*),                            intent(in   ) :: name
     character(len=*),                            intent(in   ) :: long_name
     character(len=*),                            intent(in   ) :: units
-    character(len=*),                            intent(in   ) :: remap_method
+    type(type_remapping_method),                 intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter :: routine_name = 'initialise_field_dp_2D'
@@ -258,7 +259,7 @@ contains
     character(len=*),                              intent(in   ) :: name
     character(len=*),                              intent(in   ) :: long_name
     character(len=*),                              intent(in   ) :: units
-    character(len=*),                              intent(in   ) :: remap_method
+    type(type_remapping_method),                   intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter :: routine_name = 'initialise_field_dp_3D'
@@ -294,13 +295,13 @@ contains
     field_Arakawa_grid, name, long_name, units, remap_method)
 
     ! In/output variables:
-    class(atype_field),      intent(inout) :: field
-    class(*), target,        intent(in   ) :: field_grid
-    type(type_Arakawa_grid), intent(in   ) :: field_Arakawa_grid
-    character(len=*),        intent(in   ) :: name
-    character(len=*),        intent(in   ) :: long_name
-    character(len=*),        intent(in   ) :: units
-    character(len=*),        intent(in   ) :: remap_method
+    class(atype_field),          intent(inout) :: field
+    class(*), target,            intent(in   ) :: field_grid
+    type(type_Arakawa_grid),     intent(in   ) :: field_Arakawa_grid
+    character(len=*),            intent(in   ) :: name
+    character(len=*),            intent(in   ) :: long_name
+    character(len=*),            intent(in   ) :: units
+    type(type_remapping_method), intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter :: routine_name = 'initialise_field_meta_grid'

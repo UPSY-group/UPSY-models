@@ -9,8 +9,6 @@ module grid_output_files
   use region_types, only: type_model_region
   use xy_grid_basic, only: type_xy_grid
   use netcdf_io_main
-  use remapping_main, only: &
-    map_from_mesh_vertices_to_xy_grid_2D_minval
   use mpi_distributed_memory, only: gather_to_all
   use SMB_IMAU_ITM, only: type_SMB_model_IMAU_ITM
   use SMB_ITM_v2, only: type_SMB_model_ITM_v2
@@ -281,8 +279,8 @@ contains
     ! ===========================
 
       case ('resolution')
-        d_mesh_vec_partial_2D = region%mesh%R( region%mesh%vi1:region%mesh%vi2)
-        call map_from_mesh_vertices_to_xy_grid_2D_minval( region%mesh, grid, C%output_dir, d_mesh_vec_partial_2D, d_grid_vec_partial_2D)
+        call UPSY%remapping%remap( region%mesh, UPSY%Arakawa_grid%a(), region%mesh%R, &
+          grid, UPSY%Arakawa_grid%a(), d_grid_vec_partial_2D, UPSY%remapping%method%minval_over_cell())
         call write_to_field_multopt_grid_dp_2D_notime( grid, filename, ncid, 'resolution', d_grid_vec_partial_2D)
 
     ! ===== Reference geometries =====

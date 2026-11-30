@@ -11,16 +11,11 @@ module fields_basic
   use fields_dimensions, only: third_dimension, type_third_dimension
   use parallel_array_info_type, only: type_par_arr_info
   use mpi_f08, only: MPI_WIN
-  use remapping_main, only: &
-    map_from_mesh_to_mesh_with_reallocation_2D, &
-    map_from_mesh_to_mesh_with_reallocation_3D, &
-    map_from_mesh_tri_to_mesh_tri_with_reallocation_2D, &
-    map_from_mesh_tri_to_mesh_tri_with_reallocation_3D
   use model_configuration, only: C
-  use mpi_distributed_shared_memory, only: hybrid_to_dist, dist_to_hybrid
   use reallocate_dist_shared_mod, only: reallocate_dist_shared
   use checksum_mod, only: checksum
-  use remapping_methods, only: type_remapping_method, remapping_method, remap_and_reallocate
+  use remapping_methods, only: type_remapping_method, remapping_method
+  use remapping_basic, only: remap_and_reallocate
 
   implicit none
 

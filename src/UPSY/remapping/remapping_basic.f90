@@ -226,12 +226,17 @@ contains
     call self%ct%create( grid_src, Arakawa_grid_src, grid_dst, Arakawa_grid_dst, method)
 
     ! Calculate remapping operator between the two ugrids
-    if     (method == remapping_method%nearest_neighbour()) then
+    if     (method == remapping_method%reallocate()) then
+      ! No need to calculate an operator at all
+    elseif (method == remapping_method%nearest_neighbour()) then
       call self%calc_CSR_remapping_operator_nearest_neighbour()
     elseif (method == remapping_method%first_order_conservative()) then
       call self%calc_CSR_remapping_operator_first_order_conservative()
     elseif (method == remapping_method%second_order_conservative()) then
       call self%calc_CSR_remapping_operator_second_order_conservative()
+    elseif (method == remapping_method%minval_over_cell() .or. method == remapping_method%maxval_over_cell()) then
+      ! The first-order conservative operator lists those and only those source grid cells that intersect each destination grid cell
+      call self%calc_CSR_remapping_operator_first_order_conservative()
     else
       call crash("unsupported remapping method '" // method%str() // "'")
     end if

@@ -245,7 +245,6 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-#if (DO_ASSERTIONS)
     call assert( &
       (AA%m == pai_y%n) .and. &
       (AA%i1 == pai_y%i1) .and. &
@@ -258,7 +257,6 @@ contains
       (AA%j1_node == pai_x%i1_node) .and. &
       (AA%j2_node == pai_x%i2_node), &
       'size of x doesnt meet expectations of A')
-#endif
 
     ! Perform CSR matrix multiplication
     do i = AA%i1, AA%i2
@@ -296,7 +294,6 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-#if (DO_ASSERTIONS)
     call assert( &
       (AA%m == pai_y%n) .and. &
       (AA%i1 == pai_y%i1) .and. &
@@ -309,7 +306,6 @@ contains
       (AA%j1_node == pai_x%i1_node) .and. &
       (AA%j2_node == pai_x%i2_node), &
       'size of x doesnt meet expectations of A')
-#endif
 
     ! Perform CSR matrix multiplication
     do i = AA%i1, AA%i2
@@ -377,12 +373,10 @@ contains
     call init_routine( routine_name)
 
     ! Safety
-#if (DO_ASSERTIONS)
     call assert( &
       (AA%n == size( xx,1)) .and. &
       (AA%m == size( yy,1)), &
       'sizes of x/y do not meet expectations of A')
-#endif
 
     ! Perform CSR matrix multiplication
     do i = 1, AA%m

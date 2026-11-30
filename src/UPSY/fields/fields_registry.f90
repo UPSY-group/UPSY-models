@@ -13,6 +13,7 @@ module fields_registry
   use deallocate_dist_shared_mod, only: deallocate_dist_shared
   use fields_init_field, only: initialise_field
   use mpi_f08, only: MPI_WIN, MPI_GATHER, MPI_INTEGER, MPI_COMM_WORLD
+  use remapping_methods, only: type_remapping_method, remapping_method
 
   implicit none
 
@@ -107,7 +108,7 @@ module fields_registry
       character(len=*),                 optional, intent(in   ) :: name
       character(len=*),                 optional, intent(in   ) :: long_name
       character(len=*),                 optional, intent(in   ) :: units
-      character(len=*),                 optional, intent(in   ) :: remap_method
+      type(type_remapping_method),      optional, intent(in   ) :: remap_method
 
     end subroutine create_field_logical_2D
 
@@ -123,7 +124,7 @@ module fields_registry
       character(len=*),                   optional, intent(in   ) :: name
       character(len=*),                   optional, intent(in   ) :: long_name
       character(len=*),                   optional, intent(in   ) :: units
-      character(len=*),                   optional, intent(in   ) :: remap_method
+      type(type_remapping_method),        optional, intent(in   ) :: remap_method
 
     end subroutine create_field_logical_3D
 
@@ -138,7 +139,7 @@ module fields_registry
       character(len=*),                 optional, intent(in   ) :: name
       character(len=*),                 optional, intent(in   ) :: long_name
       character(len=*),                 optional, intent(in   ) :: units
-      character(len=*),                 optional, intent(in   ) :: remap_method
+      type(type_remapping_method),      optional, intent(in   ) :: remap_method
 
     end subroutine create_field_int_2D
 
@@ -154,7 +155,7 @@ module fields_registry
       character(len=*),                   optional, intent(in   ) :: name
       character(len=*),                   optional, intent(in   ) :: long_name
       character(len=*),                   optional, intent(in   ) :: units
-      character(len=*),                   optional, intent(in   ) :: remap_method
+      type(type_remapping_method),        optional, intent(in   ) :: remap_method
 
     end subroutine create_field_int_3D
 
@@ -169,7 +170,7 @@ module fields_registry
       character(len=*),                  optional, intent(in   ) :: name
       character(len=*),                  optional, intent(in   ) :: long_name
       character(len=*),                  optional, intent(in   ) :: units
-      character(len=*),                  optional, intent(in   ) :: remap_method
+      type(type_remapping_method),       optional, intent(in   ) :: remap_method
 
     end subroutine create_field_dp_2D
 
@@ -185,7 +186,7 @@ module fields_registry
       character(len=*),                    optional, intent(in   ) :: name
       character(len=*),                    optional, intent(in   ) :: long_name
       character(len=*),                    optional, intent(in   ) :: units
-      character(len=*),                    optional, intent(in   ) :: remap_method
+      type(type_remapping_method),         optional, intent(in   ) :: remap_method
 
     end subroutine create_field_dp_3D
 

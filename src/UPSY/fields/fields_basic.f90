@@ -20,6 +20,7 @@ module fields_basic
   use mpi_distributed_shared_memory, only: hybrid_to_dist, dist_to_hybrid
   use reallocate_dist_shared_mod, only: reallocate_dist_shared
   use checksum_mod, only: checksum
+  use remapping_methods, only: type_remapping_method, remapping_method
 
   implicit none
 
@@ -36,10 +37,10 @@ module fields_basic
   type, abstract :: atype_field
 
       ! Metadata
-      character(len=1024), private :: name_val
-      character(len=1024), private :: long_name_val
-      character(len=1024), private :: units_val
-      character(len=1024), private :: remap_method_val
+      character(len=1024),         private :: name_val
+      character(len=1024),         private :: long_name_val
+      character(len=1024),         private :: units_val
+      type(type_remapping_method), private :: remap_method_val
 
       ! Grid
       class(*), pointer,       private :: grid_val
@@ -211,8 +212,8 @@ module fields_basic
     end subroutine set_units
 
     module subroutine set_remap_method( self, remap_method)
-      class(atype_field), intent(inout) :: self
-      character(len=*),   intent(in   ) :: remap_method
+      class(atype_field),          intent(inout) :: self
+      type(type_remapping_method), intent(in   ) :: remap_method
     end subroutine set_remap_method
 
     module function get_name( self) result( name)
@@ -232,7 +233,7 @@ module fields_basic
 
     module function get_remap_method( self) result( remap_method)
       class(atype_field), intent(in) :: self
-      character(:), allocatable      :: remap_method
+      type(type_remapping_method)    :: remap_method
     end function get_remap_method
 
     module function is_name( self, name) result( res)
@@ -254,9 +255,9 @@ module fields_basic
     end function is_units
 
     module function is_remap_method( self, remap_method) result( res)
-      class(atype_field), intent(in) :: self
-      character(len=*),   intent(in) :: remap_method
-      logical                        :: res
+      class(atype_field),          intent(in) :: self
+      type(type_remapping_method), intent(in) :: remap_method
+      logical                                 :: res
     end function is_remap_method
 
     ! Grid

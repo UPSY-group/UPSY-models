@@ -14,11 +14,11 @@ contains
     character(len=*),                  optional, intent(in   ) :: name
     character(len=*),                  optional, intent(in   ) :: long_name
     character(len=*),                  optional, intent(in   ) :: units
-    character(len=*),                  optional, intent(in   ) :: remap_method
+    type(type_remapping_method),       optional, intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter  :: routine_name = 'create_field_logical_2D'
-    character(:), allocatable       :: remap_method_
+    type(type_remapping_method)     :: remap_method_
     integer                         :: lb, ub, n
     class(atype_field), allocatable :: field
 
@@ -28,7 +28,7 @@ contains
     if (present( remap_method)) then
       remap_method_ = remap_method
     else
-      remap_method_ = '2nd_order_conservative'
+      remap_method_ = remapping_method%second_order_conservative()
     end if
 
     call check_nonoptional_optionals( name, long_name, units)
@@ -56,11 +56,11 @@ contains
     character(len=*),                   optional, intent(in   ) :: name
     character(len=*),                   optional, intent(in   ) :: long_name
     character(len=*),                   optional, intent(in   ) :: units
-    character(len=*),                   optional, intent(in   ) :: remap_method
+    type(type_remapping_method),        optional, intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter  :: routine_name = 'create_field_logical_3D'
-    character(:), allocatable       :: remap_method_
+    type(type_remapping_method)     :: remap_method_
     integer                         :: lb1, ub1, n1, lb2, ub2, n2
     class(atype_field), allocatable :: field
 
@@ -70,7 +70,7 @@ contains
     if (present( remap_method)) then
       remap_method_ = remap_method
     else
-      remap_method_ = '2nd_order_conservative'
+      remap_method_ = remapping_method%second_order_conservative()
     end if
 
     call check_nonoptional_optionals( name, long_name, units)
@@ -98,11 +98,11 @@ contains
     character(len=*),                  optional, intent(in   ) :: name
     character(len=*),                  optional, intent(in   ) :: long_name
     character(len=*),                  optional, intent(in   ) :: units
-    character(len=*),                  optional, intent(in   ) :: remap_method
+    type(type_remapping_method),       optional, intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter  :: routine_name = 'create_field_int_2D'
-    character(:), allocatable       :: remap_method_
+    type(type_remapping_method)     :: remap_method_
     integer                         :: lb, ub, n
     class(atype_field), allocatable :: field
 
@@ -112,7 +112,7 @@ contains
     if (present( remap_method)) then
       remap_method_ = remap_method
     else
-      remap_method_ = '2nd_order_conservative'
+      remap_method_ = remapping_method%second_order_conservative()
     end if
 
     call check_nonoptional_optionals( name, long_name, units)
@@ -140,11 +140,11 @@ contains
     character(len=*),                   optional, intent(in   ) :: name
     character(len=*),                   optional, intent(in   ) :: long_name
     character(len=*),                   optional, intent(in   ) :: units
-    character(len=*),                   optional, intent(in   ) :: remap_method
+    type(type_remapping_method),        optional, intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter  :: routine_name = 'create_field_int_3D'
-    character(:), allocatable       :: remap_method_
+    type(type_remapping_method)     :: remap_method_
     integer                         :: lb1, ub1, n1, lb2, ub2, n2
     class(atype_field), allocatable :: field
 
@@ -154,7 +154,7 @@ contains
     if (present( remap_method)) then
       remap_method_ = remap_method
     else
-      remap_method_ = '2nd_order_conservative'
+      remap_method_ = remapping_method%second_order_conservative()
     end if
 
     call check_nonoptional_optionals( name, long_name, units)
@@ -182,11 +182,11 @@ contains
     character(len=*),                  optional, intent(in   ) :: name
     character(len=*),                  optional, intent(in   ) :: long_name
     character(len=*),                  optional, intent(in   ) :: units
-    character(len=*),                  optional, intent(in   ) :: remap_method
+    type(type_remapping_method),       optional, intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter  :: routine_name = 'create_field_dp_2D'
-    character(:), allocatable       :: remap_method_
+    type(type_remapping_method)     :: remap_method_
     integer                         :: lb, ub, n
     class(atype_field), allocatable :: field
 
@@ -196,7 +196,7 @@ contains
     if (present( remap_method)) then
       remap_method_ = remap_method
     else
-      remap_method_ = '2nd_order_conservative'
+      remap_method_ = remapping_method%second_order_conservative()
     end if
 
     call check_nonoptional_optionals( name, long_name, units)
@@ -224,11 +224,11 @@ contains
     character(len=*),                    optional, intent(in   ) :: name
     character(len=*),                    optional, intent(in   ) :: long_name
     character(len=*),                    optional, intent(in   ) :: units
-    character(len=*),                    optional, intent(in   ) :: remap_method
+    type(type_remapping_method),         optional, intent(in   ) :: remap_method
 
     ! Local variables:
     character(len=1024), parameter  :: routine_name = 'create_field_dp_3D'
-    character(:), allocatable       :: remap_method_
+    type(type_remapping_method)     :: remap_method_
     integer                         :: lb1, ub1, n1, lb2, ub2, n2
     class(atype_field), allocatable :: field
 
@@ -238,7 +238,7 @@ contains
     if (present( remap_method)) then
       remap_method_ = remap_method
     else
-      remap_method_ = '2nd_order_conservative'
+      remap_method_ = remapping_method%second_order_conservative()
     end if
 
     call check_nonoptional_optionals( name, long_name, units)

@@ -1,6 +1,7 @@
 module SMB_model_basic
 
   use precisions, only: dp
+  use UPSY_main, only: UPSY
   use parameters, only: pi, NaN
   use model_configuration, only: C
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, warning, crash
@@ -126,7 +127,7 @@ contains
       name      = 'SMB', &
       long_name = 'surface mass balance', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Allocate stuff that is specific to each individual SMB model implementation
     call self%allocate_SMB_model()

@@ -15,7 +15,7 @@ contains
       ! Add routine to call stack
       call init_routine( routine_name)
 
-      if (self%remap_method() == 'reallocate') then
+      if (self%remap_method() == remapping_method%reallocate()) then
         call self%reallocate( mesh_new, d_nih)
         call finalise_routine( routine_name)
         return
@@ -77,7 +77,7 @@ contains
 
       ! Remap the distributed array (remapping code doesn't yet work on hybrid memory)
       call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, &
-        C%output_dir, d_dist, field%remap_method())
+        C%output_dir, d_dist, field%remap_method_val%str())
 
       ! Copy the result back to hybrid memory
       call dist_to_hybrid( mesh_new%pai_V, d_dist, d_nih)
@@ -117,7 +117,7 @@ contains
 
       ! Remap the distributed array (remapping code doesn't yet work on hybrid memory)
       call map_from_mesh_tri_to_mesh_tri_with_reallocation_2D( mesh_old, mesh_new, &
-        C%output_dir, d_dist, field%remap_method())
+        C%output_dir, d_dist, field%remap_method_val%str())
 
       ! Copy the result back to hybrid memory
       call dist_to_hybrid( mesh_new%pai_Tri, d_dist, d_nih)
@@ -144,7 +144,7 @@ contains
       ! Add routine to call stack
       call init_routine( routine_name)
 
-      if (self%remap_method() == 'reallocate') then
+      if (self%remap_method() == remapping_method%reallocate()) then
         call self%reallocate( mesh_new, d_nih)
         call finalise_routine( routine_name)
         return
@@ -209,7 +209,7 @@ contains
 
       ! Remap the distributed array (remapping code doesn't yet work on hybrid memory)
       call map_from_mesh_to_mesh_with_reallocation_3D( mesh_old, mesh_new, &
-        C%output_dir, d_dist, field%remap_method())
+        C%output_dir, d_dist, field%remap_method_val%str())
 
       ! Copy the result back to hybrid memory
       call dist_to_hybrid( mesh_new%pai_V, nz, d_dist, d_nih)
@@ -252,7 +252,7 @@ contains
 
       ! Remap the distributed array (remapping code doesn't yet work on hybrid memory)
       call map_from_mesh_tri_to_mesh_tri_with_reallocation_3D( mesh_old, mesh_new, &
-        C%output_dir, d_dist, field%remap_method())
+        C%output_dir, d_dist, field%remap_method_val%str())
 
       ! Copy the result back to hybrid memory
       call dist_to_hybrid( mesh_new%pai_Tri, nz, d_dist, d_nih)

@@ -22,6 +22,7 @@ module ut_fields_reallocate
   use mesh_secondary, only: calc_all_secondary_mesh_data
   use mesh_disc_calc_matrix_operators_2D, only: calc_all_matrix_operators_mesh
   use tests_main
+  use remapping_methods, only: remapping_method
 
   implicit none
 
@@ -173,7 +174,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -240,7 +241,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -317,7 +318,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -395,7 +396,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -474,7 +475,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -541,7 +542,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -618,7 +619,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -696,7 +697,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -775,7 +776,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -842,7 +843,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -919,7 +920,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -997,7 +998,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -1076,7 +1077,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -1143,7 +1144,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -1220,7 +1221,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -1298,7 +1299,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -1377,7 +1378,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -1444,7 +1445,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -1521,7 +1522,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -1599,7 +1600,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -1678,7 +1679,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -1745,7 +1746,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -1822,7 +1823,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -1900,7 +1901,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -1979,7 +1980,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -2046,7 +2047,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -2123,7 +2124,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -2201,7 +2202,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -2280,7 +2281,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -2347,7 +2348,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -2424,7 +2425,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -2502,7 +2503,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -2581,7 +2582,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -2648,7 +2649,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -2725,7 +2726,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -2803,7 +2804,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 

@@ -1,6 +1,7 @@
 module calving_model_basic
 
   use precisions, only: dp
+  use UPSY_main, only: UPSY
   use parameters, only: pi, NaN
   use model_configuration, only: C
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, warning, crash
@@ -108,7 +109,7 @@ contains
       name      = 'Hi_calved', &
       long_name = 'Ice thickness after calving', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Allocate stuff that is specific to each individual calving model implementation
     call self%allocate_calving_model()

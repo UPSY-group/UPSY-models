@@ -132,14 +132,14 @@ contains
         name      = 'T2m_baseline', &
         long_name = 'Baseline monthly mean 2-m air temperature', &
         units     = 'K', &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       call self%create_field( self%Precip_baseline, self%wPrecip_baseline, &
         self%mesh, Arakawa_grid%a(), third_dimension%month(), &
         name      = 'Precip_baseline', &
         long_name = 'Baseline monthly total precipitation', &
         units     = 'm.w.e. month^-1', &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       ! Allocate anomalies (as ISMIP7 forcing fields)
       call self%tas_anomaly%allocate( self, trim( C%climate_ISMIP7_temperature_name) // '-anomaly', 'Monthly mean 2-m air temperature anomaly', 'K')
@@ -155,21 +155,21 @@ contains
       name      = 'Hs_baseline', &
       long_name = 'Baseline surface elevation', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%delta_z, self%wdelta_z, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'delta_z', &
       long_name = 'Elevation difference w.r.t. baseline', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%delta_ts, self%wdelta_ts, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'delta_ts', &
       long_name = 'Temperature correction difference w.r.t. baseline', &
       units     = 'K', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Remove routine from call stack
     call finalise_routine( routine_name)

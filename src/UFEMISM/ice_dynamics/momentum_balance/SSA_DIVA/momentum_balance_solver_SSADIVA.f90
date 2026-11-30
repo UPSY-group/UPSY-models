@@ -4,6 +4,7 @@ module momentum_balance_solver_SSADIVA
   ! shared between the SSA and DIVA momentum balance solvers
 
   use precisions, only: dp
+  use UPSY_main, only: UPSY
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use crash_mod, only: crash
   use model_configuration, only: C
@@ -204,13 +205,13 @@ contains
       name      = 'u_vav_b', &
       long_name = 'Vertically averaged ice velocity in the x-direction on the triangles', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
     call self%create_field( self%v_vav_b, self%wv_vav_b, &
       self%mesh, Arakawa_grid%b(), &
       name      = 'v_vav_b', &
       long_name = 'Vertically averaged ice velocity in the y-direction on the triangles', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Intermediate data fields
     call self%create_field( self%du_dx_a, self%wdu_dx_a, &
@@ -218,25 +219,25 @@ contains
       name      = 'du_dx_a', &
       long_name = 'Vertically averaged xx strain rate', &
       units     = 'yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
     call self%create_field( self%du_dy_a, self%wdu_dy_a, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'du_dy_a', &
       long_name = 'Vertically averaged xy strain rate', &
       units     = 'yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
     call self%create_field( self%dv_dx_a, self%wdv_dx_a, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'dv_dx_a', &
       long_name = 'Vertically averaged yx strain rate', &
       units     = 'yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
     call self%create_field( self%dv_dy_a, self%wdv_dy_a, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'dv_dy_a', &
       long_name = 'Vertically averaged yy strain rate', &
       units     = 'yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
     allocate( self%eta_vav_a(                    self%mesh%vi1:self%mesh%vi2), source = 0._dp)
     allocate( self%N_a(                          self%mesh%vi1:self%mesh%vi2), source = 0._dp)
     allocate( self%N_b(                          self%mesh%ti1:self%mesh%ti2), source = 0._dp)

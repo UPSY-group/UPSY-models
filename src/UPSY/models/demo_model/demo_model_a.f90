@@ -8,6 +8,7 @@ module demo_model_a
   use fields_main, only: third_dimension
   use demo_model_basic, only: atype_demo_model
   use mpi_f08, only: MPI_WIN
+  use remapping_methods, only: remapping_method
 
   implicit none
 
@@ -54,7 +55,7 @@ contains
       name      = 'till_friction_angle', &
       long_name = 'till friction angle', &
       units     = 'degrees', &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     ! Remove routine from call stack
     call finalise_routine( routine_name)

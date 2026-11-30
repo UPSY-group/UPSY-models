@@ -14,8 +14,6 @@ module momentum_balance_solver_DIVA
   use netcdf_io_main
   use mesh_disc_apply_operators, only: map_a_b_2D, map_a_b_3D, map_b_a_2D, map_b_a_3D
   use reallocate_mod, only: reallocate_bounds, reallocate_clean
-  use remapping_main, only: map_from_mesh_to_mesh_with_reallocation_2D, &
-    map_from_mesh_to_mesh_with_reallocation_3D
   use bed_roughness_model_types, only: type_bed_roughness_model
   use mpi_distributed_memory, only: gather_to_all
   use momentum_balance_solver_SSADIVA, only: atype_momentum_balance_solver_SSADIVA
@@ -597,11 +595,16 @@ contains
     call map_b_a_3D( mesh_old, self%v_3D_b  , v_3D_a  )
 
     ! Remap data from the vertices of the old mesh to the vertices of the new mesh
-    call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, tau_bx_a, '2nd_order_conservative')
-    call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, tau_by_a, '2nd_order_conservative')
-    call map_from_mesh_to_mesh_with_reallocation_3D( mesh_old, mesh_new, C%output_dir, eta_3D_a, '2nd_order_conservative')
-    call map_from_mesh_to_mesh_with_reallocation_3D( mesh_old, mesh_new, C%output_dir, u_3D_a  , '2nd_order_conservative')
-    call map_from_mesh_to_mesh_with_reallocation_3D( mesh_old, mesh_new, C%output_dir, v_3D_a  , '2nd_order_conservative')
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), tau_bx_a)
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), tau_by_a)
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), eta_3D_a)
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), u_3D_a)
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), v_3D_a)
 
     ! reallocate memory for the data on the triangles
     call reallocate_bounds( self%tau_bx_b , mesh_new%ti1, mesh_new%ti2             )

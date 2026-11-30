@@ -24,7 +24,6 @@
 !   use mpi_distributed_memory, only: gather_to_all
 !   use reallocate_mod, only: reallocate_bounds, reallocate_clean
 !   use solve_linearised_SSA_DIVA_ocean_pressure, only: solve_SSA_DIVA_linearised_ocean_pressure
-!   use remapping_main, only: map_from_mesh_to_mesh_with_reallocation_2D, map_from_mesh_to_mesh_with_reallocation_3D
 !   use bed_roughness_model_types, only: type_bed_roughness_model
 !   use mpi_f08, only: MPI_WIN
 !   use mpi_distributed_shared_memory, only: allocate_dist_shared, deallocate_dist_shared

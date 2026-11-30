@@ -28,7 +28,6 @@ module momentum_balance_solver_BPA
   use constitutive_equation, only: calc_effective_viscosity_Glen_3D_uv_only, calc_ice_rheology_Glen
   use zeta_gradients, only: calc_zeta_gradients
   use reallocate_mod, only: reallocate_bounds, reallocate_clean
-  use remapping_main, only: map_from_mesh_to_mesh_with_reallocation_2D, map_from_mesh_to_mesh_with_reallocation_3D
   use bed_roughness_model_types, only: type_bed_roughness_model
   use momentum_balance_solver_basic, only: atype_momentum_balance_solver
   use ISMIP_HOM_boundary_conditions, only: u_BC_ISMIP_HOM_3D
@@ -628,8 +627,10 @@ contains
     call map_b_a_3D( mesh_old, self%v_bk, v_ak)
 
     ! Remap velocities from the vertices of the old mesh to the vertices of the new mesh
-    call map_from_mesh_to_mesh_with_reallocation_3D( mesh_old, mesh_new, C%output_dir, u_ak, '2nd_order_conservative')
-    call map_from_mesh_to_mesh_with_reallocation_3D( mesh_old, mesh_new, C%output_dir, v_ak, '2nd_order_conservative')
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), u_ak)
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), v_ak)
 
     ! reallocate memory for the velocities on the triangles
     call reallocate_bounds( self%u_bk, mesh_new%ti1, mesh_new%ti2, mesh_new%nz)

@@ -34,6 +34,7 @@ module remapping_basic
   use mpi_distributed_shared_memory, only: allocate_dist_shared, reallocate_dist_shared, &
     deallocate_dist_shared
   use mpi_f08, only: MPI_WIN
+  use mesh_utilities, only: calc_Voronoi_cell
 
   implicit none
 

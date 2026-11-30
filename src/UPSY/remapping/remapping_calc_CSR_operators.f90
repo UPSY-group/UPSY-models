@@ -123,6 +123,19 @@ contains
     call calc_2nd_ord_cons_remapping_matrix( M0_CSR, M_ddx_CSR, M_ddy_CSR, w0, w1x, w1y, M)
     call mat_petsc2CSR( M, self%M)
 
+    select type (mesh_src => self%ct%grid_src)
+    class is (type_mesh)
+
+      select type (mesh_dst => self%ct%grid_dst)
+      class is (type_mesh)
+
+        if (self%ct%Arakawa_grid_src == Arakawa_grid%a() .and. self%ct%Arakawa_grid_dst == Arakawa_grid%a()) then
+          call direct_copying_for_identical_cells( self, mesh_src, mesh_dst)
+        end if
+
+      end select
+    end select
+
     ! Clean up after yourself
     PetscCall( MatDestroy( w0, ierr))
     PetscCall( MatDestroy( w1x, ierr))
@@ -535,5 +548,106 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_line_integral_matrices
+
+  subroutine direct_copying_for_identical_cells( self, mesh_src, mesh_dst)
+    ! In UPSY's mesh generation code, often after a mesh update, many vertices/triangles
+    ! of the new mesh are identical to those of the old one. Since the extremum-conserving
+    ! vertices-to-triangles-to-vertices scheme is slightly diffusive, better to just
+    ! directly copy the old values here.
+
+    ! In/output variables:
+    class(type_map), intent(inout) :: self
+    type(type_mesh), intent(in   ) :: mesh_src
+    type(type_mesh), intent(in   ) :: mesh_dst
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'direct_copying_for_identical_cells'
+    integer                     :: vi_dst, k1, k2, k, vi_src, vi_src_copy
+    logical                     :: do_direct_copy
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    do vi_dst = self%M%i1, self%M%i2
+
+      do_direct_copy = .false.
+      vi_src_copy    = 0
+
+      ! Loop over all src vertices contributing to this dst vertex
+      k1 = self%M%ptr( vi_dst)
+      k2 = self%M%ptr( vi_dst+1) - 1
+      do k = k1, k2
+        vi_src = self%M%ind( k)
+        if (Voronoi_cells_are_identical( mesh_src, vi_src, mesh_dst, vi_dst)) then
+          ! These two vertices have identical Voronoi cells; use direct copying
+          do_direct_copy = .true.
+          vi_src_copy    = vi_src
+          exit
+        end if
+      end do
+
+      if (do_direct_copy) then
+        ! Loop over all src vertices contributing to this dst vertex; set all
+        ! contributions to zero except the one we're copying (which is set to 1)
+        do k = k1, k2
+          vi_src = self%M%ind( k)
+          if (vi_src == vi_src_copy) then
+            self%M%val( k) = 1._dp
+          else
+            self%M%val( k) = 0._dp
+          end if
+        end do
+      end if
+
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine direct_copying_for_identical_cells
+
+  function Voronoi_cells_are_identical( mesh_a, vi_a, mesh_b, vi_b) result( isso)
+    ! Check if the Voronoi cell of vertex vi_a of mesh_a is identical
+    ! to that of vertex vi_b of mesh_b
+
+    ! In/output variables:
+    type(type_mesh), intent(in) :: mesh_a
+    integer,         intent(in) :: vi_a
+    type(type_mesh), intent(in) :: mesh_b
+    integer,         intent(in) :: vi_b
+    logical                     :: isso
+
+    ! Local variables:
+    real(dp), dimension( mesh_a%nC_mem,2) :: Vor_a
+    integer,  dimension( mesh_a%nC_mem  ) :: Vor_a_vi
+    integer,  dimension( mesh_a%nC_mem  ) :: Vor_a_ti
+    integer                               :: nVor_a
+    real(dp), dimension( mesh_b%nC_mem,2) :: Vor_b
+    integer,  dimension( mesh_b%nC_mem  ) :: Vor_b_vi
+    integer,  dimension( mesh_b%nC_mem  ) :: Vor_b_ti
+    integer                               :: nVor_b
+    integer                               :: vori
+
+    if (hypot( mesh_a%V( vi_a,1) - mesh_b%V( vi_b,1), mesh_a%V( vi_a,2) - mesh_b%V( vi_b,2)) > mesh_a%tol_dist) then
+      ! These vertices do not coincide, so their Voronoi cells cannot be identical
+      isso = .false.
+      return
+    end if
+
+    call calc_Voronoi_cell( mesh_a, vi_a, 0._dp, Vor_a, Vor_a_vi, Vor_a_ti, nVor_a)
+    call calc_Voronoi_cell( mesh_b, vi_b, 0._dp, Vor_b, Vor_b_vi, Vor_b_ti, nVor_b)
+
+    if (nVor_a /= nVor_b) then
+      isso = .false.
+    else
+      isso = .true.
+      do vori = 1, nVor_a
+        if (hypot( Vor_a( vori,1) - Vor_b( vori,1), Vor_a( vori,2) - Vor_b( vori,2)) > mesh_b%tol_dist) then
+          isso = .false.
+        end if
+      end do
+    end if
+
+  end function Voronoi_cells_are_identical
 
 end submodule remapping_calc_CSR_operators

@@ -1,0 +1,49 @@
+submodule( remapping_basic) remapping_apply_map
+
+contains
+
+  subroutine apply_map_2D( self, d_src, d_dst)
+    ! Apply a remapping object as a sparse matrix multiplication
+
+    ! In/output variables:
+    class(type_map),        intent(in   ) :: self
+    real(dp), dimension(:), intent(in   ) :: d_src
+    real(dp), dimension(:), intent(  out) :: d_dst
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'apply_map_2D'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    call multiply_CSR_matrix_with_vector_1D_wrapper( self%M, &
+      self%ct%pai_src, d_src, self%ct%pai_dst, d_dst)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine apply_map_2D
+
+  subroutine apply_map_3D( self, d_src, d_dst)
+    ! Apply a remapping object as a sparse matrix multiplication
+
+    ! In/output variables:
+    class(type_map),          intent(in   ) :: self
+    real(dp), dimension(:,:), intent(in   ) :: d_src
+    real(dp), dimension(:,:), intent(  out) :: d_dst
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'apply_map_3D'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    call multiply_CSR_matrix_with_vector_2D_wrapper( self%M, &
+      self%ct%pai_src, d_src, self%ct%pai_dst, d_dst)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine apply_map_3D
+
+end submodule remapping_apply_map

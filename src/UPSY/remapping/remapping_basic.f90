@@ -88,6 +88,18 @@ module remapping_basic
       class(type_map),  intent(inout) :: self
     end subroutine calc_CSR_remapping_operator_second_order_conservative
 
+    module subroutine apply_map_2D( self, d_src, d_dst)
+      class(type_map),        intent(in   ) :: self
+      real(dp), dimension(:), intent(in   ) :: d_src
+      real(dp), dimension(:), intent(  out) :: d_dst
+    end subroutine apply_map_2D
+
+    module subroutine apply_map_3D( self, d_src, d_dst)
+      class(type_map),          intent(in   ) :: self
+      real(dp), dimension(:,:), intent(in   ) :: d_src
+      real(dp), dimension(:,:), intent(  out) :: d_dst
+    end subroutine apply_map_3D
+
   end interface
 
 contains
@@ -247,50 +259,6 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine create_map
-
-  subroutine apply_map_2D( self, d_src, d_dst)
-    ! Apply a remapping object as a sparse matrix multiplication
-
-    ! In/output variables:
-    class(type_map),        intent(in   ) :: self
-    real(dp), dimension(:), intent(in   ) :: d_src
-    real(dp), dimension(:), intent(  out) :: d_dst
-
-    ! Local variables:
-    character(len=*), parameter :: routine_name = 'apply_map_2D'
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    call multiply_CSR_matrix_with_vector_1D_wrapper( self%M, &
-      self%ct%pai_src, d_src, self%ct%pai_dst, d_dst)
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine apply_map_2D
-
-  subroutine apply_map_3D( self, d_src, d_dst)
-    ! Apply a remapping object as a sparse matrix multiplication
-
-    ! In/output variables:
-    class(type_map),          intent(in   ) :: self
-    real(dp), dimension(:,:), intent(in   ) :: d_src
-    real(dp), dimension(:,:), intent(  out) :: d_dst
-
-    ! Local variables:
-    character(len=*), parameter :: routine_name = 'apply_map_3D'
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    call multiply_CSR_matrix_with_vector_2D_wrapper( self%M, &
-      self%ct%pai_src, d_src, self%ct%pai_dst, d_dst)
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine apply_map_3D
 
   subroutine save_map_as_netcdf( self, filename)
     ! Save a remapping object as a NetCDF file

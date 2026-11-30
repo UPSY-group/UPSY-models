@@ -1,4 +1,15 @@
 module CSR_matrix_vector_multiplication
+  !< Operations that apply a CSR matrix to a vector, row by row:
+  !<   - multiply_CSR_matrix_with_vector_* : yy(i) = sum_j( AA(i,j) * xx(j))
+  !<   - CSR_matrix_vector_min_over_row    : yy(i) = min( xx(j)), over all j where AA(i,j) is non-zero
+  !<   - CSR_matrix_vector_max_over_row    : yy(i) = max( xx(j)), over all j where AA(i,j) is non-zero
+  !<
+  !< All of these share the same code for handling the memory architecture
+  !< (purely distributed vs. hybrid distributed/shared, halo exchange, gathering
+  !< x_tot if needed) in apply_CSR_row_operation_*. The operation itself is a small
+  !< kernel routine, passed to those as a procedure argument. To add a new
+  !< operation, write a new kernel (see kernel_multiply), and a public routine that
+  !< calls apply_CSR_row_operation_* with that kernel.
 
   use assertions_basic, only: assert
   use CSR_matrix_mod, only: type_CSR_matrix_dp
@@ -10,6 +21,7 @@ module CSR_matrix_vector_multiplication
   use mpi_distributed_shared_memory, only: allocate_dist_shared, gather_dist_shared_to_all, &
     deallocate_dist_shared, dist_to_hybrid, hybrid_to_dist
   use halo_exchange_mod, only: basic_halo_exchange
+  use parameters, only: NaN
 
   implicit none
 
@@ -17,25 +29,392 @@ module CSR_matrix_vector_multiplication
 
   public :: multiply_CSR_matrix_with_vector_1D, multiply_CSR_matrix_with_vector_2D, &
     multiply_CSR_matrix_with_vector_1D_wrapper, multiply_CSR_matrix_with_vector_2D_wrapper, &
-    multiply_CSR_matrix_with_vector_local
+    multiply_CSR_matrix_with_vector_local, &
+    CSR_matrix_vector_min_over_row, CSR_matrix_vector_max_over_row
+
+  interface CSR_matrix_vector_min_over_row
+    procedure :: CSR_matrix_vector_min_over_row_1D
+    procedure :: CSR_matrix_vector_min_over_row_2D
+  end interface CSR_matrix_vector_min_over_row
+
+  interface CSR_matrix_vector_max_over_row
+    procedure :: CSR_matrix_vector_max_over_row_1D
+    procedure :: CSR_matrix_vector_max_over_row_2D
+  end interface CSR_matrix_vector_max_over_row
+
+  abstract interface
+    subroutine CSR_row_operation_kernel( AA, j1, j2, xx, i1, i2, yy)
+      !< Calculate yy(i) for all rows i = AA%i1, AA%i2 owned by this process
+      !< xx is either x_tot (j1:j2 = 1:n) or x_nih (j1:j2 = pai_x%i1_nih:pai_x%i2_nih)
+      !< yy is y_nih (i1:i2 = pai_y%i1_nih:pai_y%i2_nih)
+      import :: type_CSR_matrix_dp, dp
+      type(type_CSR_matrix_dp),   intent(in   ) :: AA
+      integer,                    intent(in   ) :: j1, j2, i1, i2
+      real(dp), dimension(j1:j2), intent(in   ) :: xx
+      real(dp), dimension(i1:i2), intent(  out) :: yy
+    end subroutine CSR_row_operation_kernel
+  end interface
 
 contains
 
+  ! ===== Matrix-vector multiplication =====
+  ! ========================================
+
   subroutine multiply_CSR_matrix_with_vector_1D_wrapper( AA, pai_x, xx, pai_y, yy, &
+    buffer_xx_nih, buffer_yy_nih)
+    !< Evaluate the matrix-vector product yy = AA*xx (xx, yy distributed or hybrid)
+
+    ! In- and output variables:
+    type(type_CSR_matrix_dp),                         intent(in   ) :: AA
+    type(type_par_arr_info),                          intent(in   ) :: pai_x
+    real(dp), dimension(:), target,                   intent(in   ) :: xx
+    type(type_par_arr_info),                          intent(in   ) :: pai_y
+    real(dp), dimension(:), target,                   intent(  out) :: yy
+    real(dp), dimension(:), target, optional,         intent(in   ) :: buffer_xx_nih, buffer_yy_nih
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'multiply_CSR_matrix_with_vector_1D_wrapper'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    call apply_CSR_row_operation_1D_wrapper( AA, pai_x, xx, pai_y, yy, kernel_multiply, &
+      buffer_xx_nih, buffer_yy_nih)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine multiply_CSR_matrix_with_vector_1D_wrapper
+
+  subroutine multiply_CSR_matrix_with_vector_2D_wrapper( AA, pai_x, xx, pai_y, yy, &
+    buffer_xx_nih, buffer_yy_nih)
+    !< Evaluate the matrix-vector product yy = AA*xx (xx, yy distributed or hybrid)
+
+    ! In- and output variables:
+    type(type_CSR_matrix_dp),                         intent(in   ) :: AA
+    type(type_par_arr_info),                          intent(in   ) :: pai_x
+    real(dp), dimension(:,:), target,                 intent(in   ) :: xx
+    type(type_par_arr_info),                          intent(in   ) :: pai_y
+    real(dp), dimension(:,:), target,                 intent(  out) :: yy
+    real(dp), dimension(:,:), target, optional,       intent(in   ) :: buffer_xx_nih, buffer_yy_nih
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'multiply_CSR_matrix_with_vector_2D_wrapper'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    call apply_CSR_row_operation_2D_wrapper( AA, pai_x, xx, pai_y, yy, kernel_multiply, &
+      buffer_xx_nih, buffer_yy_nih)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine multiply_CSR_matrix_with_vector_2D_wrapper
+
+  subroutine multiply_CSR_matrix_with_vector_1D( AA, pai_x, xx_nih, pai_y, yy_nih)
+    !< Evaluate the matrix-vector product yy = AA*xx (xx, yy hybrid)
+
+    ! In- and output variables:
+    type(type_CSR_matrix_dp),                       intent(in   ) :: AA
+    type(type_par_arr_info),                        intent(in   ) :: pai_x
+    real(dp), dimension(pai_x%i1_nih:pai_x%i2_nih), intent(in   ) :: xx_nih
+    type(type_par_arr_info),                        intent(in   ) :: pai_y
+    real(dp), dimension(pai_y%i1_nih:pai_y%i2_nih), intent(  out) :: yy_nih
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'multiply_CSR_matrix_with_vector_1D'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    call apply_CSR_row_operation_1D( AA, pai_x, xx_nih, pai_y, yy_nih, kernel_multiply)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine multiply_CSR_matrix_with_vector_1D
+
+  subroutine multiply_CSR_matrix_with_vector_2D( AA, pai_x, xx_nih, pai_y, yy_nih, nz)
+    !< Evaluate the matrix-vector product yy = AA*xx (xx, yy hybrid)
+
+    ! In- and output variables:
+    type(type_CSR_matrix_dp),                                    intent(in   ) :: AA
+    type(type_par_arr_info),                                     intent(in   ) :: pai_x
+    real(dp), dimension(pai_x%i1_nih:pai_x%i2_nih,1:nz), target, intent(in   ) :: xx_nih
+    type(type_par_arr_info),                                     intent(in   ) :: pai_y
+    real(dp), dimension(pai_y%i1_nih:pai_y%i2_nih,1:nz), target, intent(  out) :: yy_nih
+    integer,                                                     intent(in   ) :: nz
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'multiply_CSR_matrix_with_vector_2D'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    call apply_CSR_row_operation_2D( AA, pai_x, xx_nih, pai_y, yy_nih, nz, kernel_multiply)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine multiply_CSR_matrix_with_vector_2D
+
+  subroutine multiply_CSR_matrix_with_vector_local( AA, xx, yy)
+    !< Evaluate the matrix-vector product yy = AA*xx
+
+    ! In- and output variables:
+    type(type_CSR_matrix_dp), intent(in   ) :: AA
+    real(dp), dimension(:),          intent(in   ) :: xx
+    real(dp), dimension(:),          intent(  out) :: yy
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'multiply_CSR_matrix_with_vector_local'
+    integer                        :: i,k1,k2,k,j
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    ! Safety
+    call assert( &
+      (AA%n == size( xx,1)) .and. &
+      (AA%m == size( yy,1)), &
+      'sizes of x/y do not meet expectations of A')
+
+    ! Perform CSR matrix multiplication
+    do i = 1, AA%m
+
+      yy( i) = 0._dp
+
+      k1 = AA%ptr( i)
+      k2 = AA%ptr( i+1)-1
+
+      do k = k1, k2
+        j = AA%ind( k)
+        yy( i) = yy( i) + AA%val( k) * xx( j)
+      end do
+
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine multiply_CSR_matrix_with_vector_local
+
+  ! ===== Minimum/maximum over rows =====
+  ! =====================================
+
+  subroutine CSR_matrix_vector_min_over_row_1D( AA, pai_x, xx, pai_y, yy)
+    !< yy(i) = min( xx(j)) over all j where AA(i,j) is non-zero (xx, yy distributed or hybrid)
+    !< Rows without non-zero entries get yy(i) = huge(1._dp)
+
+    ! In- and output variables:
+    type(type_CSR_matrix_dp),       intent(in   ) :: AA
+    type(type_par_arr_info),        intent(in   ) :: pai_x
+    real(dp), dimension(:), target, intent(in   ) :: xx
+    type(type_par_arr_info),        intent(in   ) :: pai_y
+    real(dp), dimension(:), target, intent(  out) :: yy
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'CSR_matrix_vector_min_over_row_1D'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    call apply_CSR_row_operation_1D_wrapper( AA, pai_x, xx, pai_y, yy, kernel_min_over_row)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine CSR_matrix_vector_min_over_row_1D
+
+  subroutine CSR_matrix_vector_min_over_row_2D( AA, pai_x, xx, pai_y, yy)
+    !< yy(i,k) = min( xx(j,k)) over all j where AA(i,j) is non-zero (xx, yy distributed or hybrid)
+    !< Rows without non-zero entries get yy(i,k) = huge(1._dp)
+
+    ! In- and output variables:
+    type(type_CSR_matrix_dp),         intent(in   ) :: AA
+    type(type_par_arr_info),          intent(in   ) :: pai_x
+    real(dp), dimension(:,:), target, intent(in   ) :: xx
+    type(type_par_arr_info),          intent(in   ) :: pai_y
+    real(dp), dimension(:,:), target, intent(  out) :: yy
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'CSR_matrix_vector_min_over_row_2D'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    call apply_CSR_row_operation_2D_wrapper( AA, pai_x, xx, pai_y, yy, kernel_min_over_row)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine CSR_matrix_vector_min_over_row_2D
+
+  subroutine CSR_matrix_vector_max_over_row_1D( AA, pai_x, xx, pai_y, yy)
+    !< yy(i) = max( xx(j)) over all j where AA(i,j) is non-zero (xx, yy distributed or hybrid)
+    !< Rows without non-zero entries get yy(i) = -huge(1._dp)
+
+    ! In- and output variables:
+    type(type_CSR_matrix_dp),       intent(in   ) :: AA
+    type(type_par_arr_info),        intent(in   ) :: pai_x
+    real(dp), dimension(:), target, intent(in   ) :: xx
+    type(type_par_arr_info),        intent(in   ) :: pai_y
+    real(dp), dimension(:), target, intent(  out) :: yy
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'CSR_matrix_vector_max_over_row_1D'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    call apply_CSR_row_operation_1D_wrapper( AA, pai_x, xx, pai_y, yy, kernel_max_over_row)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine CSR_matrix_vector_max_over_row_1D
+
+  subroutine CSR_matrix_vector_max_over_row_2D( AA, pai_x, xx, pai_y, yy)
+    !< yy(i,k) = max( xx(j,k)) over all j where AA(i,j) is non-zero (xx, yy distributed or hybrid)
+    !< Rows without non-zero entries get yy(i,k) = -huge(1._dp)
+
+    ! In- and output variables:
+    type(type_CSR_matrix_dp),         intent(in   ) :: AA
+    type(type_par_arr_info),          intent(in   ) :: pai_x
+    real(dp), dimension(:,:), target, intent(in   ) :: xx
+    type(type_par_arr_info),          intent(in   ) :: pai_y
+    real(dp), dimension(:,:), target, intent(  out) :: yy
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'CSR_matrix_vector_max_over_row_2D'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    call apply_CSR_row_operation_2D_wrapper( AA, pai_x, xx, pai_y, yy, kernel_max_over_row)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine CSR_matrix_vector_max_over_row_2D
+
+  ! ===== Kernels =====
+  ! ===================
+
+  subroutine kernel_multiply( AA, j1, j2, xx, i1, i2, yy)
+    !< yy(i) = sum_j( AA(i,j) * xx(j))
+
+    ! In- and output variables:
+    type(type_CSR_matrix_dp),   intent(in   ) :: AA
+    integer,                    intent(in   ) :: j1, j2, i1, i2
+    real(dp), dimension(j1:j2), intent(in   ) :: xx
+    real(dp), dimension(i1:i2), intent(  out) :: yy
+
+    ! Local variables:
+    integer :: i,k1,k2,k,j
+
+    do i = AA%i1, AA%i2
+
+      yy( i) = 0._dp
+
+      k1 = AA%ptr( i)
+      k2 = AA%ptr( i+1)-1
+
+      do k = k1, k2
+        j = AA%ind( k)
+        yy( i) = yy( i) + AA%val( k) * xx( j)
+      end do
+
+    end do
+
+  end subroutine kernel_multiply
+
+  subroutine kernel_min_over_row( AA, j1, j2, xx, i1, i2, yy)
+    !< yy(i) = min( xx(j)) over all j where AA(i,j) is non-zero
+
+    ! In- and output variables:
+    type(type_CSR_matrix_dp),   intent(in   ) :: AA
+    integer,                    intent(in   ) :: j1, j2, i1, i2
+    real(dp), dimension(j1:j2), intent(in   ) :: xx
+    real(dp), dimension(i1:i2), intent(  out) :: yy
+
+    ! Local variables:
+    integer :: i,k1,k2,k,j
+
+    do i = AA%i1, AA%i2
+
+      k1 = AA%ptr( i)
+      k2 = AA%ptr( i+1)-1
+
+      if (k2 >= k1) then
+        yy( i) = huge( 1._dp)
+      else
+        ! Empty row
+        yy( i) = NaN
+      end if
+
+      do k = k1, k2
+        j = AA%ind( k)
+        yy( i) = min( yy( i), xx( j))
+      end do
+
+    end do
+
+  end subroutine kernel_min_over_row
+
+  subroutine kernel_max_over_row( AA, j1, j2, xx, i1, i2, yy)
+    !< yy(i) = max( xx(j)) over all j where AA(i,j) is non-zero
+
+    ! In- and output variables:
+    type(type_CSR_matrix_dp),   intent(in   ) :: AA
+    integer,                    intent(in   ) :: j1, j2, i1, i2
+    real(dp), dimension(j1:j2), intent(in   ) :: xx
+    real(dp), dimension(i1:i2), intent(  out) :: yy
+
+    ! Local variables:
+    integer :: i,k1,k2,k,j
+
+    do i = AA%i1, AA%i2
+
+      k1 = AA%ptr( i)
+      k2 = AA%ptr( i+1)-1
+
+      if (k2 >= k1) then
+        yy( i) = -huge( 1._dp)
+      else
+        ! Empty row
+        yy( i) = NaN
+      end if
+
+      do k = k1, k2
+        j = AA%ind( k)
+        yy( i) = max( yy( i), xx( j))
+      end do
+
+    end do
+
+  end subroutine kernel_max_over_row
+
+  ! ===== Memory architecture handling, shared by all operations =====
+  ! ==================================================================
+
+  subroutine apply_CSR_row_operation_1D_wrapper( AA, pai_x, xx, pai_y, yy, kernel, &
     buffer_xx_nih, buffer_yy_nih)
     !< Interface between the old, purely distributed memory architecture,
     !< and the new, hybrid distributed/shared memory architecture.
 
     ! In- and output variables:
-    type(type_CSR_matrix_dp), intent(in   ) :: AA
-    type(type_par_arr_info),         intent(in   ) :: pai_x
-    real(dp), dimension(:), target,  intent(in   ) :: xx
-    type(type_par_arr_info),         intent(in   ) :: pai_y
-    real(dp), dimension(:), target,  intent(  out) :: yy
+    type(type_CSR_matrix_dp),                 intent(in   ) :: AA
+    type(type_par_arr_info),                  intent(in   ) :: pai_x
+    real(dp), dimension(:), target,           intent(in   ) :: xx
+    type(type_par_arr_info),                  intent(in   ) :: pai_y
+    real(dp), dimension(:), target,           intent(  out) :: yy
+    procedure(CSR_row_operation_kernel)                     :: kernel
     real(dp), dimension(:), target, optional, intent(in   ) :: buffer_xx_nih, buffer_yy_nih
 
     ! Local variables:
-    character(len=1024), parameter  :: routine_name = 'multiply_CSR_matrix_with_vector_1D_wrapper'
+    character(len=1024), parameter  :: routine_name = 'apply_CSR_row_operation_1D_wrapper'
     real(dp), dimension(:), pointer :: xx_nih => null()
     real(dp), dimension(:), pointer :: yy_nih => null()
     type(MPI_WIN)                   :: wxx_nih, wyy_nih
@@ -74,7 +453,7 @@ contains
       call dist_to_hybrid( pai_y, yy, yy_nih)
     end if
 
-    call multiply_CSR_matrix_with_vector_1D( AA, pai_x, xx_nih, pai_y, yy_nih)
+    call apply_CSR_row_operation_1D( AA, pai_x, xx_nih, pai_y, yy_nih, kernel)
 
     if (pai_x%is_hybrid( xx)) then
       nullify( xx_nih)
@@ -104,23 +483,24 @@ contains
     ! Finalise routine path
     call finalise_routine( routine_name)
 
-  end subroutine multiply_CSR_matrix_with_vector_1D_wrapper
+  end subroutine apply_CSR_row_operation_1D_wrapper
 
-  subroutine multiply_CSR_matrix_with_vector_2D_wrapper( AA, pai_x, xx, pai_y, yy, &
+  subroutine apply_CSR_row_operation_2D_wrapper( AA, pai_x, xx, pai_y, yy, kernel, &
     buffer_xx_nih, buffer_yy_nih)
     !< Interface between the old, purely distributed memory architecture,
     !< and the new, hybrid distributed/shared memory architecture.
 
     ! In- and output variables:
-    type(type_CSR_matrix_dp),  intent(in   ) :: AA
-    type(type_par_arr_info),          intent(in   ) :: pai_x
-    real(dp), dimension(:,:), target, intent(in   ) :: xx
-    type(type_par_arr_info),          intent(in   ) :: pai_y
-    real(dp), dimension(:,:), target, intent(  out) :: yy
+    type(type_CSR_matrix_dp),                   intent(in   ) :: AA
+    type(type_par_arr_info),                    intent(in   ) :: pai_x
+    real(dp), dimension(:,:), target,           intent(in   ) :: xx
+    type(type_par_arr_info),                    intent(in   ) :: pai_y
+    real(dp), dimension(:,:), target,           intent(  out) :: yy
+    procedure(CSR_row_operation_kernel)                       :: kernel
     real(dp), dimension(:,:), target, optional, intent(in   ) :: buffer_xx_nih, buffer_yy_nih
 
     ! Local variables:
-    character(len=1024), parameter    :: routine_name = 'multiply_CSR_matrix_with_vector_2D_wrapper'
+    character(len=1024), parameter    :: routine_name = 'apply_CSR_row_operation_2D_wrapper'
     real(dp), dimension(:,:), pointer :: xx_nih => null()
     real(dp), dimension(:,:), pointer :: yy_nih => null()
     type(MPI_WIN)                     :: wxx_nih, wyy_nih
@@ -161,7 +541,7 @@ contains
       call dist_to_hybrid( pai_y, size( xx,2), yy, yy_nih)
     end if
 
-    call multiply_CSR_matrix_with_vector_2D( AA, pai_x, xx_nih, pai_y, yy_nih, size( xx,2))
+    call apply_CSR_row_operation_2D( AA, pai_x, xx_nih, pai_y, yy_nih, size( xx,2), kernel)
 
     if (pai_x%is_hybrid( xx)) then
       nullify( xx_nih)
@@ -191,20 +571,21 @@ contains
     ! Finalise routine path
     call finalise_routine( routine_name)
 
-  end subroutine multiply_CSR_matrix_with_vector_2D_wrapper
+  end subroutine apply_CSR_row_operation_2D_wrapper
 
-  subroutine multiply_CSR_matrix_with_vector_1D( AA, pai_x, xx_nih, pai_y, yy_nih)
-    !< Evaluate the matrix-vector product yy = AA*xx
+  subroutine apply_CSR_row_operation_1D( AA, pai_x, xx_nih, pai_y, yy_nih, kernel)
+    !< Apply a row operation to hybrid distributed/shared memory vectors
 
     ! In- and output variables:
-    type(type_CSR_matrix_dp),                intent(in   ) :: AA
+    type(type_CSR_matrix_dp),                       intent(in   ) :: AA
     type(type_par_arr_info),                        intent(in   ) :: pai_x
     real(dp), dimension(pai_x%i1_nih:pai_x%i2_nih), intent(in   ) :: xx_nih
     type(type_par_arr_info),                        intent(in   ) :: pai_y
     real(dp), dimension(pai_y%i1_nih:pai_y%i2_nih), intent(  out) :: yy_nih
+    procedure(CSR_row_operation_kernel)                           :: kernel
 
     ! Local variables:
-    character(len=1024), parameter  :: routine_name = 'multiply_CSR_matrix_with_vector_1D'
+    character(len=1024), parameter  :: routine_name = 'apply_CSR_row_operation_1D'
     real(dp), dimension(:), pointer :: xx_tot => null()
     type(MPI_WIN)                   :: wxx_tot
 
@@ -213,13 +594,26 @@ contains
 
     if (.not. AA%is_finalised) call crash('A is not finalised')
 
+    call assert( &
+      (AA%m == pai_y%n) .and. &
+      (AA%i1 == pai_y%i1) .and. &
+      (AA%i2 == pai_y%i2) .and. &
+      (AA%i1_node == pai_y%i1_node) .and. &
+      (AA%i2_node == pai_y%i2_node) .and. &
+      (AA%n == pai_x%n) .and.  &
+      (AA%j1 == pai_x%i1) .and. &
+      (AA%j2 == pai_x%i2) .and. &
+      (AA%j1_node == pai_x%i1_node) .and. &
+      (AA%j2_node == pai_x%i2_node), &
+      'size of x doesnt meet expectations of A')
+
     if (AA%needs_x_tot == 1) then
       call allocate_dist_shared( xx_tot, wxx_tot, [1, AA%n])
       call gather_dist_shared_to_all( pai_x, xx_nih, xx_tot)
-      call multiply_CSR_matrix_with_vector_1D_x_tot( AA, pai_x, xx_tot, pai_y, yy_nih)
+      call kernel( AA, 1, AA%n, xx_tot, pai_y%i1_nih, pai_y%i2_nih, yy_nih)
       call deallocate_dist_shared( xx_tot, wxx_tot)
     elseif (AA%needs_x_tot == 0) then
-      call multiply_CSR_matrix_with_vector_1D_x_nih( AA, pai_x, xx_nih, pai_y, yy_nih)
+      call kernel( AA, pai_x%i1_nih, pai_x%i2_nih, xx_nih, pai_y%i1_nih, pai_y%i2_nih, yy_nih)
     else
       call crash('needs_x_tot not initialised')
     end if
@@ -227,123 +621,22 @@ contains
     ! Finalise routine path
     call finalise_routine( routine_name)
 
-  end subroutine multiply_CSR_matrix_with_vector_1D
+  end subroutine apply_CSR_row_operation_1D
 
-  subroutine multiply_CSR_matrix_with_vector_1D_x_tot( AA, pai_x, xx_tot, pai_y, yy_nih)
-
-    ! In- and output variables:
-    type(type_CSR_matrix_dp),                intent(in   ) :: AA
-    type(type_par_arr_info),                        intent(in   ) :: pai_x
-    real(dp), dimension(1:pai_x%n),                 intent(in   ) :: xx_tot
-    type(type_par_arr_info),                        intent(in   ) :: pai_y
-    real(dp), dimension(pai_y%i1_nih:pai_y%i2_nih), intent(  out) :: yy_nih
-
-    ! Local variables:
-    character(len=1024), parameter :: routine_name = 'multiply_CSR_matrix_with_vector_1D_x_tot'
-    integer                        :: i,k1,k2,k,j
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-#if (DO_ASSERTIONS)
-    call assert( &
-      (AA%m == pai_y%n) .and. &
-      (AA%i1 == pai_y%i1) .and. &
-      (AA%i2 == pai_y%i2) .and. &
-      (AA%i1_node == pai_y%i1_node) .and. &
-      (AA%i2_node == pai_y%i2_node) .and. &
-      (AA%n == pai_x%n) .and.  &
-      (AA%j1 == pai_x%i1) .and. &
-      (AA%j2 == pai_x%i2) .and. &
-      (AA%j1_node == pai_x%i1_node) .and. &
-      (AA%j2_node == pai_x%i2_node), &
-      'size of x doesnt meet expectations of A')
-#endif
-
-    ! Perform CSR matrix multiplication
-    do i = AA%i1, AA%i2
-
-      yy_nih( i) = 0._dp
-
-      k1 = AA%ptr( i)
-      k2 = AA%ptr( i+1)-1
-
-      do k = k1, k2
-        j = AA%ind( k)
-        yy_nih( i) = yy_nih( i) + AA%val( k) * xx_tot( j)
-      end do
-
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine multiply_CSR_matrix_with_vector_1D_x_tot
-
-  subroutine multiply_CSR_matrix_with_vector_1D_x_nih( AA, pai_x, xx_nih, pai_y, yy_nih)
+  subroutine apply_CSR_row_operation_2D( AA, pai_x, xx_nih, pai_y, yy_nih, nz, kernel)
+    !< Apply a row operation to hybrid distributed/shared memory vectors, layer by layer
 
     ! In- and output variables:
-    type(type_CSR_matrix_dp),                intent(in   ) :: AA
-    type(type_par_arr_info),                        intent(in   ) :: pai_x
-    real(dp), dimension(pai_x%i1_nih:pai_x%i2_nih), intent(in   ) :: xx_nih
-    type(type_par_arr_info),                        intent(in   ) :: pai_y
-    real(dp), dimension(pai_y%i1_nih:pai_y%i2_nih), intent(  out) :: yy_nih
-
-    ! Local variables:
-    character(len=1024), parameter :: routine_name = 'multiply_CSR_matrix_with_vector_1D_x_nih'
-    integer                        :: i,k1,k2,k,j
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-#if (DO_ASSERTIONS)
-    call assert( &
-      (AA%m == pai_y%n) .and. &
-      (AA%i1 == pai_y%i1) .and. &
-      (AA%i2 == pai_y%i2) .and. &
-      (AA%i1_node == pai_y%i1_node) .and. &
-      (AA%i2_node == pai_y%i2_node) .and. &
-      (AA%n == pai_x%n) .and.  &
-      (AA%j1 == pai_x%i1) .and. &
-      (AA%j2 == pai_x%i2) .and. &
-      (AA%j1_node == pai_x%i1_node) .and. &
-      (AA%j2_node == pai_x%i2_node), &
-      'size of x doesnt meet expectations of A')
-#endif
-
-    ! Perform CSR matrix multiplication
-    do i = AA%i1, AA%i2
-
-      yy_nih( i) = 0._dp
-
-      k1 = AA%ptr( i)
-      k2 = AA%ptr( i+1)-1
-
-      do k = k1, k2
-        j = AA%ind( k)
-        yy_nih( i) = yy_nih( i) + AA%val( k) * xx_nih( j)
-      end do
-
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine multiply_CSR_matrix_with_vector_1D_x_nih
-
-  subroutine multiply_CSR_matrix_with_vector_2D( AA, pai_x, xx_nih, pai_y, yy_nih, nz)
-    !< Evaluate the matrix-vector product yy = AA*xx
-
-    ! In- and output variables:
-    type(type_CSR_matrix_dp),                             intent(in   ) :: AA
+    type(type_CSR_matrix_dp),                                    intent(in   ) :: AA
     type(type_par_arr_info),                                     intent(in   ) :: pai_x
     real(dp), dimension(pai_x%i1_nih:pai_x%i2_nih,1:nz), target, intent(in   ) :: xx_nih
     type(type_par_arr_info),                                     intent(in   ) :: pai_y
     real(dp), dimension(pai_y%i1_nih:pai_y%i2_nih,1:nz), target, intent(  out) :: yy_nih
     integer,                                                     intent(in   ) :: nz
+    procedure(CSR_row_operation_kernel)                                        :: kernel
 
     ! Local variables:
-    character(len=1024), parameter  :: routine_name = 'multiply_CSR_matrix_with_vector_2D'
+    character(len=1024), parameter  :: routine_name = 'apply_CSR_row_operation_2D'
     real(dp), dimension(:), pointer :: xx_1D_nih, yy_1D_nih
     integer                         :: k
 
@@ -353,55 +646,12 @@ contains
     do k = 1, nz
       xx_1D_nih => xx_nih( :,k)
       yy_1D_nih => yy_nih( :,k)
-      call multiply_CSR_matrix_with_vector_1D( AA, pai_x, xx_1D_nih, pai_y, yy_1D_nih)
+      call apply_CSR_row_operation_1D( AA, pai_x, xx_1D_nih, pai_y, yy_1D_nih, kernel)
     end do
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
-  end subroutine multiply_CSR_matrix_with_vector_2D
-
-  subroutine multiply_CSR_matrix_with_vector_local( AA, xx, yy)
-    !< Evaluate the matrix-vector product yy = AA*xx
-
-    ! In- and output variables:
-    type(type_CSR_matrix_dp), intent(in   ) :: AA
-    real(dp), dimension(:),          intent(in   ) :: xx
-    real(dp), dimension(:),          intent(  out) :: yy
-
-    ! Local variables:
-    character(len=1024), parameter :: routine_name = 'multiply_CSR_matrix_with_vector_local'
-    integer                        :: i,k1,k2,k,j
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    ! Safety
-#if (DO_ASSERTIONS)
-    call assert( &
-      (AA%n == size( xx,1)) .and. &
-      (AA%m == size( yy,1)), &
-      'sizes of x/y do not meet expectations of A')
-#endif
-
-    ! Perform CSR matrix multiplication
-    do i = 1, AA%m
-
-      yy( i) = 0._dp
-
-      k1 = AA%ptr( i)
-      k2 = AA%ptr( i+1)-1
-
-      do k = k1, k2
-        j = AA%ind( k)
-        yy( i) = yy( i) + AA%val( k) * xx( j)
-      end do
-
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine multiply_CSR_matrix_with_vector_local
+  end subroutine apply_CSR_row_operation_2D
 
 end module CSR_matrix_vector_multiplication

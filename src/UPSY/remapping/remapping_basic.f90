@@ -3,6 +3,7 @@ module remapping_basic
 #include <petsc/finclude/petscsys.h>
 
   use precisions, only: dp
+  use parameters, only: NaN
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use crash_mod, only: crash
   use basic_grid_mod, only: atype_grid
@@ -29,12 +30,15 @@ module remapping_basic
     MatAXPY, DIFFERENT_NONZERO_PATTERN
   use petsc_basic, only: mat_CSR2petsc, mat_petsc2CSR
   use checksum_mod, only: checksum
+  use mpi_distributed_shared_memory, only: allocate_dist_shared, reallocate_dist_shared, &
+    deallocate_dist_shared
+  use mpi_f08, only: MPI_WIN
 
   implicit none
 
   private
 
-  public :: type_remapping, type_map
+  public :: type_remapping, type_map, find_in_or_add_map_to_Atlas, remap_and_reallocate
 
   ! Type of a remapping object
   type :: type_map
@@ -68,6 +72,12 @@ module remapping_basic
         remap_3D
       procedure, public, nopass :: remap_2D
       procedure, public, nopass :: remap_3D
+
+      generic,   public :: remap_and_reallocate => &
+        remap_and_reallocate_dist_2D, &
+        remap_and_reallocate_dist_3D
+      procedure, public, nopass :: remap_and_reallocate_dist_2D
+      procedure, public, nopass :: remap_and_reallocate_dist_3D
   end type type_remapping
 
   ! Collection of all the maps that have already been calculated
@@ -88,6 +98,44 @@ module remapping_basic
       class(type_map),  intent(inout) :: self
     end subroutine calc_CSR_remapping_operator_second_order_conservative
 
+    module subroutine remap_and_reallocate_dist_2D( mesh_src, Arakawa_grid_src, mesh_dst, Arakawa_grid_dst, method, d)
+      type(type_mesh), target,             intent(in   ) :: mesh_src
+      type(type_Arakawa_grid),             intent(in   ) :: Arakawa_grid_src
+      type(type_mesh), target,             intent(in   ) :: mesh_dst
+      type(type_Arakawa_grid),             intent(in   ) :: Arakawa_grid_dst
+      type(type_remapping_method),         intent(in   ) :: method
+      real(dp), dimension(:), allocatable, intent(inout) :: d
+    end subroutine remap_and_reallocate_dist_2D
+
+    module subroutine remap_and_reallocate_dist_3D( mesh_src, Arakawa_grid_src, mesh_dst, Arakawa_grid_dst, method, d)
+      type(type_mesh), target,               intent(in   ) :: mesh_src
+      type(type_Arakawa_grid),               intent(in   ) :: Arakawa_grid_src
+      type(type_mesh), target,               intent(in   ) :: mesh_dst
+      type(type_Arakawa_grid),               intent(in   ) :: Arakawa_grid_dst
+      type(type_remapping_method),           intent(in   ) :: method
+      real(dp), dimension(:,:), allocatable, intent(inout) :: d
+    end subroutine remap_and_reallocate_dist_3D
+
+    module subroutine remap_and_reallocate_hybrid_2D( mesh_src, Arakawa_grid_src, mesh_dst, Arakawa_grid_dst, method, d, wd)
+      type(type_mesh), target,                     intent(in   ) :: mesh_src
+      type(type_Arakawa_grid),                     intent(in   ) :: Arakawa_grid_src
+      type(type_mesh), target,                     intent(in   ) :: mesh_dst
+      type(type_Arakawa_grid),                     intent(in   ) :: Arakawa_grid_dst
+      type(type_remapping_method),                 intent(in   ) :: method
+      real(dp), dimension(:), contiguous, pointer, intent(inout) :: d
+      type(MPI_WIN),                               intent(inout) :: wd
+    end subroutine remap_and_reallocate_hybrid_2D
+
+    module subroutine remap_and_reallocate_hybrid_3D( mesh_src, Arakawa_grid_src, mesh_dst, Arakawa_grid_dst, method, d, wd)
+      type(type_mesh), target,                       intent(in   ) :: mesh_src
+      type(type_Arakawa_grid),                       intent(in   ) :: Arakawa_grid_src
+      type(type_mesh), target,                       intent(in   ) :: mesh_dst
+      type(type_Arakawa_grid),                       intent(in   ) :: Arakawa_grid_dst
+      type(type_remapping_method),                   intent(in   ) :: method
+      real(dp), dimension(:,:), contiguous, pointer, intent(inout) :: d
+      type(MPI_WIN),                                 intent(inout) :: wd
+    end subroutine remap_and_reallocate_hybrid_3D
+
     module subroutine apply_map_2D( self, d_src, d_dst)
       class(type_map),        intent(in   ) :: self
       real(dp), dimension(:), intent(in   ) :: d_src
@@ -101,6 +149,14 @@ module remapping_basic
     end subroutine apply_map_3D
 
   end interface
+
+  ! Interface for remap_and_reallocate
+  interface remap_and_reallocate
+    procedure :: remap_and_reallocate_dist_2D
+    procedure :: remap_and_reallocate_dist_3D
+    procedure :: remap_and_reallocate_hybrid_2D
+    procedure :: remap_and_reallocate_hybrid_3D
+  end interface remap_and_reallocate
 
 contains
 

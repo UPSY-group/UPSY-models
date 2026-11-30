@@ -60,27 +60,16 @@ contains
       real(dp), dimension(:), contiguous, pointer, intent(inout) :: d_nih
 
       ! Local variables:
-      character(len=1024), parameter      :: routine_name = 'remap_dp_2D_a'
-      real(dp), dimension(:), allocatable :: d_dist
+      character(len=*), parameter :: routine_name = 'remap_dp_2D_a'
 
       ! Add routine to call stack
       call init_routine( routine_name)
 
-      ! Copy actual array to distributed memory
-      allocate( d_dist( mesh_old%vi1: mesh_old%vi2), &
-        source = d_nih( mesh_old%vi1: mesh_old%vi2))
-      call hybrid_to_dist( mesh_old%pai_V, d_nih, d_dist)
+      call remap_and_reallocate( mesh_old, field%Arakawa_grid(), mesh_new, field%Arakawa_grid(), &
+        field%remap_method(), d_nih, field%w)
 
-      ! Reallocate hybrid memory and update bounds and pointers
-      call reallocate_dist_shared( d_nih, field%w, [mesh_new%pai_V%i1_nih, mesh_new%pai_V%i2_nih])
+      ! Update field pointer
       field%d_nih( mesh_new%pai_V%i1_nih: mesh_new%pai_V%i2_nih) => d_nih
-
-      ! Remap the distributed array (remapping code doesn't yet work on hybrid memory)
-      call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, &
-        C%output_dir, d_dist, field%remap_method_val%str())
-
-      ! Copy the result back to hybrid memory
-      call dist_to_hybrid( mesh_new%pai_V, d_dist, d_nih)
 
       ! Update field grid and parallel array info
       call field%set_grid( mesh_new)
@@ -100,27 +89,16 @@ contains
       real(dp), dimension(:), contiguous, pointer, intent(inout) :: d_nih
 
       ! Local variables:
-      character(len=1024), parameter      :: routine_name = 'remap_dp_2D_b'
-      real(dp), dimension(:), allocatable :: d_dist
+      character(len=*), parameter :: routine_name = 'remap_dp_2D_b'
 
       ! Add routine to call stack
       call init_routine( routine_name)
 
-      ! Copy actual array to distributed memory
-      allocate( d_dist( mesh_old%ti1: mesh_old%ti2), &
-        source = d_nih( mesh_old%ti1: mesh_old%ti2))
-      call hybrid_to_dist( mesh_old%pai_Tri, d_nih, d_dist)
+      call remap_and_reallocate( mesh_old, field%Arakawa_grid(), mesh_new, field%Arakawa_grid(), &
+        field%remap_method(), d_nih, field%w)
 
-      ! Reallocate hybrid memory and update bounds and pointers
-      call reallocate_dist_shared( d_nih, field%w, [mesh_new%pai_Tri%i1_nih, mesh_new%pai_Tri%i2_nih])
+      ! Update field pointer
       field%d_nih( mesh_new%pai_Tri%i1_nih: mesh_new%pai_Tri%i2_nih) => d_nih
-
-      ! Remap the distributed array (remapping code doesn't yet work on hybrid memory)
-      call map_from_mesh_tri_to_mesh_tri_with_reallocation_2D( mesh_old, mesh_new, &
-        C%output_dir, d_dist, field%remap_method_val%str())
-
-      ! Copy the result back to hybrid memory
-      call dist_to_hybrid( mesh_new%pai_Tri, d_dist, d_nih)
 
       ! Update field grid and parallel array info
       call field%set_grid( mesh_new)
@@ -189,30 +167,19 @@ contains
       real(dp), dimension(:,:), contiguous, pointer, intent(inout) :: d_nih
 
       ! Local variables:
-      character(len=1024), parameter        :: routine_name = 'remap_dp_3D_a'
-      integer                               :: nz
-      real(dp), dimension(:,:), allocatable :: d_dist
+      character(len=*), parameter :: routine_name = 'remap_dp_3D_a'
+      integer                     :: nz
 
       ! Add routine to call stack
       call init_routine( routine_name)
 
       nz = size( d_nih,2)
 
-      ! Copy actual array to distributed memory
-      allocate( d_dist( mesh_old%vi1: mesh_old%vi2, 1:nz), &
-        source = d_nih( mesh_old%vi1: mesh_old%vi2, 1:nz))
-      call hybrid_to_dist( mesh_old%pai_V, nz, d_nih, d_dist)
+      call remap_and_reallocate( mesh_old, field%Arakawa_grid(), mesh_new, field%Arakawa_grid(), &
+        field%remap_method(), d_nih, field%w)
 
-      ! Reallocate hybrid memory and update bounds and pointers
-      call reallocate_dist_shared( d_nih, field%w, [mesh_new%pai_V%i1_nih, mesh_new%pai_V%i2_nih], [1,nz])
+      ! Update field pointer
       field%d_nih( mesh_new%pai_V%i1_nih: mesh_new%pai_V%i2_nih, 1:nz) => d_nih
-
-      ! Remap the distributed array (remapping code doesn't yet work on hybrid memory)
-      call map_from_mesh_to_mesh_with_reallocation_3D( mesh_old, mesh_new, &
-        C%output_dir, d_dist, field%remap_method_val%str())
-
-      ! Copy the result back to hybrid memory
-      call dist_to_hybrid( mesh_new%pai_V, nz, d_dist, d_nih)
 
       ! Update field grid and parallel array info
       call field%set_grid( mesh_new)
@@ -232,30 +199,19 @@ contains
       real(dp), dimension(:,:), contiguous, pointer, intent(inout) :: d_nih
 
       ! Local variables:
-      character(len=1024), parameter        :: routine_name = 'remap_dp_3D_b'
-      integer                               :: nz
-      real(dp), dimension(:,:), allocatable :: d_dist
+      character(len=*), parameter :: routine_name = 'remap_dp_3D_b'
+      integer                     :: nz
 
       ! Add routine to call stack
       call init_routine( routine_name)
 
       nz = size( d_nih,2)
 
-      ! Copy actual array to distributed memory
-      allocate( d_dist( mesh_old%ti1: mesh_old%ti2, 1:nz), &
-        source = d_nih( mesh_old%ti1: mesh_old%ti2, 1:nz))
-      call hybrid_to_dist( mesh_old%pai_Tri, nz, d_nih, d_dist)
+      call remap_and_reallocate( mesh_old, field%Arakawa_grid(), mesh_new, field%Arakawa_grid(), &
+        field%remap_method(), d_nih, field%w)
 
-      ! Reallocate hybrid memory and update bounds and pointers
-      call reallocate_dist_shared( d_nih, field%w, [mesh_new%pai_Tri%i1_nih, mesh_new%pai_Tri%i2_nih], [1,nz])
+      ! Update field pointer
       field%d_nih( mesh_new%pai_Tri%i1_nih: mesh_new%pai_Tri%i2_nih, 1:nz) => d_nih
-
-      ! Remap the distributed array (remapping code doesn't yet work on hybrid memory)
-      call map_from_mesh_tri_to_mesh_tri_with_reallocation_3D( mesh_old, mesh_new, &
-        C%output_dir, d_dist, field%remap_method_val%str())
-
-      ! Copy the result back to hybrid memory
-      call dist_to_hybrid( mesh_new%pai_Tri, nz, d_dist, d_nih)
 
       ! Update field grid and parallel array info
       call field%set_grid( mesh_new)

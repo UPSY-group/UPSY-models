@@ -66,6 +66,8 @@ contains
     integer                               :: face_index_dst
     real(dp), dimension(:,:), allocatable :: poly_src
     real(dp), dimension(:,:), allocatable :: poly_dst
+    real(dp), dimension(:,:), allocatable :: poly_box_src
+    logical                               :: do_skip
     type(type_floodfill)                  :: floodfill_src
     real(dp), dimension(2)                :: p
     integer                               :: ncycles
@@ -75,6 +77,13 @@ contains
 
     ! Add routine to path
     call init_routine( routine_name)
+
+    ! Bounding box of the source ugrid as a polygon
+    allocate( poly_box_src( 4,2))
+    poly_box_src( 1,:) = [ugrid_src%xmin, ugrid_src%ymin]
+    poly_box_src( 2,:) = [ugrid_src%xmax, ugrid_src%ymin]
+    poly_box_src( 3,:) = [ugrid_src%xmax, ugrid_src%ymax]
+    poly_box_src( 4,:) = [ugrid_src%xmin, ugrid_src%ymax]
 
     call allocate_remapping_CSR_matrix( ugrid_src, ugrid_dst, M_xdy)
     call allocate_remapping_CSR_matrix( ugrid_src, ugrid_dst, M_mxydx)
@@ -86,24 +95,21 @@ contains
     face_index_src = 1
     do face_index_dst = ugrid_dst%pai%i1, ugrid_dst%pai%i2
 
-      p = ugrid_dst%face_coordinates( face_index_dst,:)
+      ! The polygon describing this destination mesh Voronoi cell
+      call ugrid_dst%get_face_as_polygon( face_index_dst, poly_dst)
 
-      ! Assign NaN to destination ugrid faces lying outside of the source ugrid bounding box
-      if (p(1) < ugrid_src%xmin + ugrid_src%tol_dist .or. &
-          p(1) > ugrid_src%xmax - ugrid_src%tol_dist .or. &
-          p(2) < ugrid_src%ymin + ugrid_src%tol_dist .or. &
-          p(2) > ugrid_src%ymax - ugrid_src%tol_dist) then
+      ! Assign NaN to destination ugrid faces lying completely outside of the source ugrid bounding box
+      call calc_convex_polygon_intersection( poly_box_src, poly_dst, poly_intersect)
+      if (.not. allocated( poly_intersect)) then
         call M_xdy%add_empty_row  ( face_index_dst)
         call M_mxydx%add_empty_row( face_index_dst)
         call M_xydy%add_empty_row ( face_index_dst)
         cycle
       end if
 
-      ! The polygon describing this destination mesh Voronoi cell
-      call ugrid_dst%get_face_as_polygon( face_index_dst, poly_dst)
-
       ! Initialise map and stack with the source face
       ! containing the centroid of the destination face
+      call approximate_polygon_centroid( poly_intersect, p)
       call ugrid_src%find_containing_face( p, face_index_src)
 
       call floodfill_src%initialise_floodfill_at_single_node( face_index_src)
@@ -168,5 +174,18 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_line_integral_matrices
+
+  pure subroutine approximate_polygon_centroid( poly, p)
+    real(dp), dimension(:,:), intent(in   ) :: poly
+    real(dp), dimension(2),   intent(  out) :: p
+    integer :: i, n
+    real(dp) :: n_dp
+    n = size( poly,1)
+    n_dp = real( n,dp)
+    p = 0._dp
+    do i = 1, n
+      p = p + poly( i,:) / n_dp
+    end do
+  end subroutine approximate_polygon_centroid
 
 end module remapping_utilities

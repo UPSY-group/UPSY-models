@@ -18,8 +18,6 @@ module remapping_basic
   use netcdf_basic_wrappers, only: create_new_netcdf_file_for_writing, add_attribute_char, &
     close_netcdf_file
   use netcdf, only: NF90_GLOBAL
-  use plane_geometry, only: calc_convex_polygon_intersection
-  use line_integrals, only: calc_line_integrals_around_polygon
   use mesh_basic, only: type_mesh
   use xy_grid_basic, only: type_xy_grid, calc_xy_grid_matrix_operators
   use lonlat_grid_basic, only: type_lonlat_grid
@@ -35,6 +33,8 @@ module remapping_basic
     deallocate_dist_shared
   use mpi_f08, only: MPI_WIN
   use halo_exchange_mod, only: basic_halo_exchange
+  use mesh_utilities, only: calc_Voronoi_cell
+  use remapping_utilities, only: allocate_remapping_CSR_matrix, calc_line_integral_matrices
 
   implicit none
 

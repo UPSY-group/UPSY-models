@@ -9,6 +9,7 @@ on:
       - 'src/UFEMISM/**'
       - '.github/workflows/UFE_test_suite**'
       - '.github/workflows/UPSY_test_suite_run_and_check_test.yml'
+      - '.github/actions/run_and_check_test/**'
   workflow_dispatch:
 
 jobs:

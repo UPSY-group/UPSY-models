@@ -6,6 +6,7 @@ MODULE laddie_main_utils
 ! ====================
 
   USE precisions                                             , ONLY: dp
+  use UPSY_main, only: UPSY
   USE mpi_basic                                              , ONLY: par, sync
   USE call_stack_and_comp_time_tracking                  , ONLY: crash, init_routine, finalise_routine, warning
   USE model_configuration                                    , ONLY: C
@@ -13,8 +14,6 @@ MODULE laddie_main_utils
   use mesh_basic                                             , ONLY: type_mesh
   USE laddie_model_types                                     , ONLY: type_laddie_model, type_laddie_timestep
   USE reallocate_mod                                         , ONLY: reallocate_bounds
-  USE remapping_main                                         , ONLY: map_from_mesh_to_mesh_with_reallocation_2D, &
-                                                                     map_from_mesh_tri_to_mesh_tri_with_reallocation_2D
   use laddie_forcing_types, only: type_laddie_forcing
   use laddie_utilities, only: map_H_a_b, map_H_a_c
   use laddie_operators                                       , only: update_laddie_operators
@@ -426,55 +425,32 @@ CONTAINS
     ! Add routine to path
     CALL init_routine( routine_name)
 
-    ! DENK DROM - this should be cleaned up once the remapping code is ported to hybrid memory
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), npx%H, npx%wH)
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), npx%T, npx%wT)
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), npx%S, npx%wS)
 
-    allocate( d_loc( mesh_old%vi1:mesh_old%vi2), source = 0._dp)
-    call hybrid_to_dist( mesh_old%pai_V, npx%H, d_loc)
-    call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, d_loc, '2nd_order_conservative')
-    call reallocate_dist_shared( npx%H, npx%wH, [mesh_new%pai_V%i1_nih  , mesh_new%pai_V%i2_nih  ])
-    call dist_to_hybrid( mesh_new%pai_V, d_loc, npx%H)
-    deallocate( d_loc)
-
-    allocate( d_loc( mesh_old%vi1:mesh_old%vi2), source = 0._dp)
-    call hybrid_to_dist( mesh_old%pai_V, npx%T, d_loc)
-    call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, d_loc, '2nd_order_conservative')
-    call reallocate_dist_shared( npx%T, npx%wT, [mesh_new%pai_V%i1_nih  , mesh_new%pai_V%i2_nih  ])
-    call dist_to_hybrid( mesh_new%pai_V, d_loc, npx%T)
-    deallocate( d_loc)
-
-    allocate( d_loc( mesh_old%vi1:mesh_old%vi2), source = 0._dp)
-    call hybrid_to_dist( mesh_old%pai_V, npx%S, d_loc)
-    call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, d_loc, '2nd_order_conservative')
-    call reallocate_dist_shared( npx%S, npx%wS, [mesh_new%pai_V%i1_nih  , mesh_new%pai_V%i2_nih  ])
-    call dist_to_hybrid( mesh_new%pai_V, d_loc, npx%S)
-    deallocate( d_loc)
+    call checksum( mesh_new%pai_V  , npx%H, 'npx%H')
+    call checksum( mesh_new%pai_V  , npx%T, 'npx%T')
+    call checksum( mesh_new%pai_V  , npx%S, 'npx%S')
 
     select case (C%choice_laddie_remapping_option)
       case default
         call crash('unknown choice_remapping_option "' // trim( C%choice_laddie_gamma) // '"')
       case ('full')
         ! Do an actual remap of the velocities as well
-        allocate( d_loc( mesh_old%ti1:mesh_old%ti2), source = 0._dp)
-        call hybrid_to_dist( mesh_old%pai_Tri, npx%U, d_loc)
-        call map_from_mesh_tri_to_mesh_tri_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, d_loc, '2nd_order_conservative')
-        call reallocate_dist_shared( npx%U, npx%wU, [mesh_new%pai_Tri%i1_nih, mesh_new%pai_Tri%i2_nih])
-        call dist_to_hybrid( mesh_new%pai_Tri, d_loc, npx%U)
-        deallocate( d_loc)
-
-        allocate( d_loc( mesh_old%ti1:mesh_old%ti2), source = 0._dp)
-        call hybrid_to_dist( mesh_old%pai_Tri, npx%V, d_loc)
-        call map_from_mesh_tri_to_mesh_tri_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, d_loc, '2nd_order_conservative')
-        call reallocate_dist_shared( npx%V, npx%wV, [mesh_new%pai_Tri%i1_nih, mesh_new%pai_Tri%i2_nih])
-        call dist_to_hybrid( mesh_new%pai_Tri, d_loc, npx%V)
-        deallocate( d_loc)
+        call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%b(), &
+          mesh_new, UPSY%Arakawa_grid%b(), UPSY%remapping%method%second_order_conservative(), npx%U, npx%wU)
+        call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%b(), &
+          mesh_new, UPSY%Arakawa_grid%b(), UPSY%remapping%method%second_order_conservative(), npx%V, npx%wV)
       case ('no_vel')
-        call reallocate_dist_shared( npx%U, npx%wU, [mesh_new%pai_Tri%i1_nih, mesh_new%pai_Tri%i2_nih])
-        call reallocate_dist_shared( npx%V, npx%wV, [mesh_new%pai_Tri%i1_nih, mesh_new%pai_Tri%i2_nih])
+        call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%b(), &
+          mesh_new, UPSY%Arakawa_grid%b(), UPSY%remapping%method%reallocate(), npx%U, npx%wU)
+        call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%b(), &
+          mesh_new, UPSY%Arakawa_grid%b(), UPSY%remapping%method%reallocate(), npx%V, npx%wV)
     end select
-
-    call checksum( mesh_new%pai_V  , npx%H, 'npx%H')
-    call checksum( mesh_new%pai_V  , npx%T, 'npx%T')
-    call checksum( mesh_new%pai_V  , npx%S, 'npx%S')
     call checksum( mesh_new%pai_Tri, npx%U, 'npx%U')
     call checksum( mesh_new%pai_Tri, npx%V, 'npx%V')
 

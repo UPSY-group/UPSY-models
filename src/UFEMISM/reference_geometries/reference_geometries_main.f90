@@ -17,7 +17,6 @@ module reference_geometries_main
   use mpi_distributed_memory_grid, only: distribute_gridded_data_from_primary
   use ice_geometry_basics, only: ice_surface_elevation
   use netcdf_io_main
-  use remapping_main, only: map_from_mesh_to_mesh_2D
   use preprocess_geometry, only: smooth_model_geometry, remove_Lake_Vostok, remove_Ellesmere, remove_tiny_islands
   use idealised_geometries, only: calc_idealised_geometry
   use checksum_mod, only: checksum
@@ -171,7 +170,6 @@ contains
 
     ! Local variables:
     character(len=1024), parameter :: routine_name = 'remap_reference_geometry_to_mesh'
-    character(len=:), allocatable  :: method
     integer                        :: vi
 
     ! Add routine to path
@@ -201,10 +199,12 @@ contains
       if (allocated( refgeo%grid_raw%x)) call crash('found both grid and mesh in refgeo!')
 
       ! Remap data to the model mesh
-      method = '2nd_order_conservative'
-      call map_from_mesh_to_mesh_2D( refgeo%mesh_raw, mesh, C%output_dir, refgeo%Hi_mesh_raw, refgeo%Hi, method)
-      call map_from_mesh_to_mesh_2D( refgeo%mesh_raw, mesh, C%output_dir, refgeo%Hb_mesh_raw, refgeo%Hb, method)
-      call map_from_mesh_to_mesh_2D( refgeo%mesh_raw, mesh, C%output_dir, refgeo%SL_mesh_raw, refgeo%SL, method)
+      call UPSY%remapping%remap( refgeo%mesh_raw, UPSY%Arakawa_grid%a(), refgeo%Hi_mesh_raw, &
+        mesh, UPSY%Arakawa_grid%a(), refgeo%Hi, UPSY%remapping%method%second_order_conservative())
+      call UPSY%remapping%remap( refgeo%mesh_raw, UPSY%Arakawa_grid%a(), refgeo%Hb_mesh_raw, &
+        mesh, UPSY%Arakawa_grid%a(), refgeo%Hb, UPSY%remapping%method%second_order_conservative())
+      call UPSY%remapping%remap( refgeo%mesh_raw, UPSY%Arakawa_grid%a(), refgeo%SL_mesh_raw, &
+        mesh, UPSY%Arakawa_grid%a(), refgeo%SL, UPSY%remapping%method%second_order_conservative())
 
     else
       call crash('no grid or mesh is found in refgeo!')

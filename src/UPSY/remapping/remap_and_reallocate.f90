@@ -103,17 +103,26 @@ contains
     call init_routine( routine_name)
 
     if     (Arakawa_grid_dst == Arakawa_grid%a()) then
+
       call allocate_dist_shared( d_temp, wd_temp, [mesh_src%pai_V%i1_nih, mesh_src%pai_V%i2_nih])
       d_temp( mesh_src%vi1:mesh_src%vi2) = d( mesh_src%vi1:mesh_src%vi2)
+      call basic_halo_exchange( mesh_src%pai_V, d_temp)
       call reallocate_dist_shared( d, wd, [mesh_dst%pai_V%i1_nih, mesh_dst%pai_V%i2_nih])
+
     elseif (Arakawa_grid_dst == Arakawa_grid%b()) then
+
       call allocate_dist_shared( d_temp, wd_temp, [mesh_src%pai_Tri%i1_nih, mesh_src%pai_Tri%i2_nih])
       d_temp( mesh_src%ti1:mesh_src%ti2) = d( mesh_src%ti1:mesh_src%ti2)
+      call basic_halo_exchange( mesh_src%pai_Tri, d_temp)
       call reallocate_dist_shared( d, wd, [mesh_dst%pai_Tri%i1_nih, mesh_dst%pai_Tri%i2_nih])
+
     elseif (Arakawa_grid_dst == Arakawa_grid%c()) then
+
       call allocate_dist_shared( d_temp, wd_temp, [mesh_src%pai_E%i1_nih, mesh_src%pai_E%i2_nih])
       d_temp( mesh_src%ei1:mesh_src%ei2) = d( mesh_src%ei1:mesh_src%ei2)
+      call basic_halo_exchange( mesh_src%pai_E, d_temp)
       call reallocate_dist_shared( d, wd, [mesh_dst%pai_E%i1_nih, mesh_dst%pai_E%i2_nih])
+
     else
       call crash('unsupported Arakawa grid')
     end if
@@ -152,17 +161,26 @@ contains
     n2 = size( d,2)
 
     if     (Arakawa_grid_dst == Arakawa_grid%a()) then
+
       call allocate_dist_shared( d_temp, wd_temp, [mesh_src%pai_V%i1_nih, mesh_src%pai_V%i2_nih], [1,n2])
       d_temp( mesh_src%vi1:mesh_src%vi2,:) = d( mesh_src%vi1:mesh_src%vi2,:)
+      call basic_halo_exchange( mesh_src%pai_V, n2, d_temp)
       call reallocate_dist_shared( d, wd, [mesh_dst%pai_V%i1_nih, mesh_dst%pai_V%i2_nih], [1,n2])
+
     elseif (Arakawa_grid_dst == Arakawa_grid%b()) then
+
       call allocate_dist_shared( d_temp, wd_temp, [mesh_src%pai_Tri%i1_nih, mesh_src%pai_Tri%i2_nih], [1,n2])
       d_temp( mesh_src%ti1:mesh_src%ti2,:) = d( mesh_src%ti1:mesh_src%ti2,:)
+      call basic_halo_exchange( mesh_src%pai_Tri, n2, d_temp)
       call reallocate_dist_shared( d, wd, [mesh_dst%pai_Tri%i1_nih, mesh_dst%pai_Tri%i2_nih], [1,n2])
+
     elseif (Arakawa_grid_dst == Arakawa_grid%c()) then
+
       call allocate_dist_shared( d_temp, wd_temp, [mesh_src%pai_E%i1_nih, mesh_src%pai_E%i2_nih], [1,n2])
       d_temp( mesh_src%ei1:mesh_src%ei2,:) = d( mesh_src%ei1:mesh_src%ei2,:)
+      call basic_halo_exchange( mesh_src%pai_E, n2, d_temp)
       call reallocate_dist_shared( d, wd, [mesh_dst%pai_E%i1_nih, mesh_dst%pai_E%i2_nih], [1,n2])
+
     else
       call crash('unsupported Arakawa grid')
     end if

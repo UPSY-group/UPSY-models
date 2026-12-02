@@ -10,8 +10,6 @@ module laddie_grid_output
   use mesh_basic, only: type_mesh
   use xy_grid_basic, only: type_xy_grid
   use netcdf_io_main
-  use remapping_main, only: &
-    map_from_mesh_vertices_to_xy_grid_2D_minval
 
   implicit none
 
@@ -171,8 +169,8 @@ contains
     ! ===========================
 
       case ('resolution')
-        d_mesh_vec_partial_2D = mesh%R( mesh%vi1:mesh%vi2)
-        call map_from_mesh_vertices_to_xy_grid_2D_minval( mesh, grid, C%output_dir, d_mesh_vec_partial_2D, d_grid_vec_partial_2D)
+        call UPSY%remapping%remap( mesh, UPSY%Arakawa_grid%a(), mesh%R, &
+          grid, UPSY%Arakawa_grid%a(), d_grid_vec_partial_2D, UPSY%remapping%method%minval_over_cell())
         call write_to_field_multopt_grid_dp_2D_notime( grid, laddie%output_grid_filename, ncid, 'resolution', d_grid_vec_partial_2D)
 
     ! ===== Forcing =====

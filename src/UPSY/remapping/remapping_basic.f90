@@ -32,6 +32,7 @@ module remapping_basic
   use mpi_distributed_shared_memory, only: allocate_dist_shared, reallocate_dist_shared, &
     deallocate_dist_shared
   use mpi_f08, only: MPI_WIN
+  use halo_exchange_mod, only: basic_halo_exchange
   use mesh_utilities, only: calc_Voronoi_cell
   use remapping_utilities, only: allocate_remapping_CSR_matrix, calc_line_integral_matrices
 
@@ -77,9 +78,13 @@ module remapping_basic
 
       generic,   public :: remap_and_reallocate => &
         remap_and_reallocate_dist_2D, &
-        remap_and_reallocate_dist_3D
+        remap_and_reallocate_dist_3D, &
+        remap_and_reallocate_hybrid_2D, &
+        remap_and_reallocate_hybrid_3D
       procedure, public, nopass :: remap_and_reallocate_dist_2D
       procedure, public, nopass :: remap_and_reallocate_dist_3D
+      procedure, public, nopass :: remap_and_reallocate_hybrid_2D
+      procedure, public, nopass :: remap_and_reallocate_hybrid_3D
   end type type_remapping
 
   ! Collection of all the maps that have already been calculated

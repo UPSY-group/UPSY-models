@@ -20,17 +20,17 @@ contains
     !< Calculate an idealised geometry
 
     ! In/output variables:
-    real(dp),            intent(in   ) :: x,y             ! [m] Coordinates
-    real(dp),            intent(  out) :: Hi              ! [m] Ice thickness
-    real(dp),            intent(  out) :: Hb              ! [m] Bedrock elevation
-    real(dp),            intent(  out) :: Hs              ! [m] Surface elevation
-    real(dp),            intent(  out) :: SL              ! [m] Sea level
-    character(len=1024), intent(in   ) :: choice_refgeo_idealised
+    real(dp),         intent(in   ) :: x,y             ! [m] Coordinates
+    real(dp),         intent(  out) :: Hi              ! [m] Ice thickness
+    real(dp),         intent(  out) :: Hb              ! [m] Bedrock elevation
+    real(dp),         intent(  out) :: Hs              ! [m] Surface elevation
+    real(dp),         intent(  out) :: SL              ! [m] Sea level
+    character(len=*), intent(in   ) :: choice_refgeo_idealised
 
     ! Calculated the specified idealised geometry
     select case (choice_refgeo_idealised)
     case default
-      call crash('unknown choice_refgeo_idealised "' // trim( choice_refgeo_idealised))
+      call crash('unknown choice_refgeo_idealised ' // trim( choice_refgeo_idealised))
     case ('flatearth')
       call calc_idealised_geometry_flatearth( Hi, Hb, Hs, SL)
     case ('slabonaslope')

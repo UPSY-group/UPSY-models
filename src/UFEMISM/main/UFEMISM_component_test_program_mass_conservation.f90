@@ -1,4 +1,4 @@
-program UFEMISM_component_test_progra_mass_conservation
+program UFEMISM_component_test_program_mass_conservation
 
 #include <petsc/finclude/petscsys.h>
 
@@ -27,7 +27,7 @@ program UFEMISM_component_test_progra_mass_conservation
   character(len=1024), dimension(:), allocatable :: test_grid_filenames
   real(dp)                                       :: tstart, tstop, tcomp
 
-  program_name = 'UPSY_component_test_mesh_focussing'
+  program_name = 'UFEMISM_component_test_program_mass_conservation'
 
   ! Initialise MPI parallelisation and PETSc
   call initialise_parallelisation
@@ -49,7 +49,7 @@ program UFEMISM_component_test_progra_mass_conservation
   ! Get the input arguments
   if (iargc() == 2) then
     call getarg( 1, foldername_test_meshes_and_grids)  ! path/to/UPSY-models/automated_testing/test_meshes_and_grids
-    call getarg( 2, foldername_output)                 ! path/to/UPSY-models/automated_testing/UFEMISM/component_test_mesh_mass_conservation/results
+    call getarg( 2, foldername_output)                 ! path/to/UPSY-models/automated_testing/UFEMISM/component_test_mass_conservation/results
     if (par%primary) write(0,*) ''
     if (par%primary) write(0,*) '   Reading test meshes and grids from ' // trim( foldername_test_meshes_and_grids) // '...'
     if (par%primary) write(0,*) '   Writing component test results to  ' // trim( foldername_output) // '...'
@@ -74,4 +74,4 @@ program UFEMISM_component_test_progra_mass_conservation
   ! Finalise PETSc and MPI parallelisation
   PetscCall( PetscFinalize( ierr))
 
-end program UFEMISM_component_test_progra_mass_conservation
+end program UFEMISM_component_test_program_mass_conservation

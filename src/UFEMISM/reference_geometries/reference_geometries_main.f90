@@ -27,7 +27,7 @@ module reference_geometries_main
 
   public :: initialise_reference_geometries_raw, initialise_reference_geometries_on_model_mesh, &
     initialise_reference_geometry_raw_from_file, remap_reference_geometry_to_mesh, &
-    reallocate_reference_geometry_on_mesh
+    reallocate_reference_geometry_on_mesh, initialise_reference_geometry_raw_idealised
 
 contains
 
@@ -414,7 +414,7 @@ contains
     character(len=3)             , intent(in   ) :: region_name
     character(len=*)             , intent(in   ) :: refgeo_name
     type(type_reference_geometry), intent(  out) :: refgeo
-    character(len=1024)          , intent(in   ) :: choice_refgeo_idealised
+    character(len=*)             , intent(in   ) :: choice_refgeo_idealised
     real(dp)                     , intent(in   ) :: dx_refgeo_idealised
 
     ! Local variables:

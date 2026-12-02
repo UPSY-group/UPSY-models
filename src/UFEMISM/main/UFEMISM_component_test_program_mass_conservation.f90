@@ -60,7 +60,8 @@ program UFEMISM_component_test_progra_mass_conservation
   call initialise_model_configuration_unit_tests()
 
   call list_test_meshes_and_grids_in_folder( foldername_test_meshes_and_grids, test_grid_filenames, test_mesh_filenames)
-  call create_component_tests_output_folder  ( foldername_output)
+  call create_component_tests_output_folder( foldername_output)
+
   call run_all_mass_cons_component_tests( foldername_output, test_mesh_filenames)
 
   ! Stop the clock

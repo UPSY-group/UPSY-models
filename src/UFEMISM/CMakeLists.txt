@@ -3,7 +3,7 @@ file( GLOB_RECURSE LADDIE_sources_raw  "${PROJECT_SOURCE_DIR}/src/LADDIE/*.f90")
 list(REMOVE_ITEM LADDIE_sources_raw "${PROJECT_SOURCE_DIR}/src/LADDIE/main/LADDIE_program.f90")
 
 file( GLOB_RECURSE UFEMISM_sources_raw "${CMAKE_CURRENT_SOURCE_DIR}/*.f90")
-file( GLOB UFEMISM_program_sources "${CMAKE_CURRENT_SOURCE_DIR}/main/*_program.f90")
+file( GLOB UFEMISM_program_sources "${CMAKE_CURRENT_SOURCE_DIR}/main/*_program*.f90")
 
 foreach(program_source IN LISTS UFEMISM_program_sources)
 	list(REMOVE_ITEM UFEMISM_sources_raw "${program_source}")

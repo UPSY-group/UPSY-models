@@ -59,6 +59,8 @@ contains
       call calc_idealised_geometry_CalvMIP_circular( x, y, Hi, Hb, Hs, SL)
     case ('calvmip_Thule')
       call calc_idealised_geometry_CalvMIP_Thule( x, y, Hi, Hb, Hs, SL)
+    case ('sinsin')
+      call calc_idealised_geometry_sinsin( x, y, Hi, Hb, Hs, SL)
     end select
 
   end subroutine calc_idealised_geometry
@@ -437,5 +439,25 @@ contains
     Hs = ice_surface_elevation( Hi, Hb, SL)
 
   end subroutine calc_idealised_geometry_CalvMIP_Thule
+
+  subroutine calc_idealised_geometry_sinsin( x, y, Hi, Hb, Hs, SL)
+
+    ! In/output variables:
+    real(dp), intent(in   ) :: x,y             ! [m] Coordinates
+    real(dp), intent(  out) :: Hi              ! [m] Ice thickness
+    real(dp), intent(  out) :: Hb              ! [m] Bedrock elevation
+    real(dp), intent(  out) :: Hs              ! [m] Surface elevation
+    real(dp), intent(  out) :: SL              ! [m] Sea level
+
+    real(dp), parameter :: lambda = 40e3_dp
+
+    Hi = 0._dp
+    SL = -1000._dp
+
+    Hb = sin( 2._dp * pi * x / lambda) + sin( 2._dp * pi * y / lambda)
+
+    Hs = ice_surface_elevation( Hi, Hb, SL)
+
+  end subroutine calc_idealised_geometry_sinsin
 
 end module idealised_geometries

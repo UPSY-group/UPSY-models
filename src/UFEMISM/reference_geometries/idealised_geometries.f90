@@ -449,12 +449,12 @@ contains
     real(dp), intent(  out) :: Hs              ! [m] Surface elevation
     real(dp), intent(  out) :: SL              ! [m] Sea level
 
-    real(dp), parameter :: lambda = 40e3_dp
+    real(dp), parameter :: lambda = 400e3_dp
 
     Hi = 0._dp
     SL = -1000._dp
 
-    Hb = sin( 2._dp * pi * x / lambda) + sin( 2._dp * pi * y / lambda)
+    Hb = sin( 2._dp * pi * x / lambda) * sin( 2._dp * pi * y / lambda)
 
     Hs = ice_surface_elevation( Hi, Hb, SL)
 

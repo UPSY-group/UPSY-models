@@ -426,55 +426,13 @@ contains
     ! before anyone starts reading it
     call sync_node
 
-    if (pai_x%is_hybrid( xx)) then
-      xx_nih => xx
-    else
-      if (present( buffer_xx_nih)) then
-        ! Safety: writing into a buffer of the wrong size silently corrupts shared memory
-        if (size( buffer_xx_nih,1) /= pai_x%n_nih) call crash('buffer_xx_nih has the wrong size')
-        xx_nih => buffer_xx_nih
-      else
-        call allocate_dist_shared( xx_nih, wxx_nih, [1, pai_x%n_nih])
-      end if
-      call dist_to_hybrid( pai_x, xx, xx_nih)
-      call basic_halo_exchange( pai_x, xx_nih)
-    end if
-
-    if (pai_y%is_hybrid( yy)) then
-      yy_nih => yy
-    else
-      if (present( buffer_yy_nih)) then
-        ! Safety: writing into a buffer of the wrong size silently corrupts shared memory
-        if (size( buffer_yy_nih,1) /= pai_y%n_nih) call crash('buffer_yy_nih has the wrong size')
-        yy_nih => buffer_yy_nih
-      else
-        call allocate_dist_shared( yy_nih, wyy_nih, [1, pai_y%n_nih])
-      end if
-      call dist_to_hybrid( pai_y, yy, yy_nih)
-    end if
+    call prepare_xx_nih_1D( pai_x, xx, xx_nih, wxx_nih, buffer_xx_nih)
+    call prepare_yy_nih_1D( pai_y, yy, yy_nih, wyy_nih, buffer_yy_nih)
 
     call apply_CSR_row_operation_1D( AA, pai_x, xx_nih, pai_y, yy_nih, kernel)
 
-    if (pai_x%is_hybrid( xx)) then
-      nullify( xx_nih)
-    else
-      if (.not. present( buffer_xx_nih)) then
-        call deallocate_dist_shared( xx_nih, wxx_nih)
-      else
-        nullify( xx_nih)
-      end if
-    end if
-
-    if (pai_y%is_hybrid( yy)) then
-      nullify( yy_nih)
-    else
-      call hybrid_to_dist( pai_y, yy_nih, yy)
-      if (.not. present( buffer_yy_nih)) then
-        call deallocate_dist_shared( yy_nih, wyy_nih)
-      else
-        nullify( yy_nih)
-      end if
-    end if
+    call release_xx_nih_1D( pai_x, xx, xx_nih, wxx_nih, buffer_xx_nih)
+    call finalise_yy_nih_1D( pai_y, yy, yy_nih, wyy_nih, buffer_yy_nih)
 
     ! Make sure all processes on this node are done reading the shared buffers
     ! before anyone leaves (and possibly overwrites them in the next call)
@@ -504,65 +462,24 @@ contains
     real(dp), dimension(:,:), pointer :: xx_nih => null()
     real(dp), dimension(:,:), pointer :: yy_nih => null()
     type(MPI_WIN)                     :: wxx_nih, wyy_nih
+    integer                           :: nz
 
     ! Add routine to path
     call init_routine( routine_name)
+
+    nz = size( xx,2)
 
     ! Make sure all processes on this node are done writing to the (shared) input
     ! before anyone starts reading it
     call sync_node
 
-    if (pai_x%is_hybrid( xx)) then
-      xx_nih => xx
-    else
-      if (present( buffer_xx_nih)) then
-        ! Safety: writing into a buffer of the wrong shape silently corrupts shared memory
-        if (size( buffer_xx_nih,1) /= pai_x%n_nih .or. size( buffer_xx_nih,2) /= size( xx,2)) &
-          call crash('buffer_xx_nih has the wrong shape')
-        xx_nih => buffer_xx_nih
-      else
-        call allocate_dist_shared( xx_nih, wxx_nih, [1, pai_x%n_nih], [1, size( xx,2)])
-      end if
-      call dist_to_hybrid( pai_x, size( xx,2), xx, xx_nih)
-      call basic_halo_exchange( pai_x, size( xx,2), xx_nih)
-    end if
+    call prepare_xx_nih_2D( pai_x, nz, xx, xx_nih, wxx_nih, buffer_xx_nih)
+    call prepare_yy_nih_2D( pai_y, nz, yy, yy_nih, wyy_nih, buffer_yy_nih)
 
-    if (pai_y%is_hybrid( yy)) then
-      yy_nih => yy
-    else
-      if (present( buffer_yy_nih)) then
-        ! Safety: writing into a buffer of the wrong shape silently corrupts shared memory
-        if (size( buffer_yy_nih,1) /= pai_y%n_nih .or. size( buffer_yy_nih,2) /= size( xx,2)) &
-          call crash('buffer_yy_nih has the wrong shape')
-        yy_nih => buffer_yy_nih
-      else
-        call allocate_dist_shared( yy_nih, wyy_nih, [1, pai_y%n_nih], [1, size( xx,2)])
-      end if
-      call dist_to_hybrid( pai_y, size( xx,2), yy, yy_nih)
-    end if
+    call apply_CSR_row_operation_2D( AA, pai_x, xx_nih, pai_y, yy_nih, nz, kernel)
 
-    call apply_CSR_row_operation_2D( AA, pai_x, xx_nih, pai_y, yy_nih, size( xx,2), kernel)
-
-    if (pai_x%is_hybrid( xx)) then
-      nullify( xx_nih)
-    else
-      if (.not. present( buffer_xx_nih)) then
-        call deallocate_dist_shared( xx_nih, wxx_nih)
-      else
-        nullify( xx_nih)
-      end if
-    end if
-
-    if (pai_y%is_hybrid( yy)) then
-      nullify( yy_nih)
-    else
-      call hybrid_to_dist( pai_y, size( xx,2), yy_nih, yy)
-      if (.not. present( buffer_yy_nih)) then
-        call deallocate_dist_shared( yy_nih, wyy_nih)
-      else
-        nullify( yy_nih)
-      end if
-    end if
+    call release_xx_nih_2D( pai_x, xx, xx_nih, wxx_nih, buffer_xx_nih)
+    call finalise_yy_nih_2D( pai_y, nz, yy, yy_nih, wyy_nih, buffer_yy_nih)
 
     ! Make sure all processes on this node are done reading the shared buffers
     ! before anyone leaves (and possibly overwrites them in the next call)
@@ -572,6 +489,279 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine apply_CSR_row_operation_2D_wrapper
+
+  ! ===== Conversion between distributed and hybrid vectors, for the wrappers =====
+  ! ===============================================================================
+  !
+  ! For an input vector xx (distributed or hybrid):
+  !   - prepare_xx_nih_*: point xx_nih to a hybrid version of xx with filled halos:
+  !       xx itself if it is already hybrid; otherwise buffer_xx_nih if provided,
+  !       or else newly allocated shared memory, into which xx is copied.
+  !   - release_xx_nih_*: undo prepare_xx_nih_* (deallocate only what it allocated).
+  !
+  ! For an output vector yy (distributed or hybrid):
+  !   - prepare_yy_nih_*: point yy_nih to a hybrid version of yy, as above.
+  !   - finalise_yy_nih_*: if yy is distributed, copy the result from yy_nih
+  !       back to yy, then undo prepare_yy_nih_*.
+  !
+  ! The *_2D versions treat the second dimension (of size nz) as independent layers.
+
+  subroutine prepare_xx_nih_1D( pai_x, xx, xx_nih, wxx_nih, buffer_xx_nih)
+
+    ! In- and output variables:
+    type(type_par_arr_info),                  intent(in   ) :: pai_x
+    real(dp), dimension(:), target,           intent(in   ) :: xx
+    real(dp), dimension(:), pointer,          intent(inout) :: xx_nih
+    type(MPI_WIN),                            intent(inout) :: wxx_nih
+    real(dp), dimension(:), target, optional, intent(in   ) :: buffer_xx_nih
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'prepare_xx_nih_1D'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    if (pai_x%is_hybrid( xx)) then
+      xx_nih => xx
+    else
+      if (present( buffer_xx_nih)) then
+        ! Safety: writing into a buffer of the wrong size silently corrupts shared memory
+        if (size( buffer_xx_nih,1) /= pai_x%n_nih) call crash('buffer_xx_nih has the wrong size')
+        xx_nih => buffer_xx_nih
+      else
+        call allocate_dist_shared( xx_nih, wxx_nih, [1, pai_x%n_nih])
+      end if
+      call dist_to_hybrid( pai_x, xx, xx_nih)
+      call basic_halo_exchange( pai_x, xx_nih)
+    end if
+
+    ! Finalise routine path
+    call finalise_routine( routine_name, n_extra_MPI_windows_expected = &
+      merge( 1, 0, .not. (pai_x%is_hybrid( xx) .or. present( buffer_xx_nih))))
+
+  end subroutine prepare_xx_nih_1D
+
+  subroutine release_xx_nih_1D( pai_x, xx, xx_nih, wxx_nih, buffer_xx_nih)
+
+    ! In- and output variables:
+    type(type_par_arr_info),                  intent(in   ) :: pai_x
+    real(dp), dimension(:), target,           intent(in   ) :: xx
+    real(dp), dimension(:), pointer,          intent(inout) :: xx_nih
+    type(MPI_WIN),                            intent(inout) :: wxx_nih
+    real(dp), dimension(:), target, optional, intent(in   ) :: buffer_xx_nih
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'release_xx_nih_1D'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    if (pai_x%is_hybrid( xx) .or. present( buffer_xx_nih)) then
+      nullify( xx_nih)
+    else
+      call deallocate_dist_shared( xx_nih, wxx_nih)
+    end if
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine release_xx_nih_1D
+
+  subroutine prepare_yy_nih_1D( pai_y, yy, yy_nih, wyy_nih, buffer_yy_nih)
+
+    ! In- and output variables:
+    type(type_par_arr_info),                  intent(in   ) :: pai_y
+    real(dp), dimension(:), target,           intent(inout) :: yy
+    real(dp), dimension(:), pointer,          intent(inout) :: yy_nih
+    type(MPI_WIN),                            intent(inout) :: wyy_nih
+    real(dp), dimension(:), target, optional, intent(in   ) :: buffer_yy_nih
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'prepare_yy_nih_1D'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    if (pai_y%is_hybrid( yy)) then
+      yy_nih => yy
+    else
+      if (present( buffer_yy_nih)) then
+        ! Safety: writing into a buffer of the wrong size silently corrupts shared memory
+        if (size( buffer_yy_nih,1) /= pai_y%n_nih) call crash('buffer_yy_nih has the wrong size')
+        yy_nih => buffer_yy_nih
+      else
+        call allocate_dist_shared( yy_nih, wyy_nih, [1, pai_y%n_nih])
+      end if
+      call dist_to_hybrid( pai_y, yy, yy_nih)
+    end if
+
+    ! Finalise routine path
+    call finalise_routine( routine_name, n_extra_MPI_windows_expected = &
+      merge( 1, 0, .not. (pai_y%is_hybrid( yy) .or. present( buffer_yy_nih))))
+
+  end subroutine prepare_yy_nih_1D
+
+  subroutine finalise_yy_nih_1D( pai_y, yy, yy_nih, wyy_nih, buffer_yy_nih)
+
+    ! In- and output variables:
+    type(type_par_arr_info),                  intent(in   ) :: pai_y
+    real(dp), dimension(:), target,           intent(inout) :: yy
+    real(dp), dimension(:), pointer,          intent(inout) :: yy_nih
+    type(MPI_WIN),                            intent(inout) :: wyy_nih
+    real(dp), dimension(:), target, optional, intent(in   ) :: buffer_yy_nih
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'finalise_yy_nih_1D'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    if (pai_y%is_hybrid( yy)) then
+      nullify( yy_nih)
+    else
+      call hybrid_to_dist( pai_y, yy_nih, yy)
+      if (present( buffer_yy_nih)) then
+        nullify( yy_nih)
+      else
+        call deallocate_dist_shared( yy_nih, wyy_nih)
+      end if
+    end if
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine finalise_yy_nih_1D
+
+  subroutine prepare_xx_nih_2D( pai_x, nz, xx, xx_nih, wxx_nih, buffer_xx_nih)
+
+    ! In- and output variables:
+    type(type_par_arr_info),                    intent(in   ) :: pai_x
+    integer,                                    intent(in   ) :: nz
+    real(dp), dimension(:,:), target,           intent(in   ) :: xx
+    real(dp), dimension(:,:), pointer,          intent(inout) :: xx_nih
+    type(MPI_WIN),                              intent(inout) :: wxx_nih
+    real(dp), dimension(:,:), target, optional, intent(in   ) :: buffer_xx_nih
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'prepare_xx_nih_2D'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    if (pai_x%is_hybrid( xx)) then
+      xx_nih => xx
+    else
+      if (present( buffer_xx_nih)) then
+        ! Safety: writing into a buffer of the wrong shape silently corrupts shared memory
+        if (size( buffer_xx_nih,1) /= pai_x%n_nih .or. size( buffer_xx_nih,2) /= nz) &
+          call crash('buffer_xx_nih has the wrong shape')
+        xx_nih => buffer_xx_nih
+      else
+        call allocate_dist_shared( xx_nih, wxx_nih, [1, pai_x%n_nih], [1, nz])
+      end if
+      call dist_to_hybrid( pai_x, nz, xx, xx_nih)
+      call basic_halo_exchange( pai_x, nz, xx_nih)
+    end if
+
+    ! Finalise routine path
+    call finalise_routine( routine_name, n_extra_MPI_windows_expected = &
+      merge( 1, 0, .not. (pai_x%is_hybrid( xx) .or. present( buffer_xx_nih))))
+
+  end subroutine prepare_xx_nih_2D
+
+  subroutine release_xx_nih_2D( pai_x, xx, xx_nih, wxx_nih, buffer_xx_nih)
+
+    ! In- and output variables:
+    type(type_par_arr_info),                    intent(in   ) :: pai_x
+    real(dp), dimension(:,:), target,           intent(in   ) :: xx
+    real(dp), dimension(:,:), pointer,          intent(inout) :: xx_nih
+    type(MPI_WIN),                              intent(inout) :: wxx_nih
+    real(dp), dimension(:,:), target, optional, intent(in   ) :: buffer_xx_nih
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'release_xx_nih_2D'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    if (pai_x%is_hybrid( xx) .or. present( buffer_xx_nih)) then
+      nullify( xx_nih)
+    else
+      call deallocate_dist_shared( xx_nih, wxx_nih)
+    end if
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine release_xx_nih_2D
+
+  subroutine prepare_yy_nih_2D( pai_y, nz, yy, yy_nih, wyy_nih, buffer_yy_nih)
+
+    ! In- and output variables:
+    type(type_par_arr_info),                    intent(in   ) :: pai_y
+    integer,                                    intent(in   ) :: nz
+    real(dp), dimension(:,:), target,           intent(inout) :: yy
+    real(dp), dimension(:,:), pointer,          intent(inout) :: yy_nih
+    type(MPI_WIN),                              intent(inout) :: wyy_nih
+    real(dp), dimension(:,:), target, optional, intent(in   ) :: buffer_yy_nih
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'prepare_yy_nih_2D'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    if (pai_y%is_hybrid( yy)) then
+      yy_nih => yy
+    else
+      if (present( buffer_yy_nih)) then
+        ! Safety: writing into a buffer of the wrong shape silently corrupts shared memory
+        if (size( buffer_yy_nih,1) /= pai_y%n_nih .or. size( buffer_yy_nih,2) /= nz) &
+          call crash('buffer_yy_nih has the wrong shape')
+        yy_nih => buffer_yy_nih
+      else
+        call allocate_dist_shared( yy_nih, wyy_nih, [1, pai_y%n_nih], [1, nz])
+      end if
+      call dist_to_hybrid( pai_y, nz, yy, yy_nih)
+    end if
+
+    ! Finalise routine path
+    call finalise_routine( routine_name, n_extra_MPI_windows_expected = &
+      merge( 1, 0, .not. (pai_y%is_hybrid( yy) .or. present( buffer_yy_nih))))
+
+  end subroutine prepare_yy_nih_2D
+
+  subroutine finalise_yy_nih_2D( pai_y, nz, yy, yy_nih, wyy_nih, buffer_yy_nih)
+
+    ! In- and output variables:
+    type(type_par_arr_info),                    intent(in   ) :: pai_y
+    integer,                                    intent(in   ) :: nz
+    real(dp), dimension(:,:), target,           intent(inout) :: yy
+    real(dp), dimension(:,:), pointer,          intent(inout) :: yy_nih
+    type(MPI_WIN),                              intent(inout) :: wyy_nih
+    real(dp), dimension(:,:), target, optional, intent(in   ) :: buffer_yy_nih
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'finalise_yy_nih_2D'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    if (pai_y%is_hybrid( yy)) then
+      nullify( yy_nih)
+    else
+      call hybrid_to_dist( pai_y, nz, yy_nih, yy)
+      if (present( buffer_yy_nih)) then
+        nullify( yy_nih)
+      else
+        call deallocate_dist_shared( yy_nih, wyy_nih)
+      end if
+    end if
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine finalise_yy_nih_2D
 
   subroutine apply_CSR_row_operation_1D( AA, pai_x, xx_nih, pai_y, yy_nih, kernel)
     !< Apply a row operation to hybrid distributed/shared memory vectors

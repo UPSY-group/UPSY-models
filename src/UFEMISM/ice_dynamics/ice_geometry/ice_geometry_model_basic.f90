@@ -27,10 +27,6 @@ module ice_geometry_model_basic
   use masks_mod, only: calc_mask_noice
   use ice_thickness_boundary_conditions, only: apply_ice_thickness_BC_explicit
   use petsc_basic, only: mat_petsc2csr, mat_petsc2CSR
-  use mpi_f08, only: MPI_COMM_WORLD, MPI_BCAST, MPI_DOUBLE_PRECISION
-  use remapping_grid_to_mesh_vertices, only: create_map_from_xy_grid_to_mesh_vertices
-  use remapping_grid_to_mesh_triangles, only: create_map_from_xy_grid_to_mesh_triangles
-  use mpi_distributed_memory_grid, only: gather_gridded_data_to_primary
   use netcdf_io_main
   use conservation_of_mass_utilities, only: apply_mask_noice_direct
   use plane_geometry, only: triangle_area
@@ -65,8 +61,6 @@ module ice_geometry_model_basic
       procedure, public  :: initialise_bedrock_CDFs
       procedure, private :: initialise_bedrock_CDFs_from_file
       procedure, public  :: calc_bedrock_CDFs
-      procedure, private :: calc_bedrock_CDFs_a
-      procedure, private :: calc_bedrock_CDFs_b
 
       procedure, public  :: calc_grounded_fractions
       procedure, private :: calc_grounded_fractions_bilin_interp_TAF_a
@@ -143,18 +137,6 @@ module ice_geometry_model_basic
       type(type_mesh),                intent(in   ) :: mesh
       type(type_reference_geometry),  intent(in   ) :: refgeo
     end subroutine calc_bedrock_CDFs
-
-    module subroutine calc_bedrock_CDFs_a( self, mesh, refgeo)
-      class(type_ice_geometry_model), intent(inout) :: self
-      type(type_mesh),                intent(in   ) :: mesh
-      type(type_reference_geometry),  intent(in   ) :: refgeo
-    end subroutine calc_bedrock_CDFs_a
-
-    module subroutine calc_bedrock_CDFs_b( self, mesh, refgeo)
-      class(type_ice_geometry_model), intent(inout) :: self
-      type(type_mesh),                intent(in   ) :: mesh
-      type(type_reference_geometry),  intent(in   ) :: refgeo
-    end subroutine calc_bedrock_CDFs_b
 
     module subroutine calc_grounded_fractions( self, dHb)
       class(type_ice_geometry_model),                   intent(inout) :: self

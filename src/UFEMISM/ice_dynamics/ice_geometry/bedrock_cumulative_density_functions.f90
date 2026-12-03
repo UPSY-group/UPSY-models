@@ -130,6 +130,10 @@ contains
 
   subroutine calc_bedrock_CDFs( self, mesh, refgeo)
     !< Calculate the sub-grid bedrock cumulative density functions
+    !<
+    !< For each Voronoi cell (a-grid) and triangle (b-grid), the CDF is calculated from the
+    !< bedrock elevations of all grid cells of the raw reference geometry grid that overlap
+    !< with it, using the cdf_over_cell remapping method.
 
     ! In/output variables:
     class(type_ice_geometry_model), intent(inout) :: self
@@ -151,250 +155,29 @@ contains
 
     if (par%primary) write(*,"(A)") '       Calculating bedrock CDFs from initial geometry...'
 
-    ! Calculate CDFs separately on the a-grid (vertices) and the b-grid (triangles)
-    call self%calc_bedrock_CDFs_a( mesh, refgeo)
-    call self%calc_bedrock_CDFs_b( mesh, refgeo)
+    ! Vertices (a-grid)
+    call UPSY%remapping%remap( &
+      refgeo%grid_raw, UPSY%Arakawa_grid%a(), refgeo%Hb_grid_raw, &
+      mesh,            UPSY%Arakawa_grid%a(), self%bedrock_cdf, &
+      UPSY%remapping%method%cdf_over_cell())
+
+    ! Triangles (b-grid)
+    call UPSY%remapping%remap( &
+      refgeo%grid_raw, UPSY%Arakawa_grid%a(), refgeo%Hb_grid_raw, &
+      mesh,            UPSY%Arakawa_grid%b(), self%bedrock_cdf_b, &
+      UPSY%remapping%method%cdf_over_cell())
+
+    ! Safety: a cell that does not overlap with any grid cell gets a NaN CDF, which
+    ! would silently propagate into the grounded fractions
+    if (any( isnan( self%bedrock_cdf( mesh%vi1:mesh%vi2,1)))) &
+      call crash('found vertices without overlapping grid cells!')
+    if (any( isnan( self%bedrock_cdf_b( mesh%ti1:mesh%ti2,1)))) &
+      call crash('found triangles without overlapping grid cells!')
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine calc_bedrock_CDFs
-
-  subroutine calc_bedrock_CDFs_a( self, mesh, refgeo)
-    !< Calculate the sub-grid bedrock cumulative density functions on the a-grid (vertices)
-
-    ! In/output variables:
-    class(type_ice_geometry_model), intent(inout) :: self
-    type(type_mesh),                intent(in   ) :: mesh
-    type(type_reference_geometry),  intent(in   ) :: refgeo
-
-    ! Local variables:
-    character(len=*), parameter           :: routine_name = 'calc_bedrock_CDFs_a'
-    type(type_CSR_matrix_dp)              :: M_map
-    logical                               :: found_map, found_empty_page
-    integer                               :: mi, mi_valid, ierr
-    real(dp), dimension(:,:), allocatable :: Hb_grid_tot
-    real(dp), dimension(:  ), allocatable :: Hb_list
-    integer                               :: vi, k, n, i, j
-    integer                               :: n_grid_cells, ii0, ii1
-    real(dp)                              :: isc, wii0, wii1
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    ! Browse the Atlas to see if an appropriate mapping object already exists.
-    found_map = .false.
-    do mi = 1, size( Atlas, 1)
-      if (Atlas( mi)%name_src == refgeo%grid_raw%name .and. Atlas( mi)%name_dst == mesh%name) then
-        found_map = .true.
-        mi_valid  = mi
-        exit
-      end if
-    end do
-
-    ! if no appropriate mapping object could be found, create one.
-    if (.not. found_map) then
-      found_empty_page = .false.
-      do mi = 1, size( Atlas,1)
-        if (.not. Atlas( mi)%is_in_use) then
-          found_empty_page = .true.
-          call create_map_from_xy_grid_to_mesh_vertices( refgeo%grid_raw, mesh, C%output_dir, Atlas( mi))
-          mi_valid = mi
-          exit
-        end if
-      end do
-      ! Safety
-      if (.not. found_empty_page) call crash('No more room in Atlas - assign more memory!')
-    end if
-
-    ! Turn map into CSR, so we can use it here
-    call mat_petsc2CSR( Atlas( mi_valid)%M, M_map)
-
-    ! Get complete gridded bedrock elevation on all processes
-    allocate( Hb_grid_tot( refgeo%grid_raw%nx, refgeo%grid_raw%ny))
-    call gather_gridded_data_to_primary( refgeo%grid_raw, refgeo%Hb_grid_raw, Hb_grid_tot)
-    call MPI_BCAST( Hb_grid_tot(:,:), refgeo%grid_raw%nx * refgeo%grid_raw%ny, MPI_doUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-
-    ! allocate memory for list of bedrock elevations
-    allocate( Hb_list( refgeo%grid_raw%nx * refgeo%grid_raw%ny ))
-    Hb_list = 0._dp
-
-    do vi = mesh%vi1, mesh%vi2
-
-      self%bedrock_cdf( vi,:) = 0._dp
-
-      ! Clear the list
-      Hb_list = 0._dp
-
-      ! List bedrock elevations from all grid cells overlapping with this vertex's
-      ! Voronoi cell (as already determined by the remapping operator)
-      ! ==============================================================
-
-      n_grid_cells = 0
-      do k = M_map%ptr( vi), M_map%ptr( vi+1)-1
-        n_grid_cells = n_grid_cells + 1
-        n = M_map%ind( k)
-        i = refgeo%grid_raw%n2ij( n,1)
-        j = refgeo%grid_raw%n2ij( n,2)
-        Hb_list( n_grid_cells) = Hb_grid_tot( i,j)
-      end do
-
-      ! Safety
-      if (n_grid_cells == 0) call crash('found no overlapping grid cells!')
-
-      ! === Cumulative density function ===
-      ! ===================================
-
-      ! Inefficient but easy sorting of Hb_list
-      do i = 1, n_grid_cells-1
-      do j = i+1, n_grid_cells
-        if (Hb_list( i) > Hb_list( j)) then
-          Hb_list( i) = Hb_list( i) + Hb_list( j)
-          Hb_list( j) = Hb_list( i) - Hb_list( j)
-          Hb_list( i) = Hb_list( i) - Hb_list( j)
-        end if
-      end do
-      end do
-
-      ! Set first (0%) and last bins (100%) of the CDF to the minimum
-      ! and maximum bedrock elevations scanned, respectively
-      self%bedrock_cdf( vi, 1                          ) = Hb_list( 1)
-      self%bedrock_cdf( vi, C%subgrid_bedrock_cdf_nbins) = Hb_list( n_grid_cells)
-
-      ! Compute the bedrock elevation for each of the other CDF bins
-      do i = 2, C%subgrid_bedrock_cdf_nbins - 1
-        isc  = 1._dp + (real( n_grid_cells,dp) - 1._dp) * (real( i,dp) - 1._dp) / real( C%subgrid_bedrock_cdf_nbins - 1,dp)
-        ii0  = floor(   isc)
-        ii1  = ceiling( isc)
-        wii0 = real( ii1,dp) - isc
-        wii1 = 1.0 - wii0
-        self%bedrock_cdf( vi,i) = wii0 * Hb_list( ii0) + wii1 * Hb_list( ii1)
-      end do
-
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_bedrock_CDFs_a
-
-  subroutine calc_bedrock_CDFs_b( self, mesh, refgeo)
-    !< Calculate the sub-grid bedrock cumulative density functions on the b-grid (triangles)
-
-    ! In/output variables:
-    class(type_ice_geometry_model), intent(inout) :: self
-    type(type_mesh),                intent(in   ) :: mesh
-    type(type_reference_geometry),  intent(in   ) :: refgeo
-
-    ! Local variables:
-    character(len=*), parameter           :: routine_name = 'calc_bedrock_CDFs_b'
-    type(type_CSR_matrix_dp)              :: M_map
-    logical                               :: found_map, found_empty_page
-    integer                               :: mi, mi_valid, ierr
-    real(dp), dimension(:,:), allocatable :: Hb_grid_tot
-    real(dp), dimension(:  ), allocatable :: Hb_list
-    integer                               :: ti, k, n, i, j
-    integer                               :: n_grid_cells, ii0, ii1
-    real(dp)                              :: isc, wii0, wii1
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    ! Browse the Atlas to see if an appropriate mapping object already exists.
-    found_map = .false.
-    do mi = 1, size( Atlas, 1)
-      if (Atlas( mi)%name_src == refgeo%grid_raw%name .and. Atlas( mi)%name_dst == (trim( mesh%name) // '_triangles')) then
-        found_map = .true.
-        mi_valid  = mi
-        exit
-      end if
-    end do
-
-    ! if no appropriate mapping object could be found, create one.
-    if (.not. found_map) then
-      found_empty_page = .false.
-      do mi = 1, size( Atlas,1)
-        if (.not. Atlas( mi)%is_in_use) then
-          found_empty_page = .true.
-          call create_map_from_xy_grid_to_mesh_triangles( refgeo%grid_raw, mesh, C%output_dir, Atlas( mi))
-          mi_valid = mi
-          exit
-        end if
-      end do
-      ! Safety
-      if (.not. found_empty_page) call crash('No more room in Atlas - assign more memory!')
-    end if
-
-    ! Turn map into CSR, so we can use it here
-    call mat_petsc2CSR( Atlas( mi_valid)%M, M_map)
-
-    ! Get complete gridded bedrock elevation on all processes
-    allocate( Hb_grid_tot( refgeo%grid_raw%nx, refgeo%grid_raw%ny))
-    call gather_gridded_data_to_primary( refgeo%grid_raw, refgeo%Hb_grid_raw, Hb_grid_tot)
-    call MPI_BCAST( Hb_grid_tot(:,:), refgeo%grid_raw%nx * refgeo%grid_raw%ny, MPI_doUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-
-    ! allocate memory for list of bedrock elevations
-    allocate( Hb_list( refgeo%grid_raw%nx * refgeo%grid_raw%ny ))
-    Hb_list = 0._dp
-
-    do ti = mesh%ti1, mesh%ti2
-
-      self%bedrock_cdf_b( ti,:) = 0._dp
-
-      ! Clear the list
-      Hb_list = 0._dp
-
-      ! List bedrock elevations from all grid cells overlapping with this vertex's
-      ! Voronoi cell (as already determined by the remapping operator)
-      ! ==============================================================
-
-      n_grid_cells = 0
-      do k = M_map%ptr( ti), M_map%ptr( ti+1)-1
-        n_grid_cells = n_grid_cells + 1
-        n = M_map%ind( k)
-        i = refgeo%grid_raw%n2ij( n,1)
-        j = refgeo%grid_raw%n2ij( n,2)
-        Hb_list( n_grid_cells) = Hb_grid_tot( i,j)
-      end do
-
-      ! Safety
-      if (n_grid_cells == 0) call crash('found no overlapping grid cells!')
-
-      ! === Cumulative density function ===
-      ! ===================================
-
-      ! Inefficient but easy sorting of Hb_list
-      do i = 1, n_grid_cells-1
-      do j = i+1, n_grid_cells
-        if (Hb_list( i) > Hb_list( j)) then
-          Hb_list( i) = Hb_list( i) + Hb_list( j)
-          Hb_list( j) = Hb_list( i) - Hb_list( j)
-          Hb_list( i) = Hb_list( i) - Hb_list( j)
-        end if
-      end do
-      end do
-
-      ! Set first (0%) and last bins (100%) of the CDF to the minimum
-      ! and maximum bedrock elevations scanned, respectively
-      self%bedrock_cdf_b( ti, 1                          ) = Hb_list( 1)
-      self%bedrock_cdf_b( ti, C%subgrid_bedrock_cdf_nbins) = Hb_list( n_grid_cells)
-
-      ! Compute the bedrock elevation for each of the other CDF bins
-      do i = 2, C%subgrid_bedrock_cdf_nbins - 1
-        isc  = 1._dp + (real( n_grid_cells,dp) - 1._dp) * (real( i,dp) - 1._dp) / real( C%subgrid_bedrock_cdf_nbins - 1,dp)
-        ii0  = floor(   isc)
-        ii1  = ceiling( isc)
-        wii0 = real( ii1,dp) - isc
-        wii1 = 1.0 - wii0
-        self%bedrock_cdf_b( ti,i) = wii0 * Hb_list( ii0) + wii1 * Hb_list( ii1)
-      end do
-
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_bedrock_CDFs_b
 
   subroutine read_field_from_mesh_file_CDF( mesh, filename, field_name_options, &
     d_mesh_partial)

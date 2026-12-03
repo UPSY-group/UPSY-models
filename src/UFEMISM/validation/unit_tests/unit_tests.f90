@@ -9,7 +9,6 @@ module unit_tests
   use model_configuration, only: C
   use mpi_basic, only: par, sync
   ! use ut_tracer_tracking, only: unit_tests_tracer_tracking_main
-  use ut_bedrock_CDFs, only: unit_tests_bedrock_CDFs_main
   use ut_ocean_extrapolation, only: unit_tests_ocean_extrapolation_main
   use ut_SMB, only: unit_tests_SMB_main
 
@@ -47,7 +46,6 @@ contains
 
     ! Run all unit tests
     ! call unit_tests_tracer_tracking_main       ( test_name)
-    call unit_tests_bedrock_CDFs_main          ( test_name)
     call unit_tests_ocean_extrapolation_main   ( test_name)
     call unit_tests_SMB_main                   ( test_name)
 

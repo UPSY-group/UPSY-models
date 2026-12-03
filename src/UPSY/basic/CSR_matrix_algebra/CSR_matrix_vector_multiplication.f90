@@ -1039,17 +1039,25 @@ contains
 
     call assert( &
       (AA%m == pai_y%n) .and. &
-      (AA%i1 == pai_y%i1) .and. &
-      (AA%i2 == pai_y%i2) .and. &
-      (AA%i1_node == pai_y%i1_node) .and. &
-      (AA%i2_node == pai_y%i2_node) .and. &
+      same_range( AA%i1, AA%i2, pai_y%i1, pai_y%i2) .and. &
+      same_range( AA%i1_node, AA%i2_node, pai_y%i1_node, pai_y%i2_node) .and. &
       (AA%n == pai_x%n) .and.  &
-      (AA%j1 == pai_x%i1) .and. &
-      (AA%j2 == pai_x%i2) .and. &
-      (AA%j1_node == pai_x%i1_node) .and. &
-      (AA%j2_node == pai_x%i2_node), &
+      same_range( AA%j1, AA%j2, pai_x%i1, pai_x%i2) .and. &
+      same_range( AA%j1_node, AA%j2_node, pai_x%i1_node, pai_x%i2_node), &
       'size of x doesnt meet expectations of A')
 
   end subroutine check_CSR_matrix_matches_vectors
+
+  pure function same_range( i1a, i2a, i1b, i2b) result( res)
+    !< Whether ranges i1a:i2a and i1b:i2b are the same; all empty ranges are the same,
+    !< regardless of how they are written (e.g. 1:0 or 5:4, for a process that owns nothing)
+    integer, intent(in) :: i1a, i2a, i1b, i2b
+    logical             :: res
+    if (i2a < i1a .and. i2b < i1b) then
+      res = .true.
+    else
+      res = (i1a == i1b) .and. (i2a == i2b)
+    end if
+  end function same_range
 
 end module CSR_matrix_vector_multiplication

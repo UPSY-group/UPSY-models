@@ -361,6 +361,11 @@ contains
 
     call checksum( self%M, 'self%M')
 
+    ! The grids may go out of scope while this map stays in the Atlas,
+    ! so don't keep pointers to them (see type_remapping_context)
+    nullify( self%ct%grid_src)
+    nullify( self%ct%grid_dst)
+
     ! Finalise routine path
     call finalise_routine( routine_name)
 
@@ -383,11 +388,11 @@ contains
     call create_new_netcdf_file_for_writing( filename, ncid)
 
     call add_attribute_char( filename, ncid, NF90_GLOBAL, &
-      'grid_src', trim( self%ct%grid_src%name))
+      'grid_src', trim( self%ct%name_src))
     call add_attribute_char( filename, ncid, NF90_GLOBAL, &
       'Arakawa_grid_src', trim( self%ct%Arakawa_grid_src%str()))
     call add_attribute_char( filename, ncid, NF90_GLOBAL, &
-      'grid_dst', trim( self%ct%grid_dst%name))
+      'grid_dst', trim( self%ct%name_dst))
     call add_attribute_char( filename, ncid, NF90_GLOBAL, &
       'Arakawa_grid_dst', trim( self%ct%Arakawa_grid_dst%str()))
     call add_attribute_char( filename, ncid, NF90_GLOBAL, &

@@ -19,10 +19,15 @@ module remapping_context_mod
 
   type :: type_remapping_context
 
+      ! NOTE: grid_src and grid_dst are only valid while the map is being created; after
+      ! that, they are nullified (the grids may go out of scope while the map stays in the
+      ! Atlas). Maps are identified by the grid names, which are stored by value.
       class(atype_grid), pointer  :: grid_src          ! Source      grid (x/y-grid, lon/lat-grid, or mesh)
+      character(len=1024)         :: name_src          ! Source      grid name
       type(type_Arakawa_grid)     :: Arakawa_grid_src  ! Source      Arakawa grid
       type(type_par_arr_info)     :: pai_src           ! Source      grid data parallelisation info
       class(atype_grid), pointer  :: grid_dst          ! Destination grid
+      character(len=1024)         :: name_dst          ! Destination grid name
       type(type_Arakawa_grid)     :: Arakawa_grid_dst  ! Destination Arakawa grid
       type(type_par_arr_info)     :: pai_dst           ! Destination grid data parallelisation info
       type(type_remapping_method) :: method            ! Remapping method (nearest-neighbour, linear, 1st order cons., 2nd order cons.)
@@ -54,8 +59,10 @@ contains
     call init_routine( routine_name)
 
     self%grid_src         => grid_src
+    self%name_src         =  grid_src%name
     self%Arakawa_grid_src =  Arakawa_grid_src
     self%grid_dst         => grid_dst
+    self%name_dst         =  grid_dst%name
     self%Arakawa_grid_dst =  Arakawa_grid_dst
     self%method           =  method
 
@@ -119,9 +126,9 @@ contains
     class(type_remapping_context), intent(in) :: other
     logical                                   :: res
     res = &
-      self%grid_src%name    == other%grid_src%name .and. &
+      self%name_src         == other%name_src .and. &
       self%Arakawa_grid_src == other%Arakawa_grid_src .and. &
-      self%grid_dst%name    == other%grid_dst%name .and. &
+      self%name_dst         == other%name_dst .and. &
       self%Arakawa_grid_dst == other%Arakawa_grid_dst .and. &
       self%method           == other%method
   end function test_remapping_context_equality

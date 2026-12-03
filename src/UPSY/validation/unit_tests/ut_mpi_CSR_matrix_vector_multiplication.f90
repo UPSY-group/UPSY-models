@@ -19,7 +19,7 @@ module ut_mpi_CSR_matrix_vector_multiplication
   private
 
   public :: test_CSR_matrix_vector_multiplication_main, initialise_simple_matrix_equation_1, &
-    initialise_simple_matrix_equation_2
+    initialise_simple_matrix_equation_2, initialise_test_pai
 
 contains
 
@@ -333,6 +333,35 @@ contains
     ! Add routine to call stack
     call init_routine( routine_name)
 
+    call initialise_test_pai( pai)
+
+    x_nih => null()
+    y_nih => null()
+    y_correct_nih => null()
+
+    call allocate_dist_shared( x_nih        , wx_nih        , [1, pai%n_nih])
+    call allocate_dist_shared( y_nih        , wy_nih        , [1, pai%n_nih])
+    call allocate_dist_shared( y_correct_nih, wy_correct_nih, [1, pai%n_nih])
+
+    ! Remove routine from call stack
+    call finalise_routine( routine_name)
+
+  end subroutine initialise_parallel_array_info
+
+  subroutine initialise_test_pai( pai)
+    !< Parallel array info for a vector of length 7, distributed one element per
+    !< process over 7 processes, which are divided over 3 (simulated) nodes:
+    !< node 0: processes 0-1 (elements 1-2), node 1: 2-4 (3-5), node 2: 5-6 (6-7)
+
+    ! In/output variables:
+    type(type_par_arr_info), intent(  out) :: pai
+
+    ! Local variables:
+    character(len=1024), parameter :: routine_name = 'initialise_test_pai'
+
+    ! Add routine to call stack
+    call init_routine( routine_name)
+
     pai%n = 7
     pai%i1 = par%i+1
     pai%i2 = par%i+1
@@ -398,17 +427,9 @@ contains
     pai%n_hre  = pai%i2_hre  + 1 - pai%i1_hre
     pai%n_hri  = pai%i2_hri  + 1 - pai%i1_hri
 
-    x_nih => null()
-    y_nih => null()
-    y_correct_nih => null()
-
-    call allocate_dist_shared( x_nih        , wx_nih        , [1, pai%n_nih])
-    call allocate_dist_shared( y_nih        , wy_nih        , [1, pai%n_nih])
-    call allocate_dist_shared( y_correct_nih, wy_correct_nih, [1, pai%n_nih])
-
     ! Remove routine from call stack
     call finalise_routine( routine_name)
 
-  end subroutine initialise_parallel_array_info
+  end subroutine initialise_test_pai
 
 end module ut_mpi_CSR_matrix_vector_multiplication

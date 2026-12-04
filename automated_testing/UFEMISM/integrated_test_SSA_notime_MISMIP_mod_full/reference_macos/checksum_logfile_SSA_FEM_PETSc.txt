@@ -1,8 +1,0 @@
- -= Checksum logfile =-
-  Git commit hash        : 431ef586033784ba46873b10b190f8091865ca61
-  has uncommitted changes:  T
-  PETSc version          : 3.25.5
-  NetCDF version         : 4.10.0
-  OpenMPI version        : 5.0.10
-  Compiler               : GNU Fortran (conda-forge gcc 15.3.0-7) 15.3.0
-  Compiler flags         : -fdiagnostics-color=always -Og -Wall -ffree-line-length-none -cpp -Werror=implicit-interface -fimplicit-none -g -ffp-contract=off -fcheck=all -fbacktrace -finit-real=nan -finit-integer=-42 -finit-character=33

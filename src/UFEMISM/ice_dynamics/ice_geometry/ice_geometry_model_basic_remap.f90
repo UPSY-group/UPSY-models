@@ -188,7 +188,7 @@ contains
     integer                                         :: vi
     integer                                         :: mi, mi_used
     logical                                         :: found_map
-    type(type_CSR_matrix_dp)                        :: M_CSR
+    type(type_CSR_matrix_dp), pointer               :: M_CSR
     integer                                         :: vi_new, k1, k2, k, vi_old
     integer                                         :: n_ice, n_nonice
     integer                                         :: n_shelf, n_open_ocean
@@ -205,8 +205,8 @@ contains
     found_map = .false.
     mi_used   = 0
     do mi = 1, size( Atlas, 1)
-      if (Atlas( mi)%name_src == mesh_old%name .and. Atlas( mi)%name_dst == mesh_new%name &
-          .and. Atlas( mi)%method == '2nd_order_conservative') then
+      if (Atlas( mi)%ct%name_src == mesh_old%name .and. Atlas( mi)%ct%name_dst == mesh_new%name &
+          .and. Atlas( mi)%ct%method == UPSY%remapping%method%second_order_conservative()) then
         found_map = .true.
         mi_used  = mi
         exit
@@ -215,8 +215,7 @@ contains
     ! Safety
     if (.not. found_map) call crash('couldnt find which map was used')
 
-    ! Convert the mapping matrix to CSR format
-    call mat_petsc2CSR( Atlas( mi_used)%M, M_CSR)
+    M_CSR => Atlas( mi_used)%M
 
     ! == For those vertices of the new mesh that overlap with both old-mesh ice and old-mesh
     !    non-ice, remove very thin remapped ice

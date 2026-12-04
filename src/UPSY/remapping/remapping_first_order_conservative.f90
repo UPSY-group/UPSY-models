@@ -45,6 +45,10 @@ contains
 
     end do
 
+    ! Clean up after yourself
+    call ugrid_src%deallocate()
+    call ugrid_dst%deallocate()
+
     ! Finalise routine path
     call finalise_routine( routine_name)
 

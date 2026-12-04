@@ -31,6 +31,8 @@ setenv OMP_NUM_THREADS 1
 setenv OPENBLAS_NUM_THREADS 1
 
 set all_tests = ( \
+  component_test_mass_conservation \
+  component_test_bedrock_CDF \
   integrated_test_SSA_icestream_small \
   integrated_test_SSA_notime_MISMIP_mod_full \
   integrated_test_ISMIP_HOM_small \

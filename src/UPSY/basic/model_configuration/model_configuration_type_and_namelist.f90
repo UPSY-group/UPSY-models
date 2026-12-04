@@ -270,7 +270,7 @@ module model_configuration_type_and_namelist
   ! ==========================
 
     ! General
-    character(len=1024) :: choice_stress_balance_approximation_config   = 'DIVA'                           ! Choice of stress balance approximation: "none" (= no flow, though geometry can still change due to mass balance), "SIA", "SSA", "SIA/SSA", "DIVA", "BPA", "SSA_FD_SNES" (finite-difference SSA solved with PetscSNES), "SSA_FEM_PETSc" (finite-element SSA solved with PetscFE/PetscSNES)
+    character(len=1024) :: choice_stress_balance_approximation_config   = 'DIVA'                           ! Choice of stress balance approximation: "none" (= no flow, though geometry can still change due to mass balance), "SIA", "SSA", "SIA/SSA", "DIVA", "BPA", "SSA_FD_SNES" (finite-difference SSA solved with PetscSNES)
     character(len=1024) :: choice_hybrid_SIASSA_scheme_config           = 'add'                            ! Choice of scheme for combining SIA and SSA velocities in the hybrid approach
     logical             :: do_include_SSADIVA_crossterms_config         = .true.                           ! Whether or not to include the gradients of the effective viscosity (the "cross-terms") in the solution of the SSA/DIVA
 
@@ -312,15 +312,6 @@ module model_configuration_type_and_namelist
     character(len=1024) :: stress_balance_PETSc_PCtype_config           = 'bjacobi'                        ! Which preconditioner PETSc should use
     real(dp)            :: stress_balance_PETSc_rtol_config             = 1E-7_dp                          ! PETSc solver - stop criterion, relative difference (iteration stops if rtol OR abstol is reached)
     real(dp)            :: stress_balance_PETSc_abstol_config           = 1E-5_dp                          ! PETSc solver - stop criterion, absolute difference
-
-    ! SSA_FEM_PETSc solver (SNES + PetscFE) - separate from the KSP-only settings
-    ! above because it solves a non-linear system (SNES wrapping a KSP), and its
-    ! residual is non-dimensionalised (see momentum_balance_solver_SSA_FEM_PETSc.f90),
-    ! so the tolerances below apply to an O(1) dimensionless residual.
-    character(len=1024) :: SSA_FEM_PETSc_pc_type_config          = 'lu'                              ! Preconditioner for the SNES solve: "lu" (direct, MUMPS on >1 rank), "gamg" (algebraic multigrid, uses the rigid-body near-null-space), "bjacobi" (block-Jacobi/ILU)
-    real(dp)            :: SSA_FEM_PETSc_snes_rtol_config         = 1E-8_dp                          ! SNES solver - stop criterion, relative reduction of the (dimensionless) residual
-    real(dp)            :: SSA_FEM_PETSc_snes_abstol_config       = 1E-10_dp                         ! SNES solver - stop criterion, absolute (dimensionless) residual norm
-    integer             :: SSA_FEM_PETSc_snes_maxits_config       = 50                                ! Maximum number of Newton iterations per solve
 
     ! SSA_FD_SNES solver (PetscSNES + the in-house finite-difference SSA discretisation).
     ! "Tier 1" defect-correction Newton: PetscSNES wraps a KSP around the same linear
@@ -1611,10 +1602,6 @@ module model_configuration_type_and_namelist
     character(len=1024) :: stress_balance_PETSc_PCtype
     real(dp)            :: stress_balance_PETSc_rtol
     real(dp)            :: stress_balance_PETSc_abstol
-    character(len=1024) :: SSA_FEM_PETSc_pc_type
-    real(dp)            :: SSA_FEM_PETSc_snes_rtol
-    real(dp)            :: SSA_FEM_PETSc_snes_abstol
-    integer             :: SSA_FEM_PETSc_snes_maxits
     real(dp)            :: SSA_FD_SNES_snes_rtol
     real(dp)            :: SSA_FD_SNES_snes_abstol
     integer             :: SSA_FD_SNES_snes_maxits
@@ -2828,10 +2815,6 @@ contains
       stress_balance_PETSc_PCtype_config                          , &
       stress_balance_PETSc_rtol_config                            , &
       stress_balance_PETSc_abstol_config                          , &
-      SSA_FEM_PETSc_pc_type_config                                , &
-      SSA_FEM_PETSc_snes_rtol_config                              , &
-      SSA_FEM_PETSc_snes_abstol_config                            , &
-      SSA_FEM_PETSc_snes_maxits_config                            , &
       SSA_FD_SNES_snes_rtol_config                                , &
       SSA_FD_SNES_snes_abstol_config                              , &
       SSA_FD_SNES_snes_maxits_config                              , &
@@ -3819,10 +3802,6 @@ contains
     C%stress_balance_PETSc_PCtype                            = stress_balance_PETSc_PCtype_config
     C%stress_balance_PETSc_rtol                              = stress_balance_PETSc_rtol_config
     C%stress_balance_PETSc_abstol                            = stress_balance_PETSc_abstol_config
-    C%SSA_FEM_PETSc_pc_type                                  = SSA_FEM_PETSc_pc_type_config
-    C%SSA_FEM_PETSc_snes_rtol                                = SSA_FEM_PETSc_snes_rtol_config
-    C%SSA_FEM_PETSc_snes_abstol                              = SSA_FEM_PETSc_snes_abstol_config
-    C%SSA_FEM_PETSc_snes_maxits                               = SSA_FEM_PETSc_snes_maxits_config
     C%SSA_FD_SNES_snes_rtol                                  = SSA_FD_SNES_snes_rtol_config
     C%SSA_FD_SNES_snes_abstol                                = SSA_FD_SNES_snes_abstol_config
     C%SSA_FD_SNES_snes_maxits                                = SSA_FD_SNES_snes_maxits_config

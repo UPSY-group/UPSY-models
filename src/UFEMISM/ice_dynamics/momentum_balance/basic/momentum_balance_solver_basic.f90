@@ -239,7 +239,7 @@ contains
 
     ! Update the velocity model
     call self%set_velocities_to_solver_results( ice, vel)
-    call vel%calc_secondary_velocities( ice, geom, BMB)
+    call vel%calc_secondary_velocities_from_3D( ice, geom, BMB)
 
     call self%checksum()
 
@@ -276,7 +276,7 @@ contains
 
     ! Update the velocity model
     call self%set_velocities_to_solver_results( ice, vel)
-    call vel%calc_secondary_velocities( ice, geom, BMB)
+    call vel%calc_secondary_velocities_from_3D( ice, geom, BMB)
 
     call self%checksum()
 

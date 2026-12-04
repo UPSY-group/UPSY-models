@@ -27,6 +27,7 @@ module ugrid_basic
     contains
 
       procedure, public  :: build_from_grid
+      procedure, public  :: deallocate => deallocate_ugrid
       procedure, public  :: find_containing_face
       procedure, public  :: is_in_face
       procedure, public  :: find_nearest_face_center
@@ -127,19 +128,24 @@ contains
 
   end subroutine build_from_grid
 
+  subroutine deallocate_ugrid( self)
+
+    class(type_ugrid) :: self
+
+    if (associated( self%node_coordinates        )) call deallocate_dist_shared( self%node_coordinates        , self%wnode_coordinates        )
+    if (associated( self%face_coordinates        )) call deallocate_dist_shared( self%face_coordinates        , self%wface_coordinates        )
+    if (associated( self%face_node_connectivity_n)) call deallocate_dist_shared( self%face_node_connectivity_n, self%wface_node_connectivity_n)
+    if (associated( self%face_node_connectivity  )) call deallocate_dist_shared( self%face_node_connectivity  , self%wface_node_connectivity  )
+    if (associated( self%face_face_connectivity_n)) call deallocate_dist_shared( self%face_face_connectivity_n, self%wface_face_connectivity_n)
+    if (associated( self%face_face_connectivity  )) call deallocate_dist_shared( self%face_face_connectivity  , self%wface_face_connectivity  )
+
+  end subroutine deallocate_ugrid
+
   subroutine finalise( ugrid)
     !< Deallocate hybrid distributed/shared components (as those are
     !< not captured by automatic finalisation)
-
     type(type_ugrid) :: ugrid
-
-    if (associated( ugrid%node_coordinates        )) call deallocate_dist_shared( ugrid%node_coordinates        , ugrid%wnode_coordinates        )
-    if (associated( ugrid%face_coordinates        )) call deallocate_dist_shared( ugrid%face_coordinates        , ugrid%wface_coordinates        )
-    if (associated( ugrid%face_node_connectivity_n)) call deallocate_dist_shared( ugrid%face_node_connectivity_n, ugrid%wface_node_connectivity_n)
-    if (associated( ugrid%face_node_connectivity  )) call deallocate_dist_shared( ugrid%face_node_connectivity  , ugrid%wface_node_connectivity  )
-    if (associated( ugrid%face_face_connectivity_n)) call deallocate_dist_shared( ugrid%face_face_connectivity_n, ugrid%wface_face_connectivity_n)
-    if (associated( ugrid%face_face_connectivity  )) call deallocate_dist_shared( ugrid%face_face_connectivity  , ugrid%wface_face_connectivity  )
-
+    call ugrid%deallocate()
   end subroutine finalise
 
 end module ugrid_basic

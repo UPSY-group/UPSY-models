@@ -99,9 +99,7 @@ solver `SSA_FD_SNES`, 2 ranks).
 - **Solution check**: agrees with the FD Picard solver run to convergence
   (`visc_it_nit = 2000`; it does *not* converge in the default 50) to ~4-5% RMS
   on the velocity, with larger localised differences near the grounding line -
-  consistent with both hitting the clamp noise floor. The `SSA_FEM_PETSc` solver
-  is not a usable reference on this config (natural BCs only -> a different
-  problem, ~120% different).
+  consistent with both hitting the clamp noise floor.
 
 ### Supporting machinery added
 
@@ -192,7 +190,7 @@ to the fully-native pipeline below, which uses `build_SSA_DIVA_stiffness_blocks_
 directly), but left in place because it is still the natural one-line swap for
 `solve_SSA_DIVA_linearised` (used by the plain `SSA`/`DIVA` Picard solvers) if
 that swap is done later, as originally planned - that has *not* been done; the
-old `SSA`/`DIVA`/`SSA_FEM_PETSc` solvers remain completely unmodified.
+old `SSA`/`DIVA` solvers remain completely unmodified.
 
 ## Fully native PETSc pipeline (Picard + Jacobian + SNES vectors) — DONE, SNES-only
 
@@ -279,7 +277,7 @@ same.
   `compute_native_row_mapping`'s per-rank concatenation is correct at multiple
   process counts (the part of this change with no CSR-based reference to diff
   against, since the whole point is a different parallel layout).
-- Old `SSA` and `SSA_FEM_PETSc` solvers still run cleanly and are unmodified.
+- Old `SSA` solver still runs cleanly and are unmodified.
 
 ### Follow-up cleanup: no CSR round-trip for the four blocks either
 
@@ -371,7 +369,7 @@ accumulates products in a different order and through more chained
 multiplications than the direct nested-loop sum, so a larger absolute
 roundoff than the Picard block comparisons' `~1e-13` is normal - both are
 "exact" in the sense that matters). Full `MISMIP_mod` sweep (1/2/4 MPI ranks,
-plus `SSA`/`SSA_FEM_PETSc` unaffected) all passing, `SNESConvergedReason=3`
+plus `SSA` unaffected) all passing, `SNESConvergedReason=3`
 throughout.
 
 ## Picard operator: MatZeroRows instead of per-row branching — DONE
@@ -571,7 +569,7 @@ confirmed). Full 1/2/4-rank sweep passing, `SNESConvergedReason=3` throughout.
 - **Separate solver class.** New type
   `type_momentum_balance_solver_SSA_FD_SNES`, selected with
   `choice_stress_balance_approximation = 'SSA_FD_SNES'`. The existing `SSA`,
-  `DIVA`, `SSA_FEM_PETSc` solvers are untouched. (Name is provisional — rename
+  `DIVA` solvers are untouched. (Name is provisional — rename
   freely.)
 - **Inherit the FD machinery.** Extend
   [`type_momentum_balance_solver_SSA`](src/UFEMISM/ice_dynamics/momentum_balance/SSA_DIVA/momentum_balance_solver_SSA.f90#L34)
@@ -650,8 +648,7 @@ residual for those rows automatically — `F_i = (A u - b)_i` already encodes
 ### Step 0 — Config plumbing — DONE
 
 In
-[`model_configuration_type_and_namelist.f90`](src/UPSY/basic/model_configuration/model_configuration_type_and_namelist.f90),
-directly after the `SSA_FEM_PETSc_*` block:
+[`model_configuration_type_and_namelist.f90`](src/UPSY/basic/model_configuration/model_configuration_type_and_namelist.f90):
 
 - `choice_stress_balance_approximation` doc comment lists `'SSA_FD_SNES'` (done
   in Step 1).
@@ -825,9 +822,6 @@ Lifecycle:
 
 ### Step 7 — PETSc `bind(C)` interfaces (only if missing)
 
-The FEM solver imports `SNES*` names from the `petsc` module but reaches
-`SNESSetJacobian` through a manual `bind(C)` interface
-([`snes_set_jacobian`, line 268](src/UFEMISM/ice_dynamics/momentum_balance/SSA_FEM_PETSc/momentum_balance_solver_SSA_FEM_PETSc.f90#L268)).
 Check whether the installed PETSc Fortran module exposes usable
 `SNESSetFunction` / `SNESSetJacobian` / `SNESKSPSetUseEW` wrappers that accept
 a Fortran callback + context. If not, add `bind(C)` interfaces modelled on the
@@ -841,7 +835,6 @@ existing `snes_set_jacobian` one, and make the callbacks `bind(C)` with
    `FormFunction` once — `‖F‖` should be at solver-tolerance zero.
 2. **Solution equivalence (integrated).** Add
    `automated_testing/UFEMISM/integrated_test_SSA_notime_MISMIP_mod_full/config_SSA_FD_SNES.cfg`
-   (copy `config_SSA_FEM_PETSc.cfg`, set `choice_stress_balance_approximation = 'SSA_FD_SNES'`).
    The velocity field must match the `SSA` solver's to within KSP tolerance.
 3. **MISMIP full.** Run the
    `integrated_test_MISMIP_mod_full` configs with the new solver; compare

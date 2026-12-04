@@ -40,7 +40,7 @@ module remapping_basic
 
   private
 
-  public :: type_remapping, type_map, find_in_or_add_map_to_Atlas, remap_and_reallocate
+  public :: type_remapping, type_map, find_in_or_add_map_to_Atlas, remap_and_reallocate, Atlas
 
   ! Type of a remapping object
   type :: type_map

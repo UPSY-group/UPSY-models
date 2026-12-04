@@ -21,7 +21,7 @@ module ice_geometry_model_basic
   use global_forcing_types, only: type_global_forcing
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use mpi_basic, only: par
-  use remapping_main, only: Atlas
+  use remapping_basic, only: Atlas
   use reallocate_mod, only: reallocate_bounds
   use global_forcings_main, only: update_sealevel_in_model
   use masks_mod, only: calc_mask_noice

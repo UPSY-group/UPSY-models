@@ -86,7 +86,7 @@ contains
 
     grid%dlat = 180._dp / real( grid%nlat-1, dp)
     do j = 1, grid%nlat
-      grid%lat( j) = -180._dp + real( j-1, dp) * grid%dlat
+      grid%lat( j) = -90._dp + real( j-1, dp) * grid%dlat
     end do
 
     ! Metadata

@@ -7,13 +7,13 @@ module netcdf_setup_grid_mesh_from_file
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, crash
   use xy_grid_basic, only: type_xy_grid
   use lat_grid_basic, only: type_lat_grid
-  use lonlat_grid_basic, only: type_lonlat_grid
+  use lonlat_grid_basic, only: type_lonlat_grid, &
+    calc_lonlat_field_to_vector_form_translation_tables, setup_lonlat_grid_parallelisation
   use mesh_basic, only: type_mesh
   use mesh_memory, only: allocate_mesh_primary
   use mesh_parallel_creation, only: broadcast_mesh
   use mesh_secondary, only: calc_all_secondary_mesh_data
   use mesh_disc_calc_matrix_operators_2D, only: calc_all_matrix_operators_mesh
-  use lonlat_grid_basic, only: calc_lonlat_field_to_vector_form_translation_tables
   use xy_grid_basic, only: calc_secondary_xy_grid_data
   use netcdf_basic
   use tests_main
@@ -147,6 +147,7 @@ contains
 
     ! Secondary data
     call calc_lonlat_field_to_vector_form_translation_tables( grid)
+    call setup_lonlat_grid_parallelisation( grid)
 
     ! Finalise routine path
     call finalise_routine( routine_name)

@@ -40,6 +40,8 @@ contains
     ugrid%ymin = ymin
     ugrid%ymax = ymax
 
+    ugrid%tol_dist = 1._dp
+
     call mark_cells_intersecting_bounding_box( lonlat_grid, &
       lambda_M, phi_M, beta_stereo, xmin, xmax, ymin, ymax, is_in_bounding_box, &
       contains_south_pole, contains_north_pole)
@@ -56,6 +58,8 @@ contains
     call calc_face_node_connectivity( ugrid, lonlat_grid, face_index_to_agrid, bgrid_to_node_index)
     call calc_face_face_connectivity( ugrid, lonlat_grid, &
       is_in_bounding_box, agrid_to_face_index, face_index_to_agrid)
+
+    ugrid%pai = lonlat_grid%pai
 
     ! Finalise routine path
     call finalise_routine( routine_name)

@@ -144,41 +144,6 @@ contains
 
   end subroutine deallocate_xy_grid
 
-  subroutine check_if_grids_are_identical( grid1, grid2, isso)
-    !< Check if two grids are identical
-
-    ! In/output variables:
-    type(type_xy_grid), intent(in   ) :: grid1, grid2
-    logical,         intent(  out) :: isso
-
-    ! Local variables:
-    real(dp), parameter :: rtol = 1E-9_dp
-    integer             :: i,j
-
-    isso = .true.
-
-    ! Size
-    if (grid1%nx /= grid2%nx .or. grid1%ny /= grid2%ny) then
-      isso = .false.
-      return
-    end if
-
-    ! Coordinates
-    do i = 1, grid1%nx
-      if (abs(grid1%x( i) - grid2%x( i)) > abs(rtol * max(grid1%x(i), grid2%x(i)))) then
-        isso = .false.
-        return
-      end if
-    end do
-    do j = 1, grid1%ny
-      if (abs(grid1%y( j) - grid2%y( j)) > abs(rtol * max(grid1%y(j), grid2%y(j)))) then
-        isso = .false.
-        return
-      end if
-    end do
-
-  end subroutine check_if_grids_are_identical
-
   subroutine calc_secondary_xy_grid_data( grid, lambda_M, phi_M, beta_stereo)
     !< Calculate secondary geometry data for a square grid
 

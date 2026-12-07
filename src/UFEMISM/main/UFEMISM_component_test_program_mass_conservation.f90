@@ -23,8 +23,9 @@ program UFEMISM_component_test_program_mass_conservation
 
   integer                                        :: ierr
   character(len=1024)                            :: foldername_test_meshes_and_grids, foldername_output
+  character(len=1024), dimension(:), allocatable :: test_xy_grid_filenames
+  character(len=1024), dimension(:), allocatable :: test_lonlat_grid_filenames
   character(len=1024), dimension(:), allocatable :: test_mesh_filenames
-  character(len=1024), dimension(:), allocatable :: test_grid_filenames
   real(dp)                                       :: tstart, tstop, tcomp
 
   program_name = 'UFEMISM_component_test_program_mass_conservation'
@@ -59,7 +60,8 @@ program UFEMISM_component_test_program_mass_conservation
 
   call initialise_model_configuration_unit_tests()
 
-  call list_test_meshes_and_grids_in_folder( foldername_test_meshes_and_grids, test_grid_filenames, test_mesh_filenames)
+  call list_test_meshes_and_grids_in_folder( foldername_test_meshes_and_grids, &
+    test_xy_grid_filenames, test_lonlat_grid_filenames, test_mesh_filenames)
   call create_component_tests_output_folder( foldername_output)
 
   call run_all_mass_cons_component_tests( foldername_output, test_mesh_filenames)

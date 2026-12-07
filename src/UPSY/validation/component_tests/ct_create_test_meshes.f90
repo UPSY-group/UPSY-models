@@ -412,17 +412,18 @@ contains
   end subroutine create_test_mesh_fun
 
   !> Get the list of test meshes and grids from the folder
-  subroutine list_test_meshes_and_grids_in_folder( foldername, test_grid_filenames, test_mesh_filenames)
+  subroutine list_test_meshes_and_grids_in_folder( foldername, test_xy_grid_filenames, test_lonlat_grid_filenames, test_mesh_filenames)
 
     ! In/output variables
     character(len=*),                            intent(in   ) :: foldername
-    character(len=*), dimension(:), allocatable, intent(inout) :: test_grid_filenames
+    character(len=*), dimension(:), allocatable, intent(inout) :: test_xy_grid_filenames
+    character(len=*), dimension(:), allocatable, intent(inout) :: test_lonlat_grid_filenames
     character(len=*), dimension(:), allocatable, intent(inout) :: test_mesh_filenames
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'list_test_meshes_and_grids_in_folder'
-    character(len=len( test_grid_filenames)), dimension(:), allocatable :: list_of_filenames
-    integer                     :: i, n_grids, n_meshes, i_grid, i_mesh
+    character(len=len( test_xy_grid_filenames)), dimension(:), allocatable :: list_of_filenames
+    integer                     :: i, n_xy_grids, n_lonlat_grids, n_meshes, i_xy_grid, i_lonlat_grid, i_mesh
 
     ! Add routine to call stack
     call init_routine( routine_name)
@@ -431,28 +432,38 @@ contains
     call list_files_in_folder( foldername, list_of_filenames)
 
     ! Count number of grid and mesh files
-    n_grids = 0
-    n_meshes = 0
+    n_xy_grids     = 0
+    n_lonlat_grids = 0
+    n_meshes       = 0
     do i = 1, size( list_of_filenames,1)
       if     (startswith( list_of_filenames( i), 'grid_') .and. &
               UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
-        n_grids = n_grids + 1
+        n_xy_grids = n_xy_grids + 1
+      elseif (startswith( list_of_filenames( i), 'lonlat_grid_') .and. &
+              UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
+        n_lonlat_grids = n_lonlat_grids + 1
       elseif (startswith( list_of_filenames( i), 'mesh_') .and. &
               UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
         n_meshes = n_meshes + 1
       end if
     end do
 
-    ! List grid and mesh files separately
-    allocate( test_grid_filenames( n_grids))
-    allocate( test_mesh_filenames( n_meshes))
-    i_grid = 0
-    i_mesh = 0
+    ! List x/y-grid, lon/lat-grid, and mesh files separately
+    allocate( test_xy_grid_filenames    ( n_xy_grids))
+    allocate( test_lonlat_grid_filenames( n_lonlat_grids))
+    allocate( test_mesh_filenames       ( n_meshes))
+    i_xy_grid     = 0
+    i_lonlat_grid = 0
+    i_mesh        = 0
     do i = 1, size( list_of_filenames,1)
       if     (startswith( list_of_filenames( i), 'grid_') .and. &
               UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
-        i_grid = i_grid + 1
-        test_grid_filenames( i_grid) = trim( foldername) // '/' // trim( list_of_filenames( i))
+        i_xy_grid = i_xy_grid + 1
+        test_xy_grid_filenames( i_xy_grid) = trim( foldername) // '/' // trim( list_of_filenames( i))
+      elseif (startswith( list_of_filenames( i), 'lonlat_grid_') .and. &
+              UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
+        i_lonlat_grid = i_lonlat_grid + 1
+        test_lonlat_grid_filenames( i_lonlat_grid) = trim( foldername) // '/' // trim( list_of_filenames( i))
       elseif (startswith( list_of_filenames( i), 'mesh_') .and. &
               UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
         i_mesh = i_mesh + 1

@@ -23,8 +23,9 @@ program UPSY_component_test_program_PETSc_DMPLEX
 
   integer                                        :: ierr
   character(len=1024)                            :: foldername_test_meshes_and_grids, foldername_output
+  character(len=1024), dimension(:), allocatable :: test_xy_grid_filenames
+  character(len=1024), dimension(:), allocatable :: test_lonlat_grid_filenames
   character(len=1024), dimension(:), allocatable :: test_mesh_filenames
-  character(len=1024), dimension(:), allocatable :: test_grid_filenames
   real(dp)                                       :: tstart, tstop, tcomp
 
   program_name = 'UPSY_component_test_program_PETSc_DMPLEX'
@@ -57,11 +58,12 @@ program UPSY_component_test_program_PETSc_DMPLEX
     call crash('needs input arguments foldername_test_meshes_and_grids and foldername_output')
   end if
 
-  call list_test_meshes_and_grids_in_folder( foldername_test_meshes_and_grids, test_grid_filenames, test_mesh_filenames)
+  call list_test_meshes_and_grids_in_folder( foldername_test_meshes_and_grids, &
+    test_xy_grid_filenames, test_lonlat_grid_filenames, test_mesh_filenames)
   call create_component_tests_output_folder( foldername_output)
   call create_simple_DMPLEX( foldername_output)
-  call ct_convert_meshes_to_dmplex( foldername_output, test_mesh_filenames, test_grid_filenames)
-  call ct_solve_Poisson_eq_with_PETSc_SNES( foldername_output, test_mesh_filenames, test_grid_filenames)
+  call ct_convert_meshes_to_dmplex( foldername_output, test_mesh_filenames, test_xy_grid_filenames)
+  call ct_solve_Poisson_eq_with_PETSc_SNES( foldername_output, test_mesh_filenames, test_xy_grid_filenames)
 
   ! Stop the clock
   tstop = MPI_WTIME()

@@ -145,6 +145,15 @@ contains
     call MPI_BCAST( grid%lon(:), grid%nlon, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
     call MPI_BCAST( grid%lat(:), grid%nlat, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
 
+    grid%dlon = grid%lon(2) - grid%lon(1)
+    grid%dlat = grid%lat(2) - grid%lat(1)
+
+    ! Metadata
+    grid%lonmin = grid%lon( 1)
+    grid%lonmax = grid%lon( grid%nlon)
+    grid%latmin = grid%lat( 1)
+    grid%latmax = grid%lat( grid%nlat)
+
     ! Secondary data
     call calc_lonlat_field_to_vector_form_translation_tables( grid)
     call setup_lonlat_grid_parallelisation( grid)

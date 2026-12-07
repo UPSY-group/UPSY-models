@@ -21,14 +21,62 @@ module ct_create_test_meshes
   use mesh_disc_calc_matrix_operators_2D, only: calc_all_matrix_operators_mesh
   use netcdf_io_main
   use basic_model_utilities, only: list_files_in_folder
+  use lonlat_grid_basic, only: type_lonlat_grid, setup_lonlat_grid
 
   implicit none
 
   private
 
-  public :: create_all_test_meshes_and_grids_Antarctica, list_test_meshes_and_grids_in_folder
+  public :: create_all_lonlat_grids, create_all_test_meshes_and_grids_Antarctica, &
+    list_test_meshes_and_grids_in_folder
 
 contains
+
+  !> Create all the test meshes and grids for the Antarctica domain
+  subroutine create_all_lonlat_grids( foldername_output)
+
+    ! In/output variables:
+    character(len=*), intent(in) :: foldername_output
+
+    ! Local variables:
+    character(len=1024), parameter      :: routine_name = 'create_all_lonlat_grids'
+    type(type_lonlat_grid), allocatable :: lonlat_grid
+    integer, dimension(5), parameter    :: ns = [45, 90, 180, 360, 720]
+    integer                             :: ni, nlon, nlat
+    character(len=1024)                 :: name
+    character(len=:), allocatable       :: filename
+    integer                             :: ncid
+
+    ! Add routine to call stack
+    call init_routine( routine_name)
+
+    do ni = 1, size( ns,1)
+
+      allocate( lonlat_grid)
+
+      nlon = ns( ni)
+      nlat = ns( ni) + 1
+
+      name = 'lonlat_grid_nlon{int_01}_nlat{int_02}'
+      name = UPSY%stru%insert_val_into_string_int( name, '{int_01}', nlon)
+      name = UPSY%stru%insert_val_into_string_int( name, '{int_02}', nlat)
+
+      call setup_lonlat_grid( name, nlon, nlat, lonlat_grid)
+
+      ! Write to NetCDF file
+      filename = trim( foldername_output)//'/'//trim( name)//'.nc'
+      call create_new_netcdf_file_for_writing( filename, ncid)
+      call setup_lonlat_grid_in_netcdf_file( filename, ncid, lonlat_grid)
+      call close_netcdf_file( ncid)
+
+      deallocate( lonlat_grid)
+
+    end do
+
+    ! Remove routine from call stack
+    call finalise_routine( routine_name)
+
+  end subroutine create_all_lonlat_grids
 
   !> Create all the test meshes and grids for the Antarctica domain
   subroutine create_all_test_meshes_and_grids_Antarctica( foldername_output)
@@ -412,17 +460,18 @@ contains
   end subroutine create_test_mesh_fun
 
   !> Get the list of test meshes and grids from the folder
-  subroutine list_test_meshes_and_grids_in_folder( foldername, test_grid_filenames, test_mesh_filenames)
+  subroutine list_test_meshes_and_grids_in_folder( foldername, test_xy_grid_filenames, test_lonlat_grid_filenames, test_mesh_filenames)
 
     ! In/output variables
     character(len=*),                            intent(in   ) :: foldername
-    character(len=*), dimension(:), allocatable, intent(inout) :: test_grid_filenames
+    character(len=*), dimension(:), allocatable, intent(inout) :: test_xy_grid_filenames
+    character(len=*), dimension(:), allocatable, intent(inout) :: test_lonlat_grid_filenames
     character(len=*), dimension(:), allocatable, intent(inout) :: test_mesh_filenames
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'list_test_meshes_and_grids_in_folder'
-    character(len=len( test_grid_filenames)), dimension(:), allocatable :: list_of_filenames
-    integer                     :: i, n_grids, n_meshes, i_grid, i_mesh
+    character(len=len( test_xy_grid_filenames)), dimension(:), allocatable :: list_of_filenames
+    integer                     :: i, n_xy_grids, n_lonlat_grids, n_meshes, i_xy_grid, i_lonlat_grid, i_mesh
 
     ! Add routine to call stack
     call init_routine( routine_name)
@@ -431,28 +480,38 @@ contains
     call list_files_in_folder( foldername, list_of_filenames)
 
     ! Count number of grid and mesh files
-    n_grids = 0
-    n_meshes = 0
+    n_xy_grids     = 0
+    n_lonlat_grids = 0
+    n_meshes       = 0
     do i = 1, size( list_of_filenames,1)
       if     (startswith( list_of_filenames( i), 'grid_') .and. &
               UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
-        n_grids = n_grids + 1
+        n_xy_grids = n_xy_grids + 1
+      elseif (startswith( list_of_filenames( i), 'lonlat_grid_') .and. &
+              UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
+        n_lonlat_grids = n_lonlat_grids + 1
       elseif (startswith( list_of_filenames( i), 'mesh_') .and. &
               UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
         n_meshes = n_meshes + 1
       end if
     end do
 
-    ! List grid and mesh files separately
-    allocate( test_grid_filenames( n_grids))
-    allocate( test_mesh_filenames( n_meshes))
-    i_grid = 0
-    i_mesh = 0
+    ! List x/y-grid, lon/lat-grid, and mesh files separately
+    allocate( test_xy_grid_filenames    ( n_xy_grids))
+    allocate( test_lonlat_grid_filenames( n_lonlat_grids))
+    allocate( test_mesh_filenames       ( n_meshes))
+    i_xy_grid     = 0
+    i_lonlat_grid = 0
+    i_mesh        = 0
     do i = 1, size( list_of_filenames,1)
       if     (startswith( list_of_filenames( i), 'grid_') .and. &
               UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
-        i_grid = i_grid + 1
-        test_grid_filenames( i_grid) = trim( foldername) // '/' // trim( list_of_filenames( i))
+        i_xy_grid = i_xy_grid + 1
+        test_xy_grid_filenames( i_xy_grid) = trim( foldername) // '/' // trim( list_of_filenames( i))
+      elseif (startswith( list_of_filenames( i), 'lonlat_grid_') .and. &
+              UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
+        i_lonlat_grid = i_lonlat_grid + 1
+        test_lonlat_grid_filenames( i_lonlat_grid) = trim( foldername) // '/' // trim( list_of_filenames( i))
       elseif (startswith( list_of_filenames( i), 'mesh_') .and. &
               UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
         i_mesh = i_mesh + 1

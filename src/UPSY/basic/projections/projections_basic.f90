@@ -19,7 +19,7 @@ module projections_basic
   ! Abstract interfaces for deferred procedures
   abstract interface
 
-    function lon_ifc( self, x, y) result( lon_deg)
+    pure function lon_ifc( self, x, y) result( lon_deg)
       import atype_projection, dp
       class(atype_projection), intent(in) :: self
       real(dp),                intent(in) :: x        ! [m]             Projected x-coordinate
@@ -27,7 +27,7 @@ module projections_basic
       real(dp)                            :: lon_deg  ! [degrees east]  Longitude
     end function lon_ifc
 
-    function lat_ifc( self, x, y) result( lat_deg)
+    pure function lat_ifc( self, x, y) result( lat_deg)
       import atype_projection, dp
       class(atype_projection), intent(in) :: self
       real(dp),                intent(in) :: x        ! [m]             Projected x-coordinate
@@ -35,7 +35,7 @@ module projections_basic
       real(dp)                            :: lat_deg  ! [degrees north] Latitude
     end function lat_ifc
 
-    function x_ifc( self, lon_deg, lat_deg) result( x)
+    pure function x_ifc( self, lon_deg, lat_deg) result( x)
       import atype_projection, dp
       class(atype_projection), intent(in) :: self
       real(dp),                intent(in) :: lon_deg  ! [degrees east]  Longitude
@@ -43,7 +43,7 @@ module projections_basic
       real(dp)                            :: x        ! [m]             Projected x-coordinate
     end function x_ifc
 
-    function y_ifc( self, lon_deg, lat_deg) result( y)
+    pure function y_ifc( self, lon_deg, lat_deg) result( y)
       import atype_projection, dp
       class(atype_projection), intent(in) :: self
       real(dp),                intent(in) :: lon_deg  ! [degrees east]  Longitude

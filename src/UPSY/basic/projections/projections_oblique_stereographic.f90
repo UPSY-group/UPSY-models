@@ -15,7 +15,7 @@ module projections_oblique_stereographic
       real(dp), private  :: lambda_M_deg       ! [degrees east]  Longitude of the pole of the oblique stereographic projection
       real(dp), private  :: phi_M_deg          ! [degrees north] Latitude  of the pole of the oblique stereographic projection
       real(dp), private  :: beta_stereo_deg    ! [degrees]       Standard parallel     of the oblique stereographic projection
-      real(dp), private  :: earth_radius   ! [m]             Mean radius of the Earth
+      real(dp), private  :: earth_radius       ! [m]             Mean radius of the Earth
     contains
       procedure, public  :: create => create_oblique_stereographic_projection
       procedure, public  :: lon => calc_lon
@@ -53,7 +53,7 @@ contains
 
   end subroutine create_oblique_stereographic_projection
 
-  function calc_lon( self, x, y) result( lon_deg)
+  pure function calc_lon( self, x, y) result( lon_deg)
 
     ! In/output variables:
     class(type_projection_oblique_stereographic), intent(in) :: self
@@ -83,7 +83,7 @@ contains
 
   end function calc_lon
 
-  function calc_lat( self, x, y) result( lat_deg)
+  pure function calc_lat( self, x, y) result( lat_deg)
 
     ! In/output variables:
     class(type_projection_oblique_stereographic), intent(in) :: self
@@ -107,7 +107,7 @@ contains
 
   end function calc_lat
 
-  subroutine inverse_obl_sg_shared( self, x, y, x_3D_P, y_3D_P, z_3D_P)
+  pure subroutine inverse_obl_sg_shared( self, x, y, x_3D_P, y_3D_P, z_3D_P)
 
     ! In/output variables:
     class(type_projection_oblique_stereographic), intent(in   ) :: self
@@ -147,7 +147,7 @@ contains
 
   end subroutine inverse_obl_sg_shared
 
-  function calc_x( self, lon_deg, lat_deg) result( x)
+  pure function calc_x( self, lon_deg, lat_deg) result( x)
 
     ! In/output variables:
     class(type_projection_oblique_stereographic), intent(in) :: self
@@ -165,7 +165,7 @@ contains
 
   end function calc_x
 
-  function calc_y( self, lon_deg, lat_deg) result( y)
+  pure function calc_y( self, lon_deg, lat_deg) result( y)
 
     ! In/output variables:
     class(type_projection_oblique_stereographic), intent(in) :: self
@@ -183,7 +183,7 @@ contains
 
   end function calc_y
 
-  subroutine obl_sg_shared( self, lon_deg, lat_deg, lambda_P, phi_P, lambda_M, phi_M, t_P_prime)
+  pure subroutine obl_sg_shared( self, lon_deg, lat_deg, lambda_P, phi_P, lambda_M, phi_M, t_P_prime)
 
     ! In/output variables:
     class(type_projection_oblique_stereographic), intent(in   ) :: self

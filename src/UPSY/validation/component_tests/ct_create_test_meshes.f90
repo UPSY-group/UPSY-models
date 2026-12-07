@@ -21,14 +21,62 @@ module ct_create_test_meshes
   use mesh_disc_calc_matrix_operators_2D, only: calc_all_matrix_operators_mesh
   use netcdf_io_main
   use basic_model_utilities, only: list_files_in_folder
+  use lonlat_grid_basic, only: type_lonlat_grid, setup_lonlat_grid
 
   implicit none
 
   private
 
-  public :: create_all_test_meshes_and_grids_Antarctica, list_test_meshes_and_grids_in_folder
+  public :: create_all_lonlat_grids, create_all_test_meshes_and_grids_Antarctica, &
+    list_test_meshes_and_grids_in_folder
 
 contains
+
+  !> Create all the test meshes and grids for the Antarctica domain
+  subroutine create_all_lonlat_grids( foldername_output)
+
+    ! In/output variables:
+    character(len=*), intent(in) :: foldername_output
+
+    ! Local variables:
+    character(len=1024), parameter      :: routine_name = 'create_all_lonlat_grids'
+    type(type_lonlat_grid), allocatable :: lonlat_grid
+    integer, dimension(5), parameter    :: ns = [45, 90, 180, 360, 720]
+    integer                             :: ni, nlon, nlat
+    character(len=1024)                 :: name
+    character(len=:), allocatable       :: filename
+    integer                             :: ncid
+
+    ! Add routine to call stack
+    call init_routine( routine_name)
+
+    do ni = 1, size( ns,1)
+
+      allocate( lonlat_grid)
+
+      nlon = ns( ni)
+      nlat = ns( ni) + 1
+
+      name = 'lonlat_grid_nlon{int_01}_nlat{int_02}'
+      name = UPSY%stru%insert_val_into_string_int( name, '{int_01}', nlon)
+      name = UPSY%stru%insert_val_into_string_int( name, '{int_02}', nlat)
+
+      call setup_lonlat_grid( name, nlon, nlat, lonlat_grid)
+
+      ! Write to NetCDF file
+      filename = trim( foldername_output)//'/'//trim( name)//'.nc'
+      call create_new_netcdf_file_for_writing( filename, ncid)
+      call setup_lonlat_grid_in_netcdf_file( filename, ncid, lonlat_grid)
+      call close_netcdf_file( ncid)
+
+      deallocate( lonlat_grid)
+
+    end do
+
+    ! Remove routine from call stack
+    call finalise_routine( routine_name)
+
+  end subroutine create_all_lonlat_grids
 
   !> Create all the test meshes and grids for the Antarctica domain
   subroutine create_all_test_meshes_and_grids_Antarctica( foldername_output)

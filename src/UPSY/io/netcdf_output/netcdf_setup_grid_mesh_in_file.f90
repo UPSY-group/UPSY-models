@@ -222,7 +222,7 @@ contains
     call add_attribute_char( filename, ncid, id_var_lat, 'long_name'    , 'Latitude')
     call add_attribute_char( filename, ncid, id_var_lat, 'standard_name', 'latitude')
     call add_attribute_char( filename, ncid, id_var_lat, 'units'        , 'degrees_north')
-    call write_var_primary( filename, ncid, id_var_lon, lonlat_grid%lon)
+    call write_var_primary( filename, ncid, id_var_lat, lonlat_grid%lat)
 
     ! Finalise routine path
     call finalise_routine( routine_name)

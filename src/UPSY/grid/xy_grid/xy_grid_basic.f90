@@ -19,7 +19,7 @@ module xy_grid_basic
 
   private
 
-  public :: type_xy_grid, deallocate_xy_grid, calc_secondary_xy_grid_data, &
+  public :: type_xy_grid, calc_secondary_xy_grid_data, &
     calc_xy_grid_matrix_operators
 
   type, extends(atype_grid) :: type_xy_grid
@@ -54,6 +54,7 @@ module xy_grid_basic
   contains
 
     procedure, public :: setup => setup_xy_grid
+    procedure, public :: deallocate => deallocate_xy_grid
     procedure, public :: ij2fi, iijj2ni
 
   end type type_xy_grid
@@ -120,11 +121,10 @@ contains
 
   end subroutine setup_xy_grid
 
-  subroutine deallocate_xy_grid( grid)
-    !< deallocate memory for a grid object
+  subroutine deallocate_xy_grid( self)
 
     ! In/output variables:
-    type(type_xy_grid), intent(inout) :: grid
+    class(type_xy_grid), intent(inout) :: self
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'deallocate_xy_grid'
@@ -132,12 +132,12 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    if (allocated( grid%x   )) deallocate( grid%x   )
-    if (allocated( grid%y   )) deallocate( grid%y   )
-    if (allocated( grid%lon )) deallocate( grid%lon )
-    if (allocated( grid%lat )) deallocate( grid%lat )
-    if (allocated( grid%ij2n)) deallocate( grid%ij2n)
-    if (allocated( grid%n2ij)) deallocate( grid%n2ij)
+    if (allocated( self%x   )) deallocate( self%x   )
+    if (allocated( self%y   )) deallocate( self%y   )
+    if (allocated( self%lon )) deallocate( self%lon )
+    if (allocated( self%lat )) deallocate( self%lat )
+    if (allocated( self%ij2n)) deallocate( self%ij2n)
+    if (allocated( self%n2ij)) deallocate( self%n2ij)
 
     ! Finalise routine path
     call finalise_routine( routine_name)

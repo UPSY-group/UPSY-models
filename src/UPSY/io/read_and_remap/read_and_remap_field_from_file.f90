@@ -15,7 +15,6 @@ module read_and_remap_field_from_file
   use lat_grid_basic, only: type_lat_grid, deallocate_lat_grid
   use lonlat_grid_basic, only: type_lonlat_grid, deallocate_lonlat_grid
   use remapping_main
-  use xy_grid_basic, only: deallocate_xy_grid
   use netcdf_basic
   use netcdf_setup_grid_mesh_from_file
   use netcdf_read_field_from_mesh_file
@@ -310,10 +309,6 @@ contains
       call UPSY%remapping%remap( grid_from_file, UPSY%Arakawa_grid%a(), d_grid_vec_partial_from_file, &
         mesh, UPSY%Arakawa_grid%a(), d_partial, UPSY%remapping%method%second_order_conservative())
 
-      ! Clean up after yourself
-      call deallocate_xy_grid( grid_from_file)
-      deallocate( d_grid_vec_partial_from_file)
-
     elseif (has_lonlat_grid) then
       ! Data is provided on a lon/lat-grid
 
@@ -429,10 +424,6 @@ contains
       call UPSY%remapping%remap( grid_from_file, UPSY%Arakawa_grid%a(), d_grid_vec_partial_from_file, &
         mesh, UPSY%Arakawa_grid%b(), d_partial, UPSY%remapping%method%second_order_conservative())
 
-      ! Clean up after yourself
-      call deallocate_xy_grid( grid_from_file)
-      deallocate( d_grid_vec_partial_from_file)
-
     elseif (has_lonlat_grid) then
       ! Data is provided on a lon/lat-grid
 
@@ -535,10 +526,6 @@ contains
       ! Remap data
       call UPSY%remapping%remap( grid_from_file, UPSY%Arakawa_grid%a(), d_grid_vec_partial_from_file, &
         mesh, UPSY%Arakawa_grid%a(), d_partial, UPSY%remapping%method%second_order_conservative())
-
-      ! Clean up after yourself
-      call deallocate_xy_grid( grid_from_file)
-      deallocate( d_grid_vec_partial_from_file)
 
     elseif (has_lonlat_grid) then
       ! Data is provided on a lon/lat-grid
@@ -686,10 +673,6 @@ contains
       call UPSY%remapping%remap( grid_from_file, UPSY%Arakawa_grid%a(), d_grid_vec_partial_from_file, &
         mesh, UPSY%Arakawa_grid%a(), d_partial, UPSY%remapping%method%second_order_conservative())
 
-      ! Clean up after yourself
-      call deallocate_xy_grid( grid_from_file)
-      deallocate( d_grid_vec_partial_from_file)
-
     elseif (has_lonlat_grid) then
       ! Data is provided on a lon/lat-grid
 
@@ -831,10 +814,6 @@ contains
 
       ! Remap data vertically
       call map_from_vertical_to_vertical_2D_ocean( mesh, depth_loc, z_ocean, d_partial_raw_layers, d_partial)
-
-      ! Clean up after yourself
-      call deallocate_xy_grid( grid_from_file)
-      deallocate( d_grid_vec_partial_from_file)
       deallocate( d_partial_raw_layers)
 
     elseif (has_lonlat_grid) then

@@ -7,7 +7,6 @@ module netcdf_read_field_from_xy_grid_file
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, crash
   use xy_grid_basic, only: type_xy_grid
   use mpi_distributed_memory_grid, only: distribute_gridded_data_from_primary
-  use xy_grid_basic, only: deallocate_xy_grid
   use permute_mod
   use flip_mod
   use netcdf_basic
@@ -165,10 +164,6 @@ contains
     ! Distribute data
     call distribute_gridded_data_from_primary( grid_loc, d_grid_vec_partial, d_grid)
 
-    ! Clean up after yourself
-    call deallocate_xy_grid( grid_loc)
-    deallocate( d_grid)
-
     ! Finalise routine path
     call finalise_routine( routine_name)
 
@@ -310,10 +305,6 @@ contains
 
     ! Distribute data
     call distribute_gridded_data_from_primary( grid_loc, d_grid_vec_partial, d_grid)
-
-    ! Clean up after yourself
-    if (par%primary) deallocate( d_grid)
-    call deallocate_xy_grid( grid_loc)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -477,10 +468,6 @@ contains
       call extrapolate_fillvalue_Gaussian_grid( grid_loc, d_grid_vec_partial, sigma, fill_value)
     end if
 
-    ! Clean up after yourself
-    call deallocate_xy_grid( grid_loc)
-    deallocate( d_grid)
-
     ! Finalise routine path
     call finalise_routine( routine_name)
 
@@ -638,10 +625,6 @@ contains
       sigma = grid_loc%dx * 2._dp
       call extrapolate_fillvalue_Gaussian_grid( grid_loc, d_grid_vec_partial, sigma, fill_value)
     end if
-
-    ! Clean up after yourself
-    if (par%primary) deallocate( d_grid)
-    call deallocate_xy_grid( grid_loc)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -803,10 +786,6 @@ contains
       call extrapolate_fillvalue_Gaussian_grid( grid_loc, d_grid_vec_partial, sigma, fill_value)
     end if
 
-    ! Clean up after yourself
-    if (par%primary) deallocate( d_grid)
-    call deallocate_xy_grid( grid_loc)
-
     ! Finalise routine path
     call finalise_routine( routine_name)
 
@@ -966,10 +945,6 @@ contains
       sigma = grid_loc%dx * 2._dp
       call extrapolate_fillvalue_Gaussian_grid( grid_loc, d_grid_vec_partial, sigma, fill_value)
     end if
-
-    ! Clean up after yourself
-    if (par%primary) deallocate( d_grid)
-    call deallocate_xy_grid( grid_loc)
 
     ! Finalise routine path
     call finalise_routine( routine_name)

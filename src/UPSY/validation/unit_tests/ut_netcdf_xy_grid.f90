@@ -9,7 +9,7 @@ module ut_netcdf_xy_grid
   use precisions, only: dp
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use string_module, only: strrep
-  use xy_grid_basic, only: type_xy_grid, setup_xy_grid
+  use xy_grid_basic, only: type_xy_grid
   use mpi_distributed_memory_grid, only: distribute_gridded_data_from_primary
 
   implicit none
@@ -45,7 +45,7 @@ contains
     test_name = trim( test_name_parent) // '/' // trim( test_name_local)
 
     ! Set up a simple test grid
-    call setup_xy_grid( grid_name, xmin, xmax, ymin, ymax, dx, grid)
+    call grid%setup( grid_name, xmin, xmax, ymin, ymax, dx)
 
     call unit_tests_netcdf_xy_grid_int_2D       ( test_name, grid)
     call unit_tests_netcdf_xy_grid_int_3D       ( test_name, grid)

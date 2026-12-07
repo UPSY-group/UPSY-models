@@ -11,7 +11,6 @@ module GIA_ELRA
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use GIA_model_types, only: type_GIA_model, type_ELRA_model
   use region_types, only: type_model_region
-  use xy_grid_basic, only: setup_xy_grid
   use reallocate_mod, only: reallocate_bounds
   use mpi_distributed_memory_grid, only: gather_gridded_data_to_primary, distribute_gridded_data_from_primary, &
     gather_gridded_data_to_all

@@ -10,7 +10,6 @@ module ut_mesh_remapping
   use call_stack_and_comp_time_tracking, only: warning, crash, happy, init_routine, finalise_routine
   use parameters, only: pi
   use xy_grid_basic, only: type_xy_grid
-  use xy_grid_basic, only: setup_xy_grid
   use mesh_basic, only: type_mesh
   use mesh_memory, only: allocate_mesh_primary
   use mesh_dummy_meshes, only: initialise_dummy_mesh_5
@@ -96,7 +95,7 @@ contains
     ymin = 0._dp
     ymax = 10._dp * pi
     dx   = pi
-    call setup_xy_grid( name, xmin, xmax, ymin, ymax, dx, grid)
+    call grid%setup( name, xmin, xmax, ymin, ymax, dx)
 
     call test_trace_line_grid_start( test_name, grid)
     call test_trace_line_grid_a    ( test_name, grid)

@@ -19,7 +19,7 @@ module xy_grid_basic
 
   private
 
-  public :: type_xy_grid, setup_xy_grid, deallocate_xy_grid, calc_secondary_xy_grid_data, &
+  public :: type_xy_grid, deallocate_xy_grid, calc_secondary_xy_grid_data, &
     calc_xy_grid_matrix_operators
 
   type, extends(atype_grid) :: type_xy_grid
@@ -53,21 +53,22 @@ module xy_grid_basic
 
   contains
 
+    procedure, public :: setup => setup_xy_grid
     procedure, public :: ij2fi, iijj2ni
 
   end type type_xy_grid
 
 contains
 
-  subroutine setup_xy_grid( name, xmin, xmax, ymin, ymax, dx, grid, lambda_M, phi_M, beta_stereo)
+  subroutine setup_xy_grid( self, name, xmin, xmax, ymin, ymax, dx, lambda_M, phi_M, beta_stereo)
     !< Set up a square grid that covers the specified domain
 
     ! In/output variables:
-    character(len=*),   intent(in   ) :: name
-    real(dp),           intent(in   ) :: xmin, xmax, ymin, ymax        ! [m] Domain
-    real(dp),           intent(in   ) :: dx                            ! [m] Resolution
-    type(type_xy_grid), intent(  out) :: grid
-    real(dp), optional, intent(in   ) :: lambda_M, phi_M, beta_stereo
+    class(type_xy_grid), intent(inout) :: self
+    character(len=*),    intent(in   ) :: name
+    real(dp),            intent(in   ) :: xmin, xmax, ymin, ymax        ! [m] Domain
+    real(dp),            intent(in   ) :: dx                            ! [m] Resolution
+    real(dp), optional,  intent(in   ) :: lambda_M, phi_M, beta_stereo
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'setup_xy_grid'
@@ -78,41 +79,41 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    grid%name = name
-    grid%dx = dx
+    self%name = name
+    self%dx = dx
 
     ! Determine how many grid points are needed to fully cover the domain
 
     xmid = (xmin + xmax) / 2._dp
     nx_pos = 0
-    do while (xmid + real( nx_pos,dp) * grid%dx + grid%dx / 2._dp < xmax)
+    do while (xmid + real( nx_pos,dp) * self%dx + self%dx / 2._dp < xmax)
       nx_pos = nx_pos + 1
     end do
-    grid%nx = 1 + 2 * nx_pos
+    self%nx = 1 + 2 * nx_pos
 
     ymid = (ymin + ymax) / 2._dp
     ny_pos = 0
-    do while (ymid + real( ny_pos,dp) * grid%dx + grid%dx / 2._dp < ymax)
+    do while (ymid + real( ny_pos,dp) * self%dx + self%dx / 2._dp < ymax)
       ny_pos = ny_pos + 1
     end do
-    grid%ny = 1 + 2 * ny_pos
+    self%ny = 1 + 2 * ny_pos
 
     ! Fill in x and y
-    allocate( grid%x( grid%nx))
-    allocate( grid%y( grid%ny))
+    allocate( self%x( self%nx))
+    allocate( self%y( self%ny))
 
-    do i = 1, grid%nx
+    do i = 1, self%nx
       ii = i - (nx_pos+1)
-      grid%x( i) = xmid + real( ii,dp) * grid%dx
+      self%x( i) = xmid + real( ii,dp) * self%dx
     end do
 
-    do j = 1, grid%ny
+    do j = 1, self%ny
       jj = j - (ny_pos+1)
-      grid%y( j) = ymid + real( jj,dp) * grid%dx
+      self%y( j) = ymid + real( jj,dp) * self%dx
     end do
 
     ! Calculate secondary grid geometry data
-    call calc_secondary_xy_grid_data( grid, lambda_M, phi_M, beta_stereo)
+    call calc_secondary_xy_grid_data( self, lambda_M, phi_M, beta_stereo)
 
     ! Finalise routine path
     call finalise_routine( routine_name)

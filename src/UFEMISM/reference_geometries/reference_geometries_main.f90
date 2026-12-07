@@ -460,7 +460,7 @@ contains
 
     ! Set up a square grid to generate the idealised geometry on
     name = 'temp_grid_for_idealised_geometry_lines'
-    call setup_xy_grid( name, xmin, xmax, ymin, ymax, dx_refgeo_idealised, refgeo%grid_raw)
+    call refgeo%grid_raw%setup( name, xmin, xmax, ymin, ymax, dx_refgeo_idealised)
 
     ! allocate memory for partial grid data
     allocate( refgeo%Hi_grid_raw( refgeo%grid_raw%n1: refgeo%grid_raw%n2), source = 0._dp)

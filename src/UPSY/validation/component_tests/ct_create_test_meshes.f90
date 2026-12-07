@@ -11,7 +11,7 @@ module ct_create_test_meshes
   use tests_main
   use assertions_basic
   use mesh_basic, only: type_mesh
-  use xy_grid_basic, only: type_xy_grid, setup_xy_grid
+  use xy_grid_basic, only: type_xy_grid
   use mesh_memory, only: allocate_mesh_primary
   use mesh_dummy_meshes, only: initialise_dummy_mesh_5
   use mesh_refinement_basic, only: refine_mesh_uniform, refine_mesh_polygon
@@ -199,8 +199,8 @@ contains
       write( resolution_str,'(es14.4)') resolution
 
       grid_name = 'grid_'//trim(domain_name)//'_'//trim(adjustl(resolution_str))//'_m'
-      call setup_xy_grid( grid_name, xmin, xmax, ymin, ymax, resolution, &
-        grid, lambda_M = lambda_M, phi_M = phi_M, beta_stereo = beta_stereo)
+      call grid%setup( grid_name, xmin, xmax, ymin, ymax, resolution, &
+        lambda_M = lambda_M, phi_M = phi_M, beta_stereo = beta_stereo)
 
       ! Write to NetCDF file
       filename = trim( foldername_output)//'/'//trim( grid_name)//'.nc'

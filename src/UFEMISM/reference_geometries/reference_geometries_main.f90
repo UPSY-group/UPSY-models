@@ -13,7 +13,7 @@ module reference_geometries_main
   use parameters
   use reference_geometry_types, only: type_reference_geometry
   use mesh_basic, only: type_mesh
-  use xy_grid_basic, only: type_xy_grid, setup_xy_grid
+  use xy_grid_basic, only: type_xy_grid
   use mpi_distributed_memory_grid, only: distribute_gridded_data_from_primary
   use ice_geometry_basics, only: ice_surface_elevation
   use netcdf_io_main

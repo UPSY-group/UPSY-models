@@ -19,8 +19,7 @@ module xy_grid_basic
 
   private
 
-  public :: type_xy_grid, calc_secondary_xy_grid_data, &
-    calc_xy_grid_matrix_operators
+  public :: type_xy_grid
 
   type, extends(atype_grid) :: type_xy_grid
     ! A regular x/y-grid
@@ -53,9 +52,13 @@ module xy_grid_basic
 
   contains
 
-    procedure, public :: setup => setup_xy_grid
-    procedure, public :: deallocate => deallocate_xy_grid
-    procedure, public :: ij2fi, iijj2ni
+    procedure, public  :: setup                 => setup_xy_grid
+    procedure, public  :: deallocate            => deallocate_xy_grid
+    procedure, public  :: calc_secondary_data   => calc_secondary_xy_grid_data
+    procedure, public  :: calc_matrix_operators => calc_xy_grid_matrix_operators
+    procedure, private :: calc_field_to_vector_form_translation_tables
+    procedure, private :: setup_parallelisation
+    procedure, public  :: ij2fi, iijj2ni
 
   end type type_xy_grid
 
@@ -114,7 +117,7 @@ contains
     end do
 
     ! Calculate secondary grid geometry data
-    call calc_secondary_xy_grid_data( self, lambda_M, phi_M, beta_stereo)
+    call self%calc_secondary_data( lambda_M, phi_M, beta_stereo)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -144,12 +147,12 @@ contains
 
   end subroutine deallocate_xy_grid
 
-  subroutine calc_secondary_xy_grid_data( grid, lambda_M, phi_M, beta_stereo)
+  subroutine calc_secondary_xy_grid_data( self, lambda_M, phi_M, beta_stereo)
     !< Calculate secondary geometry data for a square grid
 
     ! In/output variables:
-    type(type_xy_grid), intent(inout) :: grid
-    real(dp), optional, intent(in   ) :: lambda_M, phi_M, beta_stereo
+    class(type_xy_grid), intent(inout) :: self
+    real(dp), optional,  intent(in   ) :: lambda_M, phi_M, beta_stereo
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'calc_secondary_xy_grid_data'
@@ -160,34 +163,31 @@ contains
     call init_routine( routine_name)
 
     ! Resolution
-    grid%dx = abs( grid%x( 2) - grid%x( 1))
+    self%dx = abs( self%x( 2) - self%x( 1))
 
     ! Safety
-    do i = 1, grid%nx-1
-      if (1._dp - abs(grid%x( i+1) - grid%x( i)) / grid%dx > 1E-6_dp) then
-        call crash( trim( grid%name) // '" has an irregular x-dimension!')
+    do i = 1, self%nx-1
+      if (1._dp - abs(self%x( i+1) - self%x( i)) / self%dx > 1E-6_dp) then
+        call crash( trim( self%name) // '" has an irregular x-dimension!')
       end if
     end do
-    do j = 1, grid%ny-1
-      if (1._dp - abs(grid%y( j+1) - grid%y( j)) / grid%dx > 1E-6_dp) then
-        call crash( trim( grid%name) // '" has an irregular y-dimension!')
+    do j = 1, self%ny-1
+      if (1._dp - abs(self%y( j+1) - self%y( j)) / self%dx > 1E-6_dp) then
+        call crash( trim( self%name) // '" has an irregular y-dimension!')
       end if
     end do
 
     ! Domain size
-    grid%xmin = minval( grid%x)
-    grid%xmax = maxval( grid%x)
-    grid%ymin = minval( grid%y)
-    grid%ymax = maxval( grid%y)
+    self%xmin = minval( self%x)
+    self%xmax = maxval( self%x)
+    self%ymin = minval( self%y)
+    self%ymax = maxval( self%y)
 
     ! Tolerance; points lying within this distance of each other are treated as identical
-    grid%tol_dist = ((grid%xmax - grid%xmin) + (grid%ymax - grid%ymin)) * tol / 2._dp
+    self%tol_dist = ((self%xmax - self%xmin) + (self%ymax - self%ymin)) * tol / 2._dp
 
-    ! Conversion tables for grid-form vs. vector-form data
-    call calc_field_to_vector_form_translation_tables( grid)
-
-    ! Parallelisation
-    call setup_grid_parallelisation( grid)
+    call self%calc_field_to_vector_form_translation_tables()
+    call self%setup_parallelisation()
 
     ! Lon/lat-coordinates
     if (present( lambda_M) .or. present( phi_M) .or. present( beta_stereo)) then
@@ -198,13 +198,13 @@ contains
       end if
 
       ! allocate memory
-      allocate( grid%lon( grid%nx, grid%ny))
-      allocate( grid%lat( grid%nx, grid%ny))
+      allocate( self%lon( self%nx, self%ny))
+      allocate( self%lat( self%nx, self%ny))
 
       ! Calculate lon/lat-coordinates for each grid point using the provided oblique stereographic projection parameters
-      do i = 1, grid%nx
-      do j = 1, grid%ny
-        call inverse_oblique_sg_projection( grid%x( i), grid%y( j), lambda_M, phi_M, beta_stereo, grid%lon( i,j), grid%lat( i,j))
+      do i = 1, self%nx
+      do j = 1, self%ny
+        call inverse_oblique_sg_projection( self%x( i), self%y( j), lambda_M, phi_M, beta_stereo, self%lon( i,j), self%lat( i,j))
       end do
       end do
 
@@ -215,12 +215,12 @@ contains
 
   end subroutine calc_secondary_xy_grid_data
 
-  subroutine calc_xy_grid_matrix_operators( grid, M_ddx_CSR, M_ddy_CSR)
+  subroutine calc_xy_grid_matrix_operators( self, M_ddx_CSR, M_ddy_CSR)
     !< Calculate matrix operators for partial derivatives on a regular grid
     !< (needed for conservative remapping)
 
     ! In/output variables:
-    type(type_xy_grid),              intent(in   ) :: grid
+    class(type_xy_grid),      intent(in   ) :: self
     type(type_CSR_matrix_dp), intent(  out) :: M_ddx_CSR, M_ddy_CSR
 
     ! Local variables:
@@ -236,10 +236,10 @@ contains
     ! =====================================================================
 
     ! Matrix size
-    ncols           = grid%n      ! from
-    ncols_loc       = grid%n_loc
-    nrows           = grid%n      ! to
-    nrows_loc       = grid%n_loc
+    ncols           = self%n      ! from
+    ncols_loc       = self%n_loc
+    nrows           = self%n      ! to
+    nrows_loc       = self%n_loc
     nnz_per_row_est = 2
     nnz_est_proc    = nrows_loc * nnz_per_row_est
 
@@ -249,17 +249,17 @@ contains
     ! == Fill matrix coefficients
     ! ===========================
 
-    valpos =  1._dp / (2._dp * grid%dx)
-    valneg = -1._dp / (2._dp * grid%dx)
+    valpos =  1._dp / (2._dp * self%dx)
+    valneg = -1._dp / (2._dp * self%dx)
 
-    do row = grid%n1, grid%n2
+    do row = self%n1, self%n2
 
       ! Grid indices
-      i = grid%n2ij( row,1)
-      j = grid%n2ij( row,2)
+      i = self%n2ij( row,1)
+      j = self%n2ij( row,2)
 
       ! Skip the border
-      if (i == 1 .or. i == grid%nx .or. j == 1 .or. j == grid%ny) then
+      if (i == 1 .or. i == self%nx .or. j == 1 .or. j == self%ny) then
         M_ddx_CSR%ptr( row+1) = M_ddx_CSR%ptr( row)
         M_ddy_CSR%ptr( row+1) = M_ddy_CSR%ptr( row)
         cycle
@@ -268,13 +268,13 @@ contains
     ! == d/dx
 
       ! Left
-      col = grid%ij2n( i-1,j)
+      col = self%ij2n( i-1,j)
       M_ddx_CSR%nnz = M_ddx_CSR%nnz + 1
       M_ddx_CSR%ind( M_ddx_CSR%nnz) = col
       M_ddx_CSR%val( M_ddx_CSR%nnz) = valneg
 
       ! Left
-      col = grid%ij2n( i+1,j)
+      col = self%ij2n( i+1,j)
       M_ddx_CSR%nnz = M_ddx_CSR%nnz + 1
       M_ddx_CSR%ind( M_ddx_CSR%nnz) = col
       M_ddx_CSR%val( M_ddx_CSR%nnz) = valpos
@@ -285,13 +285,13 @@ contains
     ! == d/dy
 
       ! Left
-      col = grid%ij2n( i,j-1)
+      col = self%ij2n( i,j-1)
       M_ddy_CSR%nnz = M_ddy_CSR%nnz + 1
       M_ddy_CSR%ind( M_ddy_CSR%nnz) = col
       M_ddy_CSR%val( M_ddy_CSR%nnz) = valneg
 
       ! Left
-      col = grid%ij2n( i,j+1)
+      col = self%ij2n( i,j+1)
       M_ddy_CSR%nnz = M_ddy_CSR%nnz + 1
       M_ddy_CSR%ind( M_ddy_CSR%nnz) = col
       M_ddy_CSR%val( M_ddy_CSR%nnz) = valpos
@@ -309,11 +309,11 @@ contains
 
   end subroutine calc_xy_grid_matrix_operators
 
-  subroutine calc_field_to_vector_form_translation_tables( grid)
+  subroutine calc_field_to_vector_form_translation_tables( self)
     !< Calculate grid-cell-to-matrix-row translation tables
 
     ! In/output variables
-    type(type_xy_grid), intent(inout) :: grid
+    class(type_xy_grid), intent(inout) :: self
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'calc_field_to_vector_form_translation_tables'
@@ -323,20 +323,20 @@ contains
     call init_routine( routine_name)
 
     ! Total number of grid cells
-    grid%n = grid%nx * grid%ny
+    self%n = self%nx * self%ny
 
     ! Allocate memory
-    if (allocated( grid%ij2n)) deallocate( grid%ij2n)
-    if (allocated( grid%n2ij)) deallocate( grid%n2ij)
-    allocate( grid%ij2n( grid%nx, grid%ny), source = 0)
-    allocate( grid%n2ij( grid%n , 2      ), source = 0)
+    if (allocated( self%ij2n)) deallocate( self%ij2n)
+    if (allocated( self%n2ij)) deallocate( self%n2ij)
+    allocate( self%ij2n( self%nx, self%ny), source = 0)
+    allocate( self%n2ij( self%n , 2      ), source = 0)
 
     ! Fill in tables
-    do i = 1, grid%nx
-    do j = 1, grid%ny
-      fi = grid%ij2fi( i,j)
-      grid%ij2n( i,j) = fi
-      grid%n2ij( fi,:) = [i,j]
+    do i = 1, self%nx
+    do j = 1, self%ny
+      fi = self%ij2fi( i,j)
+      self%ij2n( i,j) = fi
+      self%n2ij( fi,:) = [i,j]
     end do
     end do
 
@@ -345,13 +345,13 @@ contains
 
   end subroutine calc_field_to_vector_form_translation_tables
 
-  subroutine setup_grid_parallelisation( grid)
+  subroutine setup_parallelisation( grid)
 
     ! In/output variables
-    type(type_xy_grid), intent(inout) :: grid
+    class(type_xy_grid), intent(inout) :: grid
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'setup_grid_parallelisation'
+    character(len=*), parameter :: routine_name = 'setup_parallelisation'
     integer                     :: ierr
 
     ! Add routine to path
@@ -395,7 +395,7 @@ contains
     ! Finalise routine path
     call finalise_routine( routine_name)
 
-  end subroutine setup_grid_parallelisation
+  end subroutine setup_parallelisation
 
   pure function iijj2ni( self,ii,jj) result( ni)
     class(type_xy_grid), intent(in) :: self

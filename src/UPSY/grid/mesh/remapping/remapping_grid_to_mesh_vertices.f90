@@ -18,7 +18,6 @@ module remapping_grid_to_mesh_vertices
   use line_tracing_grid, only: trace_line_grid
   use line_tracing_triangles, only: trace_line_tri
   use line_tracing_Voronoi, only: trace_line_Vor
-  use xy_grid_basic, only: calc_xy_grid_matrix_operators
   use netcdf_output
 
   implicit none
@@ -90,7 +89,7 @@ contains
       lies_outside_grid_domain, is_large_vertex, &
       A_xdy_a_g_CSR, A_mxydx_a_g_CSR, A_xydy_a_g_CSR, w0, w1x, w1y)
 
-    call calc_xy_grid_matrix_operators( grid, grid_M_ddx_CSR, grid_M_ddy_CSR)
+    call grid%calc_matrix_operators( grid_M_ddx_CSR, grid_M_ddy_CSR)
 
     call calc_remapping_matrix( w0, w1x, w1y, grid_M_ddx_CSR, grid_M_ddy_CSR, M_cons_1st_order, M_cons_2nd_order)
 

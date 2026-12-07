@@ -19,7 +19,7 @@ module remapping_basic
     close_netcdf_file
   use netcdf, only: NF90_GLOBAL
   use mesh_basic, only: type_mesh
-  use xy_grid_basic, only: type_xy_grid, calc_xy_grid_matrix_operators
+  use xy_grid_basic, only: type_xy_grid
   use lonlat_grid_basic, only: type_lonlat_grid
   use mpi_basic, only: par
   use floodfill_basics, only: type_floodfill

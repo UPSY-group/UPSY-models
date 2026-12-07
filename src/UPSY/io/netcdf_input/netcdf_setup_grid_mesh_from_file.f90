@@ -14,7 +14,6 @@ module netcdf_setup_grid_mesh_from_file
   use mesh_parallel_creation, only: broadcast_mesh
   use mesh_secondary, only: calc_all_secondary_mesh_data
   use mesh_disc_calc_matrix_operators_2D, only: calc_all_matrix_operators_mesh
-  use xy_grid_basic, only: calc_secondary_xy_grid_data
   use netcdf_basic
   use tests_main
   use netcdf, only: NF90_FLOAT, NF90_DOUBLE, NF90_INT64
@@ -94,7 +93,7 @@ contains
     call MPI_BCAST( grid%y(:), grid%ny, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
 
     ! Calculate secondary grid geometry data
-    call calc_secondary_xy_grid_data( grid)
+    call grid%calc_secondary_data()
 
     ! Finalise routine path
     call finalise_routine( routine_name)

@@ -19,32 +19,36 @@ module projections_basic
   ! Abstract interfaces for deferred procedures
   abstract interface
 
-    pure function lon_ifc( self, x, y) result( lon)
+    function lon_ifc( self, x, y) result( lon_deg)
       import atype_projection, dp
       class(atype_projection), intent(in) :: self
-      real(dp),                intent(in) :: x, y
-      real(dp)                            :: lon
+      real(dp),                intent(in) :: x        ! [m]             Projected x-coordinate
+      real(dp),                intent(in) :: y        ! [m]             Projected y-coordinate
+      real(dp)                            :: lon_deg  ! [degrees east]  Longitude
     end function lon_ifc
 
-    pure function lat_ifc( self, x, y) result( lat)
+    function lat_ifc( self, x, y) result( lat_deg)
       import atype_projection, dp
       class(atype_projection), intent(in) :: self
-      real(dp),                intent(in) :: x, y
-      real(dp)                            :: lat
+      real(dp),                intent(in) :: x        ! [m]             Projected x-coordinate
+      real(dp),                intent(in) :: y        ! [m]             Projected y-coordinate
+      real(dp)                            :: lat_deg  ! [degrees north] Latitude
     end function lat_ifc
 
-    pure function x_ifc( self, lon, lat) result( x)
+    function x_ifc( self, lon_deg, lat_deg) result( x)
       import atype_projection, dp
       class(atype_projection), intent(in) :: self
-      real(dp),                intent(in) :: lon, lat
-      real(dp)                            :: x
+      real(dp),                intent(in) :: lon_deg  ! [degrees east]  Longitude
+      real(dp),                intent(in) :: lat_deg  ! [degrees north] Latitude
+      real(dp)                            :: x        ! [m]             Projected x-coordinate
     end function x_ifc
 
-    pure function y_ifc( self, lon, lat) result( y)
+    function y_ifc( self, lon_deg, lat_deg) result( y)
       import atype_projection, dp
       class(atype_projection), intent(in) :: self
-      real(dp),                intent(in) :: lon, lat
-      real(dp)                            :: y
+      real(dp),                intent(in) :: lon_deg  ! [degrees east]  Longitude
+      real(dp),                intent(in) :: lat_deg  ! [degrees north] Latitude
+      real(dp)                            :: y        ! [m]             Projected y-coordinate
     end function y_ifc
 
   end interface

@@ -10,10 +10,11 @@ module projections_basic
 
   type, abstract :: atype_projection
     contains
-      procedure(lon_ifc), deferred :: lon
-      procedure(lat_ifc), deferred :: lat
-      procedure(x_ifc),   deferred :: x
-      procedure(y_ifc),   deferred :: y
+      procedure(lon_ifc),  deferred :: lon
+      procedure(lat_ifc),  deferred :: lat
+      procedure(x_ifc),    deferred :: x
+      procedure(y_ifc),    deferred :: y
+      procedure(name_ifc), deferred :: name
   end type atype_projection
 
   ! Abstract interfaces for deferred procedures
@@ -50,6 +51,12 @@ module projections_basic
       real(dp),                intent(in) :: lat_deg  ! [degrees north] Latitude
       real(dp)                            :: y        ! [m]             Projected y-coordinate
     end function y_ifc
+
+    pure function name_ifc( self) result( projection_name)
+      import atype_projection
+      class(atype_projection), intent(in) :: self
+      character(len=:), allocatable       :: projection_name
+    end function name_ifc
 
   end interface
 

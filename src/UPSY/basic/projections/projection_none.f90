@@ -16,6 +16,7 @@ module projection_none
       procedure, public  :: lat => calc_lat
       procedure, public  :: x   => calc_x
       procedure, public  :: y   => calc_y
+      procedure, public  :: name
   end type type_projection_none
 
 contains
@@ -51,5 +52,11 @@ contains
     real(dp)                                :: y        ! [m]             Projected y-coordinate
     y = NaN
   end function calc_y
+
+  pure function name( self) result( projection_name)
+    class(type_projection_none), intent(in) :: self
+    character(len=:), allocatable           :: projection_name
+    projection_name = 'none'
+  end function name
 
 end module projection_none

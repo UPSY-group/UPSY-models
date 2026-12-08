@@ -9,7 +9,7 @@ module ut_netcdf_read_and_remap
   use parameters, only: pi
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use string_module, only: strrep
-  use xy_grid_basic, only: type_xy_grid, setup_xy_grid
+  use xy_grid_basic, only: type_xy_grid
   use mesh_basic, only: type_mesh
   use mesh_memory, only: allocate_mesh_primary
   use mesh_dummy_meshes, only: initialise_dummy_mesh_5
@@ -171,7 +171,7 @@ contains
     ymin = mesh_mod%ymin
     ymax = mesh_mod%ymax
     dx = (xmax - xmin) / 50._dp
-    call setup_xy_grid( name, xmin, xmax, ymin, ymax, dx, grid)
+    call grid%setup( name, xmin, xmax, ymin, ymax, dx, mesh_mod%lambda_M, mesh_mod%phi_M, mesh_mod%beta_stereo)
 
     ! Create test data
     allocate( d( grid%n1: grid%n2))

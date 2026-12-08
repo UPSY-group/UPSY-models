@@ -52,6 +52,7 @@ contains
     type(type_ocean_model)         :: ocean
     integer                        :: vi
     character(len=256), parameter  :: mesh_name = 'mesh'
+    real(dp)                       :: lambda_M, phi_M, beta_stereo
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -59,13 +60,35 @@ contains
     ! Raw geometry
     ! ============
 
+    select case (region_name)
+    case default
+      call crash('unknown model region ' // trim( region_name))
+    case ('NAM')
+      lambda_M    = C%lambda_M_NAM
+      phi_M       = C%phi_M_NAM
+      beta_stereo = C%beta_stereo_NAM
+    case ('EAS')
+      lambda_M    = C%lambda_M_EAS
+      phi_M       = C%phi_M_EAS
+      beta_stereo = C%beta_stereo_EAS
+    case ('GRL')
+      lambda_M    = C%lambda_M_GRL
+      phi_M       = C%phi_M_GRL
+      beta_stereo = C%beta_stereo_GRL
+    case ('ANT')
+      lambda_M    = C%lambda_M_ANT
+      phi_M       = C%phi_M_ANT
+      beta_stereo = C%beta_stereo_ANT
+    end select
+
     ! Clean up memory if necessary
     if (allocated( refgeo%Hi_grid_raw)) deallocate( refgeo%Hi_grid_raw)
     if (allocated( refgeo%Hb_grid_raw)) deallocate( refgeo%Hb_grid_raw)
     if (allocated( refgeo%Hs_grid_raw)) deallocate( refgeo%Hs_grid_raw)
     if (allocated( refgeo%SL_grid_raw)) deallocate( refgeo%SL_grid_raw)
 
-    call initialise_reference_geometry_raw_from_file( 'ANT', 'refgeo', refgeo, C%filename_refgeo_PD_ANT, C%timeframe_refgeo_PD_ANT)
+    call initialise_reference_geometry_raw_from_file( 'ANT', 'refgeo', refgeo, C%filename_refgeo_PD_ANT, C%timeframe_refgeo_PD_ANT, &
+      lambda_M, phi_M, beta_stereo)
 
     ! Setup mesh
     ! ==========

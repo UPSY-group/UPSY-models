@@ -76,6 +76,9 @@ contains
     integer                       :: ncid
     type(type_ugrid)              :: ugrid_a
     character(len=:), allocatable :: filename_a
+    real(dp), parameter           :: lambda_M = 0._dp
+    real(dp), parameter           :: phi_M = -90._dp
+    real(dp), parameter           :: beta_stereo = 71._dp
 
     ! Add routine to call stack
     call init_routine( routine_name)
@@ -87,7 +90,7 @@ contains
 
     ! Set up the x/y-grid from the file
     call open_existing_netcdf_file_for_reading( trim( test_xy_grid_filename), ncid)
-    call setup_xy_grid_from_file( test_xy_grid_filename, ncid, xy_grid)
+    call setup_xy_grid_from_file( test_xy_grid_filename, ncid, lambda_M, phi_M, beta_stereo, xy_grid)
     call close_netcdf_file( ncid)
 
     ! Convert x/y-grid to ugrid and save to NetCDF

@@ -18,7 +18,7 @@ module ut_remapping_cdf_over_cell
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use ut_basic, only: unit_test
   use mesh_basic, only: type_mesh
-  use xy_grid_basic, only: type_xy_grid, setup_xy_grid
+  use xy_grid_basic, only: type_xy_grid
   use mpi_f08, only: MPI_WIN, MPI_ALLREDUCE, MPI_IN_PLACE, MPI_LOGICAL, MPI_LAND, MPI_COMM_WORLD
   use mpi_distributed_shared_memory, only: allocate_dist_shared, deallocate_dist_shared
   use mesh_memory, only: allocate_mesh_primary, crop_mesh_primary
@@ -77,7 +77,7 @@ contains
     call calc_all_matrix_operators_mesh( mesh)
 
     ! Grid, much finer than the mesh
-    call setup_xy_grid( 'grid_cdf_over_cell', xmin, xmax, ymin, ymax, dx, grid)
+    call grid%setup( 'grid_cdf_over_cell', xmin, xmax, ymin, ymax, dx, mesh%lambda_M, mesh%phi_M, mesh%beta_stereo)
 
     ! Source field f(x,y) = x
     allocate( d_grid( grid%n1: grid%n2))

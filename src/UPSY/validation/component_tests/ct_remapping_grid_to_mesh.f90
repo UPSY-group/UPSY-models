@@ -74,6 +74,9 @@ contains
     type(type_mesh)                       :: mesh
     real(dp), dimension(:), allocatable   :: d_grid_ex, d_mesh_ex, d_mesh, d_tri_ex, d_tri
     character(len=1024)                   :: filename
+    real(dp), parameter                   :: lambda_M = 0._dp
+    real(dp), parameter                   :: phi_M = -90._dp
+    real(dp), parameter                   :: beta_stereo = 71._dp
 
     ! Add routine to call stack
     call init_routine( routine_name)
@@ -93,7 +96,7 @@ contains
     call close_netcdf_file( ncid)
 
     call open_existing_netcdf_file_for_reading( filename_grid, ncid)
-    call setup_xy_grid_from_file( filename_grid, ncid, grid)
+    call setup_xy_grid_from_file( filename_grid, ncid, lambda_M, phi_M, beta_stereo, grid)
     call close_netcdf_file( ncid)
 
     ! Calculate exact solution on the grid and the mesh
@@ -114,7 +117,7 @@ contains
     ! Write results to NetCDF
     call create_new_netcdf_file_for_writing( filename, ncid)
     call setup_mesh_in_netcdf_file( filename, ncid, mesh)
-    call setup_xy_grid_in_netcdf_file( filename, ncid, grid)
+    call setup_xy_grid_in_netcdf_file( filename, ncid, grid, do_include_lonlat = .false.)
 
     call add_field_mesh_dp_2D_notime(   filename, ncid, 'd_mesh_ex')
     call add_field_mesh_dp_2D_b_notime( filename, ncid, 'd_tri_ex' )

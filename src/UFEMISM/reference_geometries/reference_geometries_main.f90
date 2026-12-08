@@ -13,7 +13,7 @@ module reference_geometries_main
   use parameters
   use reference_geometry_types, only: type_reference_geometry
   use mesh_basic, only: type_mesh
-  use xy_grid_basic, only: type_xy_grid, setup_xy_grid
+  use xy_grid_basic, only: type_xy_grid
   use mpi_distributed_memory_grid, only: distribute_gridded_data_from_primary
   use ice_geometry_basics, only: ice_surface_elevation
   use netcdf_io_main
@@ -244,6 +244,9 @@ contains
     real(dp)                       :: dx_refgeo_idealised
     character(len=1024)            :: filename_refgeo
     real(dp)                       :: timeframe_refgeo
+    real(dp)                       :: lambda_M
+    real(dp)                       :: phi_M
+    real(dp)                       :: beta_stereo
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -261,29 +264,42 @@ contains
       dx_refgeo_idealised     = C%dx_refgeo_init_idealised
       filename_refgeo         = C%filename_refgeo_init_NAM
       timeframe_refgeo        = C%timeframe_refgeo_init_NAM
+      lambda_M                = C%lambda_M_NAM
+      phi_M                   = C%phi_M_NAM
+      beta_stereo             = C%beta_stereo_NAM
     case ('EAS')
       choice_refgeo           = C%choice_refgeo_init_EAS
       choice_refgeo_idealised = C%choice_refgeo_init_idealised
       dx_refgeo_idealised     = C%dx_refgeo_init_idealised
       filename_refgeo         = C%filename_refgeo_init_EAS
       timeframe_refgeo        = C%timeframe_refgeo_init_EAS
+      lambda_M                = C%lambda_M_EAS
+      phi_M                   = C%phi_M_EAS
+      beta_stereo             = C%beta_stereo_EAS
     case ('GRL')
       choice_refgeo           = C%choice_refgeo_init_GRL
       choice_refgeo_idealised = C%choice_refgeo_init_idealised
       dx_refgeo_idealised     = C%dx_refgeo_init_idealised
       filename_refgeo         = C%filename_refgeo_init_GRL
       timeframe_refgeo        = C%timeframe_refgeo_init_GRL
+      lambda_M                = C%lambda_M_GRL
+      phi_M                   = C%phi_M_GRL
+      beta_stereo             = C%beta_stereo_GRL
     case ('ANT')
       choice_refgeo           = C%choice_refgeo_init_ANT
       choice_refgeo_idealised = C%choice_refgeo_init_idealised
       dx_refgeo_idealised     = C%dx_refgeo_init_idealised
       filename_refgeo         = C%filename_refgeo_init_ANT
       timeframe_refgeo        = C%timeframe_refgeo_init_ANT
+      lambda_M                = C%lambda_M_ANT
+      phi_M                   = C%phi_M_ANT
+      beta_stereo             = C%beta_stereo_ANT
     end select
 
     ! Initialise reference geometry
     call initialise_reference_geometry_raw( region_name, 'initial', refgeo_init, &
-      choice_refgeo, choice_refgeo_idealised, dx_refgeo_idealised, filename_refgeo, timeframe_refgeo)
+      choice_refgeo, choice_refgeo_idealised, dx_refgeo_idealised, filename_refgeo, timeframe_refgeo, &
+      lambda_M, phi_M, beta_stereo)
 
     ! == Present-day geometry
     ! =======================
@@ -320,7 +336,8 @@ contains
 
     ! Initialise reference geometry
     call initialise_reference_geometry_raw( region_name, 'present-day', refgeo_PD, &
-      choice_refgeo, choice_refgeo_idealised, dx_refgeo_idealised, filename_refgeo, timeframe_refgeo)
+      choice_refgeo, choice_refgeo_idealised, dx_refgeo_idealised, filename_refgeo, timeframe_refgeo, &
+      lambda_M, phi_M, beta_stereo)
 
     ! == GIA equilibrium geometry
     ! ===========================
@@ -357,7 +374,8 @@ contains
 
     ! Initialise reference geometry
     call initialise_reference_geometry_raw( region_name, 'GIA equilibrium', refgeo_GIAeq, &
-      choice_refgeo, choice_refgeo_idealised, dx_refgeo_idealised, filename_refgeo, timeframe_refgeo)
+      choice_refgeo, choice_refgeo_idealised, dx_refgeo_idealised, filename_refgeo, timeframe_refgeo, &
+      lambda_M, phi_M, beta_stereo)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -365,7 +383,8 @@ contains
   end subroutine initialise_reference_geometries_raw
 
   subroutine initialise_reference_geometry_raw( region_name, refgeo_name, refgeo, &
-    choice_refgeo, choice_refgeo_idealised, dx_refgeo_idealised, filename_refgeo, timeframe_refgeo)
+    choice_refgeo, choice_refgeo_idealised, dx_refgeo_idealised, filename_refgeo, timeframe_refgeo, &
+    lambda_M, phi_M, beta_stereo)
     !< Initialise a reference geometry on the raw grid/mesh
 
     ! In/output variables:
@@ -377,6 +396,7 @@ contains
     real(dp)                     , intent(in   ) :: dx_refgeo_idealised
     character(len=1024)          , intent(in   ) :: filename_refgeo
     real(dp)                     , intent(in   ) :: timeframe_refgeo
+    real(dp)                     , intent(in   ) :: lambda_M, phi_M, beta_stereo
 
     ! Local variables:
     character(len=256), parameter :: routine_name = 'initialise_reference_geometry_raw'
@@ -398,7 +418,7 @@ contains
       choice_refgeo_idealised, dx_refgeo_idealised)
     case ('read_from_file')
       call initialise_reference_geometry_raw_from_file( region_name, refgeo_name, refgeo, &
-      filename_refgeo, timeframe_refgeo)
+      filename_refgeo, timeframe_refgeo, lambda_M, phi_M, beta_stereo)
     end select
 
     ! Finalise routine path
@@ -420,6 +440,7 @@ contains
     ! Local variables:
     character(len=1024), parameter        :: routine_name = 'initialise_reference_geometry_raw_idealised'
     real(dp)                              :: xmin, xmax, ymin, ymax
+    real(dp)                              :: lambda_M, phi_M, beta_stereo
     character(len=1024)                   :: name
     real(dp), dimension(:,:), allocatable :: Hi, Hb, Hs, SL
     integer                               :: i,j
@@ -437,30 +458,43 @@ contains
     case default
       call crash('unknown region_name "' // trim( region_name))
     case ('NAM')
-      xmin = C%xmin_NAM
-      xmax = C%xmax_NAM
-      ymin = C%ymin_NAM
-      ymax = C%ymax_NAM
+      xmin        = C%xmin_NAM
+      xmax        = C%xmax_NAM
+      ymin        = C%ymin_NAM
+      ymax        = C%ymax_NAM
+      lambda_M    = C%lambda_M_NAM
+      phi_M       = C%phi_M_NAM
+      beta_stereo = C%beta_stereo_NAM
     case ('EAS')
-      xmin = C%xmin_EAS
-      xmax = C%xmax_EAS
-      ymin = C%ymin_EAS
-      ymax = C%ymax_EAS
+      xmin        = C%xmin_EAS
+      xmax        = C%xmax_EAS
+      ymin        = C%ymin_EAS
+      ymax        = C%ymax_EAS
+      lambda_M    = C%lambda_M_EAS
+      phi_M       = C%phi_M_EAS
+      beta_stereo = C%beta_stereo_EAS
     case ('GRL')
-      xmin = C%xmin_GRL
-      xmax = C%xmax_GRL
-      ymin = C%ymin_GRL
-      ymax = C%ymax_GRL
+      xmin        = C%xmin_GRL
+      xmax        = C%xmax_GRL
+      ymin        = C%ymin_GRL
+      ymax        = C%ymax_GRL
+      lambda_M    = C%lambda_M_GRL
+      phi_M       = C%phi_M_GRL
+      beta_stereo = C%beta_stereo_GRL
     case ('ANT')
-      xmin = C%xmin_ANT
-      xmax = C%xmax_ANT
-      ymin = C%ymin_ANT
-      ymax = C%ymax_ANT
+      xmin        = C%xmin_ANT
+      xmax        = C%xmax_ANT
+      ymin        = C%ymin_ANT
+      ymax        = C%ymax_ANT
+      lambda_M    = C%lambda_M_ANT
+      phi_M       = C%phi_M_ANT
+      beta_stereo = C%beta_stereo_ANT
     end select
 
     ! Set up a square grid to generate the idealised geometry on
     name = 'temp_grid_for_idealised_geometry_lines'
-    call setup_xy_grid( name, xmin, xmax, ymin, ymax, dx_refgeo_idealised, refgeo%grid_raw)
+    call refgeo%grid_raw%setup( name, xmin, xmax, ymin, ymax, dx_refgeo_idealised, &
+      lambda_M, phi_M, beta_stereo)
 
     ! allocate memory for partial grid data
     allocate( refgeo%Hi_grid_raw( refgeo%grid_raw%n1: refgeo%grid_raw%n2), source = 0._dp)
@@ -496,7 +530,8 @@ contains
 
   end subroutine initialise_reference_geometry_raw_idealised
 
-  subroutine initialise_reference_geometry_raw_from_file( region_name, refgeo_name, refgeo, filename_refgeo, timeframe_refgeo)
+  subroutine initialise_reference_geometry_raw_from_file( region_name, refgeo_name, refgeo, filename_refgeo, timeframe_refgeo, &
+    lambda_M, phi_M, beta_stereo)
     !< Initialise a raw reference geometry from a file
 
     ! In/output variables:
@@ -505,6 +540,7 @@ contains
     type(type_reference_geometry), intent(  out) :: refgeo
     character(len=*)             , intent(in   ) :: filename_refgeo
     real(dp)                     , intent(in   ) :: timeframe_refgeo
+    real(dp)                     , intent(in   ) :: lambda_M, phi_M, beta_stereo
 
     ! Local variables:
     character(len=256), parameter :: routine_name = 'initialise_reference_geometry_raw_from_file'
@@ -540,7 +576,8 @@ contains
 
     ! Read the grid/mesh and data from the file
     if (has_xy_grid) then
-      call initialise_reference_geometry_raw_from_file_grid( region_name, refgeo, filename_refgeo_applied, timeframe_refgeo_applied)
+      call initialise_reference_geometry_raw_from_file_grid( region_name, refgeo, filename_refgeo_applied, timeframe_refgeo_applied, &
+        lambda_M, phi_M, beta_stereo)
     elseif (has_mesh) then
       call initialise_reference_geometry_raw_from_file_mesh(              refgeo, filename_refgeo_applied, timeframe_refgeo_applied)
     else
@@ -552,7 +589,8 @@ contains
 
   end subroutine initialise_reference_geometry_raw_from_file
 
-  subroutine initialise_reference_geometry_raw_from_file_grid( region_name, refgeo, filename_refgeo, timeframe_refgeo)
+  subroutine initialise_reference_geometry_raw_from_file_grid( region_name, refgeo, filename_refgeo, timeframe_refgeo, &
+    lambda_M, phi_M, beta_stereo)
     !< Initialise a reference geometry on the raw grid from a NetCDF file
 
     ! In/output variables:
@@ -560,6 +598,7 @@ contains
     type(type_reference_geometry), intent(  out) :: refgeo
     character(len=1024)          , intent(in   ) :: filename_refgeo
     real(dp)                     , intent(in   ) :: timeframe_refgeo
+    real(dp),                      intent(in   ) :: lambda_M, phi_M, beta_stereo
 
     ! Local variables:
     character(len=1024), parameter :: routine_name = 'initialise_reference_geometry_raw_from_file_grid'
@@ -572,7 +611,7 @@ contains
 
     ! Set up the grid from the file
     call open_existing_netcdf_file_for_reading( filename_refgeo, ncid)
-    call setup_xy_grid_from_file( filename_refgeo, ncid, refgeo%grid_raw)
+    call setup_xy_grid_from_file( filename_refgeo, ncid, lambda_M, phi_M, beta_stereo, refgeo%grid_raw)
     call close_netcdf_file( ncid)
 
     ! allocate memory for the raw gridded data
@@ -590,13 +629,17 @@ contains
     if (timeframe_refgeo /= 1E9_dp) then
       ! We need to read a specific time frame
 
-      call read_field_from_xy_file_dp_2D( filename_refgeo, 'default_options_Hi', refgeo%Hi_grid_raw, time_to_read = timeframe_refgeo)
-      call read_field_from_xy_file_dp_2D( filename_refgeo, 'default_options_Hb', refgeo%Hb_grid_raw, time_to_read = timeframe_refgeo)
-      call read_field_from_xy_file_dp_2D( filename_refgeo, 'default_options_Hs', refgeo%Hs_grid_raw, time_to_read = timeframe_refgeo)
+      call read_field_from_xy_file_dp_2D( filename_refgeo, 'default_options_Hi', refgeo%Hi_grid_raw, &
+        lambda_M, phi_M, beta_stereo, time_to_read = timeframe_refgeo)
+      call read_field_from_xy_file_dp_2D( filename_refgeo, 'default_options_Hb', refgeo%Hb_grid_raw, &
+        lambda_M, phi_M, beta_stereo, time_to_read = timeframe_refgeo)
+      call read_field_from_xy_file_dp_2D( filename_refgeo, 'default_options_Hs', refgeo%Hs_grid_raw, &
+        lambda_M, phi_M, beta_stereo, time_to_read = timeframe_refgeo)
 
       ! if the file has a sea-level field, read that; if not, assume present-day (i.e. zero)
       if (has_SL) then
-        call read_field_from_xy_file_dp_2D( filename_refgeo, 'default_options_SL', refgeo%SL_grid_raw, time_to_read = timeframe_refgeo)
+        call read_field_from_xy_file_dp_2D( filename_refgeo, 'default_options_SL', refgeo%SL_grid_raw, &
+          lambda_M, phi_M, beta_stereo, time_to_read = timeframe_refgeo)
       else
         refgeo%SL_grid_raw = 0._dp
       end if
@@ -604,13 +647,17 @@ contains
     else !  if (timeframe_refgeo /= 1E9_dp) then
       ! We need to read data from a time-less NetCDF file
 
-      call read_field_from_xy_file_dp_2D( filename_refgeo, 'default_options_Hi', refgeo%Hi_grid_raw)
-      call read_field_from_xy_file_dp_2D( filename_refgeo, 'default_options_Hb', refgeo%Hb_grid_raw)
-      call read_field_from_xy_file_dp_2D( filename_refgeo, 'default_options_Hs', refgeo%Hs_grid_raw)
+      call read_field_from_xy_file_dp_2D( filename_refgeo, 'default_options_Hi', refgeo%Hi_grid_raw, &
+        lambda_M, phi_M, beta_stereo)
+      call read_field_from_xy_file_dp_2D( filename_refgeo, 'default_options_Hb', refgeo%Hb_grid_raw, &
+        lambda_M, phi_M, beta_stereo)
+      call read_field_from_xy_file_dp_2D( filename_refgeo, 'default_options_Hs', refgeo%Hs_grid_raw, &
+        lambda_M, phi_M, beta_stereo)
 
       ! if the file has a sea-level field, read that; if not, assume present-day (i.e. zero)
       if (has_SL) then
-        call read_field_from_xy_file_dp_2D( filename_refgeo, 'default_options_SL', refgeo%SL_grid_raw)
+        call read_field_from_xy_file_dp_2D( filename_refgeo, 'default_options_SL', refgeo%SL_grid_raw, &
+          lambda_M, phi_M, beta_stereo)
       else
         refgeo%SL_grid_raw = 0._dp
       end if

@@ -19,7 +19,6 @@ module laddie_dummy_domain
   use BMB_main, only: update_laddie_forcing
   use laddie_utilities, only: allocate_laddie_model, allocate_laddie_timestep, allocate_laddie_forcing
   use mesh_memory, only: allocate_mesh_primary
-  use mesh_parallel_creation, only: broadcast_mesh
   use mesh_dummy_meshes, only: initialise_dummy_mesh_16
   use mesh_secondary, only: calc_all_secondary_mesh_data
   use mesh_disc_calc_matrix_operators_2D, only: calc_all_matrix_operators_mesh

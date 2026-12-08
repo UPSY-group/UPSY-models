@@ -117,7 +117,7 @@ contains
     ! Write results to NetCDF
     call create_new_netcdf_file_for_writing( filename, ncid)
     call setup_mesh_in_netcdf_file( filename, ncid, mesh)
-    call setup_xy_grid_in_netcdf_file( filename, ncid, grid)
+    call setup_xy_grid_in_netcdf_file( filename, ncid, grid, do_include_lonlat = .false.)
 
     call add_field_mesh_dp_2D_notime(   filename, ncid, 'd_mesh_ex')
     call add_field_mesh_dp_2D_b_notime( filename, ncid, 'd_tri_ex' )

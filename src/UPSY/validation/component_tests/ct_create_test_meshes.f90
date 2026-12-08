@@ -210,6 +210,8 @@ contains
 
       if (par%primary) write(0,*) '    Created test grid ', UPSY%stru%colour_string( trim( grid_name), 'light blue')
 
+      call grid%deallocate()
+
     end do
 
     ! Remove routine from call stack

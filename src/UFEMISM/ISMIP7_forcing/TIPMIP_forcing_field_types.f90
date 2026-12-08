@@ -93,21 +93,21 @@ module TIPMIP_forcing_field_types
         name      = trim( name) // '_val0', &
         long_name = trim( long_name) // ' - timeframe 0', &
         units     = trim( units), &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       call model%create_field( self%val1, self%wval1, &
         model%mesh, Arakawa_grid%a(), third_dimension%month(), &
         name      = trim( name) // '_val1', &
         long_name = trim( long_name) // ' - timeframe 1', &
         units     = trim( units), &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       call model%create_field( self%val_interp, self%wval_interp, &
         model%mesh, Arakawa_grid%a(), third_dimension%month(), &
         name      = trim( name) // '_val_interp', &
         long_name = trim( long_name) // ' - time-interpolated', &
         units     = trim( units), &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       ! Remove routine from call stack
       call finalise_routine( routine_name)
@@ -149,7 +149,7 @@ module TIPMIP_forcing_field_types
 
       ! In/output variables
       class(type_TIPMIP_forcing_field), intent(inout) :: self
-      type(type_mesh),                 intent(in   ) :: mesh
+      type(type_mesh),                  intent(in   ) :: mesh
 
       ! Local variables:
       character(len=*), parameter   :: routine_name = 'initialise_remapping_object'
@@ -162,7 +162,7 @@ module TIPMIP_forcing_field_types
       ! Read the grid from the first listed input file
       filename = trim(self%foldername) // '/' // trim(self%filenames(1))
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_xy_grid_from_file( filename, ncid, self%grid_raw)
+      call setup_xy_grid_from_file( filename, ncid, mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, self%grid_raw)
       call close_netcdf_file( ncid)
 
       ! Calculate the remapping operator

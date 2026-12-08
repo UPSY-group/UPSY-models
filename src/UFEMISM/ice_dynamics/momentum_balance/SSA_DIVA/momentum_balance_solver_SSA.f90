@@ -21,7 +21,6 @@ module momentum_balance_solver_SSA
   use mesh_zeta, only: vertical_average
   use mpi_distributed_memory, only: gather_to_all
   use reallocate_mod, only: reallocate_bounds, reallocate_clean
-  use remapping_main, only: map_from_mesh_to_mesh_with_reallocation_2D
   use bed_roughness_model_types, only: type_bed_roughness_model
   use momentum_balance_solver_SSADIVA, only: atype_momentum_balance_solver_SSADIVA
 

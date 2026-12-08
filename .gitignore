@@ -51,10 +51,8 @@ slurm-*.out
 automated_testing/test_reports/*.html
 
 # Ignore automated test figures
-automated_testing/unit_tests/figures/*.png
-automated_testing/component_tests/figures/*.png
-automated_testing/component_tests/figures/*.avi
-automated_testing/UPSY/component_test_ugrid/figures/*.png
+automated_testing/**/*.png
+automated_testing/UPSY/component_test_remapping_*/weights/
 
 # Ignore temporary scoreboard files
 automated_testing/component_tests/temporary_scoreboard_files/*.xml
@@ -90,3 +88,7 @@ site/*
 /Testing_basal_old
 /Testing_Martin
 /Testing_Martin_old
+
+# Ignore pre-calculated remapping weights (tools/python/upsy/remap.py)
+UPSY_remapping_weights/
+automated_testing/UPSY/component_test_remapping/weights/

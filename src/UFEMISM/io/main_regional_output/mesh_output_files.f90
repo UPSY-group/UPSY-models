@@ -366,27 +366,9 @@ contains
 
       ! 3-D
       case ('u_3D')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call write_to_field_multopt_mesh_dp_3D_b( region%mesh, filename, ncid, 'u_3D', region%ice%vel%u_3D_b)
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call write_to_field_multopt_mesh_dp_3D( region%mesh, filename, ncid, 'u_3D', region%ice%vel%u_3D)
-        end select
+        call write_to_field_multopt_mesh_dp_3D_b( region%mesh, filename, ncid, 'u_3D', region%ice%vel%u_3D_b)
       case ('v_3D')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call write_to_field_multopt_mesh_dp_3D_b( region%mesh, filename, ncid, 'v_3D', region%ice%vel%v_3D_b)
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call write_to_field_multopt_mesh_dp_3D( region%mesh, filename, ncid, 'v_3D', region%ice%vel%v_3D)
-        end select
+        call write_to_field_multopt_mesh_dp_3D_b( region%mesh, filename, ncid, 'v_3D', region%ice%vel%v_3D_b)
       case ('u_3D_a')
         call write_to_field_multopt_mesh_dp_3D( region%mesh, filename, ncid, 'u_3D_a', region%ice%vel%u_3D)
       case ('v_3D_a')
@@ -400,27 +382,9 @@ contains
 
       ! Vertically averaged
       case ('u_vav')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'u_vav', region%ice%vel%u_vav_b)
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call write_to_field_multopt_mesh_dp_2D( region%mesh, filename, ncid, 'u_vav', region%ice%vel%u_vav)
-        end select
+        call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'u_vav', region%ice%vel%u_vav_b)
       case ('v_vav')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'v_vav', region%ice%vel%v_vav_b)
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call write_to_field_multopt_mesh_dp_2D( region%mesh, filename, ncid, 'v_vav', region%ice%vel%v_vav)
-        end select
+        call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'v_vav', region%ice%vel%v_vav_b)
       case ('u_vav_a')
         call write_to_field_multopt_mesh_dp_2D( region%mesh, filename, ncid, 'u_vav_a', region%ice%vel%u_vav)
       case ('v_vav_a')
@@ -430,16 +394,7 @@ contains
       case ('v_vav_b')
         call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'v_vav_b', region%ice%vel%v_vav_b)
       case ('uabs_vav')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'uabs_vav', region%ice%vel%uabs_vav_b)
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call write_to_field_multopt_mesh_dp_2D( region%mesh, filename, ncid, 'uabs_vav', region%ice%vel%uabs_vav)
-        end select
+        call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'uabs_vav', region%ice%vel%uabs_vav_b)
       case ('uabs_vav_a')
         call write_to_field_multopt_mesh_dp_2D( region%mesh, filename, ncid, 'uabs_vav_a', region%ice%vel%uabs_vav)
       case ('uabs_vav_b')
@@ -447,27 +402,9 @@ contains
 
       ! Surface
       case ('u_surf')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'u_surf', region%ice%vel%u_surf_b)
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call write_to_field_multopt_mesh_dp_2D( region%mesh, filename, ncid, 'u_surf', region%ice%vel%u_surf)
-        end select
+        call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'u_surf', region%ice%vel%u_surf_b)
       case ('v_surf')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'v_surf', region%ice%vel%v_surf_b)
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call write_to_field_multopt_mesh_dp_2D( region%mesh, filename, ncid, 'v_surf', region%ice%vel%v_surf)
-        end select
+        call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'v_surf', region%ice%vel%v_surf_b)
       case ('u_surf_a')
         call write_to_field_multopt_mesh_dp_2D( region%mesh, filename, ncid, 'u_surf_a', region%ice%vel%u_surf)
       case ('v_surf_a')
@@ -477,16 +414,7 @@ contains
       case ('v_surf_b')
         call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'v_surf_b', region%ice%vel%v_surf_b)
       case ('uabs_surf')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'uabs_surf', region%ice%vel%uabs_surf_b)
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call write_to_field_multopt_mesh_dp_2D( region%mesh, filename, ncid, 'uabs_surf', region%ice%vel%uabs_surf)
-        end select
+        call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'uabs_surf', region%ice%vel%uabs_surf_b)
       case ('uabs_surf_a')
         call write_to_field_multopt_mesh_dp_2D( region%mesh, filename, ncid, 'uabs_surf_a', region%ice%vel%uabs_surf)
       case ('uabs_surf_b')
@@ -496,27 +424,9 @@ contains
 
       ! Base
       case ('u_base')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'u_base', region%ice%vel%u_base_b)
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call write_to_field_multopt_mesh_dp_2D( region%mesh, filename, ncid, 'u_base', region%ice%vel%u_base)
-        end select
+        call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'u_base', region%ice%vel%u_base_b)
       case ('v_base')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'v_base', region%ice%vel%v_base_b)
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call write_to_field_multopt_mesh_dp_2D( region%mesh, filename, ncid, 'v_base', region%ice%vel%v_base)
-        end select
+        call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'v_base', region%ice%vel%v_base_b)
       case ('u_base_a')
         call write_to_field_multopt_mesh_dp_2D( region%mesh, filename, ncid, 'u_base_a', region%ice%vel%u_base)
       case ('v_base_a')
@@ -526,16 +436,7 @@ contains
       case ('v_base_b')
         call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'v_base_b', region%ice%vel%v_base_b)
       case ('uabs_base')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'uabs_base', region%ice%vel%uabs_base_b)
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call write_to_field_multopt_mesh_dp_2D( region%mesh, filename, ncid, 'uabs_base', region%ice%vel%uabs_base)
-        end select
+        call write_to_field_multopt_mesh_dp_2D_b( region%mesh, filename, ncid, 'uabs_base', region%ice%vel%uabs_base_b)
       case ('uabs_base_a')
         call write_to_field_multopt_mesh_dp_2D( region%mesh, filename, ncid, 'uabs_base_a', region%ice%vel%uabs_base)
       case ('uabs_base_b')
@@ -1320,27 +1221,9 @@ contains
 
       ! 3-D
       case ('u_3D')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call add_field_mesh_dp_3D_b( filename, ncid, 'u_3D', precision = C%output_precision, do_compress = C%do_compress_output, long_name = '3-D ice velocity in the x-direction on the mesh triangles', units = 'm yr^-1')
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call add_field_mesh_dp_3D( filename, ncid, 'u_3D', precision = C%output_precision, do_compress = C%do_compress_output, long_name = '3-D ice velocity in the x-direction on the mesh vertices', units = 'm yr^-1')
-        end select
+        call add_field_mesh_dp_3D_b( filename, ncid, 'u_3D', precision = C%output_precision, do_compress = C%do_compress_output, long_name = '3-D ice velocity in the x-direction on the mesh triangles', units = 'm yr^-1')
       case ('v_3D')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call add_field_mesh_dp_3D_b( filename, ncid, 'v_3D', precision = C%output_precision, do_compress = C%do_compress_output, long_name = '3-D ice velocity in the y-direction on the mesh triangles', units = 'm yr^-1')
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call add_field_mesh_dp_3D( filename, ncid, 'v_3D', precision = C%output_precision, do_compress = C%do_compress_output, long_name = '3-D ice velocity in the y-direction on the mesh vertices', units = 'm yr^-1')
-        end select
+        call add_field_mesh_dp_3D_b( filename, ncid, 'v_3D', precision = C%output_precision, do_compress = C%do_compress_output, long_name = '3-D ice velocity in the y-direction on the mesh triangles', units = 'm yr^-1')
       case ('u_3D_a')
         call add_field_mesh_dp_3D( filename, ncid, 'u_3D_a', precision = C%output_precision, do_compress = C%do_compress_output, long_name = '3-D ice velocity in the x-direction on the mesh vertices', units = 'm yr^-1')
       case ('v_3D_a')
@@ -1354,27 +1237,9 @@ contains
 
       ! Vertically averaged
       case ('u_vav')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call add_field_mesh_dp_2D_b( filename, ncid, 'u_vav', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Vertically averaged ice velocity in the x-direction on the mesh triangles', units = 'm yr^-1')
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call add_field_mesh_dp_2D( filename, ncid, 'u_vav', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Vertically averaged ice velocity in the x-direction on the mesh vertices', units = 'm yr^-1')
-        end select
+        call add_field_mesh_dp_2D_b( filename, ncid, 'u_vav', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Vertically averaged ice velocity in the x-direction on the mesh triangles', units = 'm yr^-1')
       case ('v_vav')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call add_field_mesh_dp_2D_b( filename, ncid, 'v_vav', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Vertically averaged ice velocity in the y-direction on the mesh triangles', units = 'm yr^-1')
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call add_field_mesh_dp_2D( filename, ncid, 'v_vav', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Vertically averaged ice velocity in the y-direction on the mesh vertices', units = 'm yr^-1')
-        end select
+        call add_field_mesh_dp_2D_b( filename, ncid, 'v_vav', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Vertically averaged ice velocity in the y-direction on the mesh triangles', units = 'm yr^-1')
       case ('u_vav_a')
         call add_field_mesh_dp_2D( filename, ncid, 'u_vav_a', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Vertically averaged ice velocity in the x-direction on the mesh vertices', units = 'm yr^-1')
       case ('v_vav_a')
@@ -1384,16 +1249,7 @@ contains
       case ('v_vav_b')
         call add_field_mesh_dp_2D_b( filename, ncid, 'v_vav_b', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Vertically averaged ice velocity in the y-direction on the mesh triangles', units = 'm yr^-1')
       case ('uabs_vav')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call add_field_mesh_dp_2D_b( filename, ncid, 'uabs_vav', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Vertically averaged ice speed on the mesh triangles', units = 'm yr^-1')
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call add_field_mesh_dp_2D( filename, ncid, 'uabs_vav', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Vertically averaged ice speed on the mesh vertices', units = 'm yr^-1')
-        end select
+        call add_field_mesh_dp_2D_b( filename, ncid, 'uabs_vav', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Vertically averaged ice speed on the mesh triangles', units = 'm yr^-1')
       case ('uabs_vav_a')
         call add_field_mesh_dp_2D( filename, ncid, 'uabs_vav_a', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Vertically averaged ice speed on the mesh vertices', units = 'm yr^-1')
       case ('uabs_vav_b')
@@ -1401,27 +1257,9 @@ contains
 
       ! Surface
       case ('u_surf')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call add_field_mesh_dp_2D_b( filename, ncid, 'u_surf', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Surface ice velocity in the x-direction on the mesh triangles', units = 'm yr^-1')
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call add_field_mesh_dp_2D( filename, ncid, 'u_surf', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Surface ice velocity in the x-direction on the mesh vertices', units = 'm yr^-1')
-        end select
+        call add_field_mesh_dp_2D_b( filename, ncid, 'u_surf', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Surface ice velocity in the x-direction on the mesh triangles', units = 'm yr^-1')
       case ('v_surf')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call add_field_mesh_dp_2D_b( filename, ncid, 'v_surf', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Surface ice velocity in the y-direction on the mesh triangles', units = 'm yr^-1')
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call add_field_mesh_dp_2D( filename, ncid, 'v_surf', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Surface ice velocity in the y-direction on the mesh vertices', units = 'm yr^-1')
-        end select
+        call add_field_mesh_dp_2D_b( filename, ncid, 'v_surf', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Surface ice velocity in the y-direction on the mesh triangles', units = 'm yr^-1')
       case ('u_surf_a')
         call add_field_mesh_dp_2D( filename, ncid, 'u_surf_a', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Surface ice velocity in the x-direction on the mesh vertices', units = 'm yr^-1')
       case ('v_surf_a')
@@ -1431,16 +1269,7 @@ contains
       case ('v_surf_b')
         call add_field_mesh_dp_2D_b( filename, ncid, 'v_surf_b', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Surface ice velocity in the y-direction on the mesh triangles', units = 'm yr^-1')
       case ('uabs_surf')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call add_field_mesh_dp_2D_b( filename, ncid, 'uabs_surf', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Surface ice speed on the mesh triangles', units = 'm yr^-1')
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call add_field_mesh_dp_2D( filename, ncid, 'uabs_surf', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Surface ice speed on the mesh vertices', units = 'm yr^-1')
-        end select
+        call add_field_mesh_dp_2D_b( filename, ncid, 'uabs_surf', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Surface ice speed on the mesh triangles', units = 'm yr^-1')
       case ('uabs_surf_a')
         call add_field_mesh_dp_2D( filename, ncid, 'uabs_surf_a', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Surface ice speed on the mesh vertices', units = 'm yr^-1')
       case ('uabs_surf_b')
@@ -1450,27 +1279,9 @@ contains
 
       ! Base
       case ('u_base')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call add_field_mesh_dp_2D_b( filename, ncid, 'u_base', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Basal ice velocity in the x-direction on the mesh triangles', units = 'm yr^-1')
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call add_field_mesh_dp_2D( filename, ncid, 'u_base', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Basal ice velocity in the x-direction on the mesh vertices', units = 'm yr^-1')
-        end select
+        call add_field_mesh_dp_2D_b( filename, ncid, 'u_base', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Basal ice velocity in the x-direction on the mesh triangles', units = 'm yr^-1')
       case ('v_base')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call add_field_mesh_dp_2D_b( filename, ncid, 'v_base', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Basal ice velocity in the y-direction on the mesh triangles', units = 'm yr^-1')
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call add_field_mesh_dp_2D( filename, ncid, 'v_base', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Basal ice velocity in the y-direction on the mesh vertices', units = 'm yr^-1')
-        end select
+        call add_field_mesh_dp_2D_b( filename, ncid, 'v_base', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Basal ice velocity in the y-direction on the mesh triangles', units = 'm yr^-1')
       case ('u_base_a')
         call add_field_mesh_dp_2D( filename, ncid, 'u_base_a', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Basal ice velocity in the x-direction on the mesh vertices', units = 'm yr^-1')
       case ('v_base_a')
@@ -1480,16 +1291,7 @@ contains
       case ('v_base_b')
         call add_field_mesh_dp_2D_b( filename, ncid, 'v_base_b', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Basal ice velocity in the y-direction on the mesh triangles', units = 'm yr^-1')
       case ('uabs_base')
-        select case (C%choice_stress_balance_approximation)
-        case default
-          call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-        case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-          ! These solvers define velocities on the b-grid (triangles)
-          call add_field_mesh_dp_2D_b( filename, ncid, 'uabs_base', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Basal ice speed on the mesh triangles', units = 'm yr^-1')
-        case ('SSA_FEM_PETSc')
-          ! These solvers define velocities on the a-grid (vertices)
-          call add_field_mesh_dp_2D( filename, ncid, 'uabs_base', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Basal ice speed on the mesh vertices', units = 'm yr^-1')
-        end select
+        call add_field_mesh_dp_2D_b( filename, ncid, 'uabs_base', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Basal ice speed on the mesh triangles', units = 'm yr^-1')
       case ('uabs_base_a')
         call add_field_mesh_dp_2D( filename, ncid, 'uabs_base_a', precision = C%output_precision, do_compress = C%do_compress_output, long_name = 'Basal ice speed on the mesh vertices', units = 'm yr^-1')
       case ('uabs_base_b')

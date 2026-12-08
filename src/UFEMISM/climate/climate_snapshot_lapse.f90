@@ -96,14 +96,14 @@ contains
       name      = 'T2m_baseline', &
       long_name = 'Baseline monthly mean 2-m air temperature', &
       units     = 'K', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Precip_baseline, self%wPrecip_baseline, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Precip_baseline', &
       long_name = 'Baseline monthly total precipitation', &
       units     = 'm.w.e. month^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Elevation-based temperature correction
     call self%create_field( self%Hs_baseline, self%wHs_baseline, &
@@ -111,28 +111,28 @@ contains
       name      = 'Hs_baseline', &
       long_name = 'Baseline surface elevation', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Q_TOA, self%wQ_TOA, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Q_TOA', &
       long_name = 'Monthly insolation', &
       units     = 'W m^-2', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Wind_LR, self%wWind_LR, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Wind_LR', &
       long_name = 'Monthly 10m wind velocity in x-direction', &
       units     = 'm s^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Wind_DU, self%wWind_DU, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Wind_DU', &
       long_name = 'Monthly 10m wind velocity in y-direction', &
       units     = 'm s^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Remove routine from call stack
     call finalise_routine( routine_name)

@@ -14,10 +14,13 @@ dependencies:
   - netcdf-fortran=4.6.2
   - libnetcdf=4.10.0
 
-  - gfortran
+  - gfortran=15.3.0=*_7
   - compilers
   - cmake
   - ninja
+
+  # Viewing NetCDF output
+  - ncview
 
   # Goodies for plotting
   - cartopy

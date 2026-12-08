@@ -11,7 +11,6 @@ module ut_fields_remap
     type_fields_registry
   use ut_basic
   use mesh_basic, only: type_mesh
-  use xy_grid_basic, only: setup_xy_grid
   use Arakawa_grid_mod, only: Arakawa_grid
   use mpi_f08, only: MPI_WIN, MPI_ALLREDUCE, MPI_IN_PLACE, MPI_DOUBLE_PRECISION, &
     MPI_MIN, MPI_MAX, MPI_COMM_WORLD
@@ -22,6 +21,7 @@ module ut_fields_remap
   use mesh_secondary, only: calc_all_secondary_mesh_data
   use mesh_disc_calc_matrix_operators_2D, only: calc_all_matrix_operators_mesh
   use tests_main
+  use remapping_methods, only: remapping_method
 
   implicit none
 
@@ -137,7 +137,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -217,7 +217,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -307,7 +307,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -398,7 +398,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -490,7 +490,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -570,7 +570,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -660,7 +660,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 
@@ -751,7 +751,7 @@ contains
       name      = name, &
       long_name = long_name, &
       units     = units, &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     i = flds_reg%find( name)
 

@@ -21,7 +21,7 @@ program UFEMISM_unit_test_program
   real(dp)            :: tstart, tstop, tcomp        !< Computation time tracking
   integer             :: ierr, perr
 
-  program_name = 'UFEMISM'
+  program_name = 'UFEMISM_unit_test_program'
 
   ! Initialise MPI parallelisation and PETSc
   call initialise_parallelisation

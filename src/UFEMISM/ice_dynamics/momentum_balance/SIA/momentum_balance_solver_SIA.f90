@@ -3,6 +3,7 @@ module momentum_balance_solver_SIA
   !< Routines for solving the Shallow Ice Approximation (SIA) to the momentum balance
 
   use precisions, only: dp
+  use UPSY_main, only: UPSY
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, crash
   use model_configuration, only: C
   use mesh_basic, only: type_mesh
@@ -70,35 +71,35 @@ contains
       name      = 'u_3D_b', &
       long_name = '3-D ice velocity in the x-direction', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%v_3D_b, self%wv_3D_b, &
       self%mesh, Arakawa_grid%b(), third_dimension%ice_zeta( C%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'v_3D_b', &
       long_name = '3-D ice velocity in the y-direction', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%D_3D_b, self%wD_3D_b, &
       self%mesh, Arakawa_grid%b(), third_dimension%ice_zeta( C%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'D_3D_b', &
       long_name = '3-D SIA ice diffusivity on the triangles', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%du_dz_3D, self%wdu_dz_3D, &
       self%mesh, Arakawa_grid%a(), third_dimension%ice_zeta( C%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'du_dz_3D', &
       long_name = '3-D xz strain rate', &
       units     = 'yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%dv_dz_3D, self%wdv_dz_3D, &
       self%mesh, Arakawa_grid%a(), third_dimension%ice_zeta( C%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'dv_dz_3D', &
       long_name = '3-D yz strain rate', &
       units     = 'yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Remove routine from call stack
     call finalise_routine( routine_name)

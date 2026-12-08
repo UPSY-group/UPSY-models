@@ -14,7 +14,6 @@ module ut_ocean_extrapolation
   use mesh_memory, only: allocate_mesh_primary
   use mesh_dummy_meshes, only: initialise_dummy_mesh_5
   use mesh_secondary, only: calc_all_secondary_mesh_data
-  use xy_grid_basic, only: setup_xy_grid
   use ice_model_main, only: type_ice_model
   use ice_model_memory, only: allocate_ice_model
   use ocean_model_types, only: type_ocean_model

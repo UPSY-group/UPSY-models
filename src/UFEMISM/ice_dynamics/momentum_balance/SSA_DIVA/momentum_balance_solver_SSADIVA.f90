@@ -4,13 +4,13 @@ module momentum_balance_solver_SSADIVA
   ! shared between the SSA and DIVA momentum balance solvers
 
   use precisions, only: dp
+  use UPSY_main, only: UPSY
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use crash_mod, only: crash
   use model_configuration, only: C
   use mesh_basic, only: type_mesh
   use momentum_balance_solver_basic, only: atype_momentum_balance_solver
   use mesh_disc_apply_operators, only: map_a_b_2D, map_b_a_2D, ddx_a_b_2D, ddy_a_b_2D, ddx_b_a_2D, ddy_b_a_2D
-  use remapping_main, only: map_from_mesh_to_mesh_with_reallocation_2D
   use reallocate_mod, only: reallocate_bounds, reallocate_clean
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use mpi_f08, only: MPI_COMM_WORLD, MPI_ALLREDUCE, MPI_DOUBLE_PRECISION, MPI_IN_PLACE, MPI_SUM
@@ -29,6 +29,7 @@ module momentum_balance_solver_SSADIVA
   use mpi_basic, only: par
   use Schoof_SSA_solution, only: Schoof2006_icestream
   use ISMIP_HOM_boundary_conditions, only: u_BC_ISMIP_HOM_surf
+  use parallel_array_info_type, only: type_par_arr_info
 
   implicit none
 
@@ -203,13 +204,13 @@ contains
       name      = 'u_vav_b', &
       long_name = 'Vertically averaged ice velocity in the x-direction on the triangles', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
     call self%create_field( self%v_vav_b, self%wv_vav_b, &
       self%mesh, Arakawa_grid%b(), &
       name      = 'v_vav_b', &
       long_name = 'Vertically averaged ice velocity in the y-direction on the triangles', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Intermediate data fields
     call self%create_field( self%du_dx_a, self%wdu_dx_a, &
@@ -217,25 +218,25 @@ contains
       name      = 'du_dx_a', &
       long_name = 'Vertically averaged xx strain rate', &
       units     = 'yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
     call self%create_field( self%du_dy_a, self%wdu_dy_a, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'du_dy_a', &
       long_name = 'Vertically averaged xy strain rate', &
       units     = 'yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
     call self%create_field( self%dv_dx_a, self%wdv_dx_a, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'dv_dx_a', &
       long_name = 'Vertically averaged yx strain rate', &
       units     = 'yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
     call self%create_field( self%dv_dy_a, self%wdv_dy_a, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'dv_dy_a', &
       long_name = 'Vertically averaged yy strain rate', &
       units     = 'yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
     allocate( self%eta_vav_a(                    self%mesh%vi1:self%mesh%vi2), source = 0._dp)
     allocate( self%N_a(                          self%mesh%vi1:self%mesh%vi2), source = 0._dp)
     allocate( self%N_b(                          self%mesh%ti1:self%mesh%ti2), source = 0._dp)
@@ -315,8 +316,10 @@ contains
     call map_b_a_2D( mesh_old, self%v_vav_b , v_vav_a )
 
     ! Remap data from the vertices of the old mesh to the vertices of the new mesh
-    call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, u_vav_a , '2nd_order_conservative')
-    call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, v_vav_a , '2nd_order_conservative')
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), u_vav_a)
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), v_vav_a)
 
     ! reallocate memory for the data on the triangles
     call self%remap_field( mesh_new, 'u_vav_b', self%u_vav_b)

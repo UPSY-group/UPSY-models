@@ -8,6 +8,7 @@ module demo_model_basic
   use fields_main, only: third_dimension
   use demo_model_data, only: atype_demo_model_data
   use mpi_f08, only: MPI_WIN
+  use remapping_methods, only: remapping_method
 
   implicit none
 
@@ -113,35 +114,35 @@ contains
       name      = 'H', &
       long_name = 'ice thickness', &
       units     = 'm', &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     call self%create_field( self%u_3D, self%wu_3D, &
       mesh, Arakawa_grid%b(), third_dimension%ice_zeta( nz, 'regular'), &
       name      = 'u_3D', &
       long_name = 'depth-dependent horizontal ice velocity in x-direction', &
       units     = 'm yr^-1', &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     call self%create_field( self%v_3D, self%wv_3D, &
       mesh, Arakawa_grid%b(), third_dimension%ice_zeta( nz, 'regular'), &
       name      = 'v_3D', &
       long_name = 'depth-dependent horizontal ice velocity in y-direction', &
       units     = 'm yr^-1', &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     call self%create_field( self%mask_ice, self%wmask_ice, &
       mesh, Arakawa_grid%a(), &
       name      = 'mask_ice', &
       long_name = 'ice mask', &
       units     = '-', &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     call self%create_field( self%T2m, self%wT2m, &
       mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'T2m', &
       long_name = 'Monthly 2-m air temperature', &
       units     = 'K', &
-      remap_method = '2nd_order_conservative')
+      remap_method = remapping_method%second_order_conservative())
 
     ! Allocate stuff that is specific to each individual demo model implementation
     call self%allocate_demo_model( nz)
@@ -233,6 +234,8 @@ contains
     ! Initialise stuff that is specific to each individual demo model implementation
     call self%initialise_demo_model( H0, till_friction_angle_uniform, beta_sq_uniform)
 
+    call self%checksum()
+
     ! Remove routine from call stack
     call finalise_routine( routine_name)
 
@@ -258,6 +261,8 @@ contains
 
     ! Run stuff that is specific to each individual demo model implementation
     call self%run_demo_model( H_new, dH)
+
+    call self%checksum()
 
     ! Remove routine from call stack
     call finalise_routine( routine_name)
@@ -288,6 +293,8 @@ contains
 
     ! Remap stuff that is specific to each individual demo model implementation
     call self%remap_demo_model( mesh_new)
+
+    call self%checksum()
 
     ! Remove routine from call stack
     call finalise_routine( routine_name)

@@ -1,27 +1,46 @@
 module remapping_basic
 
+#include <petsc/finclude/petscsys.h>
+
   use precisions, only: dp
+  use parameters, only: NaN
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use crash_mod, only: crash
   use basic_grid_mod, only: atype_grid
-  use Arakawa_grid_mod, only: type_Arakawa_grid
+  use Arakawa_grid_mod, only: type_Arakawa_grid, Arakawa_grid
   use remapping_context_mod, only: type_remapping_context
   use remapping_methods, only: type_remapping_method, remapping_method, type_remapping_method_factory
   use ugrid_basic, only: type_ugrid
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use CSR_matrix_vector_multiplication, only: multiply_CSR_matrix_with_vector_1D_wrapper, &
-    multiply_CSR_matrix_with_vector_2D_wrapper
-  use netcdf_io_main, only: create_new_netcdf_file_for_writing, add_attribute_char, &
+    multiply_CSR_matrix_with_vector_2D_wrapper, CSR_matrix_vector_min_over_row, &
+    CSR_matrix_vector_max_over_row, CSR_matrix_vector_CDF_over_row
+  use netcdf_basic_wrappers, only: create_new_netcdf_file_for_writing, add_attribute_char, &
     close_netcdf_file
   use netcdf, only: NF90_GLOBAL
-  use plane_geometry, only: calc_convex_polygon_intersection
-  use line_integrals, only: calc_line_integrals_around_polygon
+  use mesh_basic, only: type_mesh
+  use xy_grid_basic, only: type_xy_grid
+  use lonlat_grid_basic, only: type_lonlat_grid
+  use mpi_basic, only: par
+  use floodfill_basics, only: type_floodfill
+  use petsc, only: PetscErrorF, tMat, MatDestroy, MatConvert, MATAIJ, MAT_INITIAL_MATRIX, &
+    MatGetOwnershipRange, MatGetRow, MatRestoreRow, MatSetValues, INSERT_VALUES, &
+    MatAssemblyBegin, MatAssemblyEnd, MAT_FINAL_ASSEMBLY, MatMatMult, PETSC_DEFAULT_REAL, &
+    MatAXPY, DIFFERENT_NONZERO_PATTERN
+  use petsc_basic, only: mat_CSR2petsc, mat_petsc2CSR
+  use checksum_mod, only: checksum
+  use mpi_distributed_shared_memory, only: allocate_dist_shared, reallocate_dist_shared, &
+    deallocate_dist_shared
+  use mpi_f08, only: MPI_WIN
+  use halo_exchange_mod, only: basic_halo_exchange
+  use mesh_utilities, only: calc_Voronoi_cell
+  use remapping_utilities, only: allocate_remapping_CSR_matrix, calc_line_integral_matrices
 
   implicit none
 
   private
 
-  public :: type_remapping, type_map
+  public :: type_remapping, type_map, find_in_or_add_map_to_Atlas, remap_and_reallocate, Atlas
 
   ! Type of a remapping object
   type :: type_map
@@ -32,12 +51,20 @@ module remapping_basic
     contains
 
       procedure, public  :: create => create_map
-      procedure, private :: calc_matrix_operator => calc_CSR_remapping_operator
+
+      procedure, private :: calc_CSR_remapping_operator_nearest_neighbour
+      procedure, private :: calc_CSR_remapping_operator_first_order_conservative
+      procedure, private :: calc_CSR_remapping_operator_second_order_conservative
+      procedure, private :: calc_CSR_remapping_operator_overlap_pattern
+
       generic,   public :: apply => &
         apply_map_2D, &
-        apply_map_3D
+        apply_map_3D, &
+        apply_map_2D_to_3D
       procedure, public :: apply_map_2D
       procedure, public :: apply_map_3D
+      procedure, public :: apply_map_2D_to_3D
+
       procedure, public :: save_as_netcdf => save_map_as_netcdf
 
   end type type_map
@@ -47,9 +74,21 @@ module remapping_basic
     contains
       generic,   public :: remap => &
         remap_2D, &
-        remap_3D
+        remap_3D, &
+        remap_2D_to_3D
       procedure, public, nopass :: remap_2D
       procedure, public, nopass :: remap_3D
+      procedure, public, nopass :: remap_2D_to_3D
+
+      generic,   public :: remap_and_reallocate => &
+        remap_and_reallocate_dist_2D, &
+        remap_and_reallocate_dist_3D, &
+        remap_and_reallocate_hybrid_2D, &
+        remap_and_reallocate_hybrid_3D
+      procedure, public, nopass :: remap_and_reallocate_dist_2D
+      procedure, public, nopass :: remap_and_reallocate_dist_3D
+      procedure, public, nopass :: remap_and_reallocate_hybrid_2D
+      procedure, public, nopass :: remap_and_reallocate_hybrid_3D
   end type type_remapping
 
   ! Collection of all the maps that have already been calculated
@@ -58,14 +97,87 @@ module remapping_basic
   ! Interfaces for procedures defined in submodules
   interface
 
-    module subroutine calc_CSR_remapping_operator( self, ugrid_src, ugrid_dst, choice_remapping_method)
-      class(type_map),             intent(inout) :: self
-      type(type_ugrid),            intent(in   ) :: ugrid_src
-      type(type_ugrid),            intent(in   ) :: ugrid_dst
-      type(type_remapping_method), intent(in   ) :: choice_remapping_method
-    end subroutine calc_CSR_remapping_operator
+    module subroutine calc_CSR_remapping_operator_nearest_neighbour( self)
+      class(type_map),  intent(inout) :: self
+    end subroutine calc_CSR_remapping_operator_nearest_neighbour
+
+    module subroutine calc_CSR_remapping_operator_first_order_conservative( self)
+      class(type_map),  intent(inout) :: self
+    end subroutine calc_CSR_remapping_operator_first_order_conservative
+
+    module subroutine calc_CSR_remapping_operator_second_order_conservative( self)
+      class(type_map),  intent(inout) :: self
+    end subroutine calc_CSR_remapping_operator_second_order_conservative
+
+    module subroutine calc_CSR_remapping_operator_overlap_pattern( self)
+      class(type_map),  intent(inout) :: self
+    end subroutine calc_CSR_remapping_operator_overlap_pattern
+
+    module subroutine remap_and_reallocate_dist_2D( mesh_src, Arakawa_grid_src, mesh_dst, Arakawa_grid_dst, method, d)
+      type(type_mesh), target,             intent(in   ) :: mesh_src
+      type(type_Arakawa_grid),             intent(in   ) :: Arakawa_grid_src
+      type(type_mesh), target,             intent(in   ) :: mesh_dst
+      type(type_Arakawa_grid),             intent(in   ) :: Arakawa_grid_dst
+      type(type_remapping_method),         intent(in   ) :: method
+      real(dp), dimension(:), allocatable, intent(inout) :: d
+    end subroutine remap_and_reallocate_dist_2D
+
+    module subroutine remap_and_reallocate_dist_3D( mesh_src, Arakawa_grid_src, mesh_dst, Arakawa_grid_dst, method, d)
+      type(type_mesh), target,               intent(in   ) :: mesh_src
+      type(type_Arakawa_grid),               intent(in   ) :: Arakawa_grid_src
+      type(type_mesh), target,               intent(in   ) :: mesh_dst
+      type(type_Arakawa_grid),               intent(in   ) :: Arakawa_grid_dst
+      type(type_remapping_method),           intent(in   ) :: method
+      real(dp), dimension(:,:), allocatable, intent(inout) :: d
+    end subroutine remap_and_reallocate_dist_3D
+
+    module subroutine remap_and_reallocate_hybrid_2D( mesh_src, Arakawa_grid_src, mesh_dst, Arakawa_grid_dst, method, d, wd)
+      type(type_mesh), target,                     intent(in   ) :: mesh_src
+      type(type_Arakawa_grid),                     intent(in   ) :: Arakawa_grid_src
+      type(type_mesh), target,                     intent(in   ) :: mesh_dst
+      type(type_Arakawa_grid),                     intent(in   ) :: Arakawa_grid_dst
+      type(type_remapping_method),                 intent(in   ) :: method
+      real(dp), dimension(:), contiguous, pointer, intent(inout) :: d
+      type(MPI_WIN),                               intent(inout) :: wd
+    end subroutine remap_and_reallocate_hybrid_2D
+
+    module subroutine remap_and_reallocate_hybrid_3D( mesh_src, Arakawa_grid_src, mesh_dst, Arakawa_grid_dst, method, d, wd)
+      type(type_mesh), target,                       intent(in   ) :: mesh_src
+      type(type_Arakawa_grid),                       intent(in   ) :: Arakawa_grid_src
+      type(type_mesh), target,                       intent(in   ) :: mesh_dst
+      type(type_Arakawa_grid),                       intent(in   ) :: Arakawa_grid_dst
+      type(type_remapping_method),                   intent(in   ) :: method
+      real(dp), dimension(:,:), contiguous, pointer, intent(inout) :: d
+      type(MPI_WIN),                                 intent(inout) :: wd
+    end subroutine remap_and_reallocate_hybrid_3D
+
+    module subroutine apply_map_2D( self, d_src, d_dst)
+      class(type_map),        intent(in   ) :: self
+      real(dp), dimension(:), intent(in   ) :: d_src
+      real(dp), dimension(:), intent(  out) :: d_dst
+    end subroutine apply_map_2D
+
+    module subroutine apply_map_3D( self, d_src, d_dst)
+      class(type_map),          intent(in   ) :: self
+      real(dp), dimension(:,:), intent(in   ) :: d_src
+      real(dp), dimension(:,:), intent(  out) :: d_dst
+    end subroutine apply_map_3D
+
+    module subroutine apply_map_2D_to_3D( self, d_src, d_dst)
+      class(type_map),          intent(in   ) :: self
+      real(dp), dimension(:),   intent(in   ) :: d_src
+      real(dp), dimension(:,:), intent(  out) :: d_dst
+    end subroutine apply_map_2D_to_3D
 
   end interface
+
+  ! Interface for remap_and_reallocate
+  interface remap_and_reallocate
+    procedure :: remap_and_reallocate_dist_2D
+    procedure :: remap_and_reallocate_dist_3D
+    procedure :: remap_and_reallocate_hybrid_2D
+    procedure :: remap_and_reallocate_hybrid_3D
+  end interface remap_and_reallocate
 
 contains
 
@@ -120,6 +232,35 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine remap_3D
+
+  subroutine remap_2D_to_3D( grid_src, Arakawa_grid_src, d_src, grid_dst, Arakawa_grid_dst, d_dst, method)
+    ! Remap a 2-D field to a 3-D field (currently only for method cdf_over_cell,
+    ! which yields the cumulative density function of d_src over each destination
+    ! cell, with size( d_dst,2) bins)
+
+    ! In/output variables:
+    class(atype_grid), target,   intent(in   ) :: grid_src
+    type(type_Arakawa_grid),     intent(in   ) :: Arakawa_grid_src
+    real(dp), dimension(:),      intent(in   ) :: d_src
+    class(atype_grid), target,   intent(in   ) :: grid_dst
+    type(type_Arakawa_grid),     intent(in   ) :: Arakawa_grid_dst
+    real(dp), dimension(:,:),    intent(  out) :: d_dst
+    type(type_remapping_method), intent(in   ) :: method
+
+    ! Local variables:
+    character(len=*), parameter  :: routine_name = 'remap_2D_to_3D'
+    type(type_map), pointer      :: map
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    call find_in_or_add_map_to_Atlas( grid_src, Arakawa_grid_src, grid_dst, Arakawa_grid_dst, method, map)
+    call map%apply( d_src, d_dst)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine remap_2D_to_3D
 
   subroutine find_in_or_add_map_to_Atlas( grid_src, Arakawa_grid_src, grid_dst, Arakawa_grid_dst, method, map)
     ! Return a pointer to an existing or newly created mapping object in the Atlas
@@ -195,8 +336,6 @@ contains
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'create_map'
-    type(type_ugrid)            :: ugrid_src
-    type(type_ugrid)            :: ugrid_dst
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -204,61 +343,33 @@ contains
     ! Set up the remapping context object
     call self%ct%create( grid_src, Arakawa_grid_src, grid_dst, Arakawa_grid_dst, method)
 
-    ! Create ugrids from source and destination grids
-    call ugrid_src%build_from_grid( grid_src, Arakawa_grid_src)
-    call ugrid_dst%build_from_grid( grid_dst, Arakawa_grid_dst)
+    if     (method == remapping_method%reallocate()) then
+      ! No need to calculate an operator at all
+    elseif (method == remapping_method%nearest_neighbour()) then
+      call self%calc_CSR_remapping_operator_nearest_neighbour()
+    elseif (method == remapping_method%first_order_conservative()) then
+      call self%calc_CSR_remapping_operator_first_order_conservative()
+    elseif (method == remapping_method%second_order_conservative()) then
+      call self%calc_CSR_remapping_operator_second_order_conservative()
+    elseif (method == remapping_method%minval_over_cell() .or. &
+            method == remapping_method%maxval_over_cell() .or. &
+            method == remapping_method%cdf_over_cell()) then
+      call self%calc_CSR_remapping_operator_overlap_pattern()
+    else
+      call crash("unsupported remapping method '" // method%str() // "'")
+    end if
 
-    ! Calculate remapping operator between the two ugrids
-    call self%calc_matrix_operator( ugrid_src, ugrid_dst, method)
+    call checksum( self%M, 'self%M')
+
+    ! The grids may go out of scope while this map stays in the Atlas,
+    ! so don't keep pointers to them (see type_remapping_context)
+    nullify( self%ct%grid_src)
+    nullify( self%ct%grid_dst)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine create_map
-
-  subroutine apply_map_2D( self, d_src, d_dst)
-    ! Apply a remapping object as a sparse matrix multiplication
-
-    ! In/output variables:
-    class(type_map),        intent(in   ) :: self
-    real(dp), dimension(:), intent(in   ) :: d_src
-    real(dp), dimension(:), intent(  out) :: d_dst
-
-    ! Local variables:
-    character(len=*), parameter :: routine_name = 'apply_map_2D'
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    call multiply_CSR_matrix_with_vector_1D_wrapper( self%M, &
-      self%ct%pai_src, d_src, self%ct%pai_dst, d_dst)
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine apply_map_2D
-
-  subroutine apply_map_3D( self, d_src, d_dst)
-    ! Apply a remapping object as a sparse matrix multiplication
-
-    ! In/output variables:
-    class(type_map),          intent(in   ) :: self
-    real(dp), dimension(:,:), intent(in   ) :: d_src
-    real(dp), dimension(:,:), intent(  out) :: d_dst
-
-    ! Local variables:
-    character(len=*), parameter :: routine_name = 'apply_map_3D'
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    call multiply_CSR_matrix_with_vector_2D_wrapper( self%M, &
-      self%ct%pai_src, d_src, self%ct%pai_dst, d_dst)
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine apply_map_3D
 
   subroutine save_map_as_netcdf( self, filename)
     ! Save a remapping object as a NetCDF file
@@ -277,11 +388,11 @@ contains
     call create_new_netcdf_file_for_writing( filename, ncid)
 
     call add_attribute_char( filename, ncid, NF90_GLOBAL, &
-      'grid_src', trim( self%ct%grid_src%name))
+      'grid_src', trim( self%ct%name_src))
     call add_attribute_char( filename, ncid, NF90_GLOBAL, &
       'Arakawa_grid_src', trim( self%ct%Arakawa_grid_src%str()))
     call add_attribute_char( filename, ncid, NF90_GLOBAL, &
-      'grid_dst', trim( self%ct%grid_dst%name))
+      'grid_dst', trim( self%ct%name_dst))
     call add_attribute_char( filename, ncid, NF90_GLOBAL, &
       'Arakawa_grid_dst', trim( self%ct%Arakawa_grid_dst%str()))
     call add_attribute_char( filename, ncid, NF90_GLOBAL, &

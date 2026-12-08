@@ -15,6 +15,7 @@ program UPSY_calculate_remapping_weights
 
 #include <petsc/finclude/petscsys.h>
 
+  use precisions, only: dp
   use basic_program_info, only: program_name
   use mpi_basic, only: par, sync
   use petsc, only: PetscErrorF, PetscFinalize
@@ -166,6 +167,11 @@ contains
     logical                     :: has_xy_grid, has_lonlat_grid, has_mesh
     integer                     :: ncid
 
+    ! DENK DROM
+    real(dp), parameter :: lambda_M = 0._dp
+    real(dp), parameter :: phi_M = 0._dp
+    real(dp), parameter :: beta_stereo = 0._dp
+
     ! Add routine to path
     call init_routine( routine_name)
 
@@ -185,7 +191,8 @@ contains
       allocate( type_xy_grid :: grid)
       select type(xy_grid => grid)
       class is (type_xy_grid)
-        call setup_xy_grid_from_file( filename, ncid, xy_grid)
+        call crash('need to fix projection in UPSY remapping program!')
+        call setup_xy_grid_from_file( filename, ncid, lambda_M, phi_M, beta_stereo, xy_grid)
       end select
     elseif (has_lonlat_grid) then
       allocate( type_lonlat_grid :: grid)

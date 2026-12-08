@@ -8,7 +8,7 @@ module climate_snapshot_plus_transient_deltaT
   ! Temperature   = snapshot(x,y,m) + dT(time)
   ! Precipitation = snapshot(x,y,m) * precip_lapse_rate^dT(time)
   !
-  ! As in the other snapshot models, Temperature and precipitation values are downscaled 
+  ! As in the other snapshot models, Temperature and precipitation values are downscaled
   ! to account for the difference in elevation between the
   ! GCM ice surface from which climate variables come, and the modelled ice surface
 
@@ -16,7 +16,7 @@ module climate_snapshot_plus_transient_deltaT
 ! ====================
 
   use precisions,                        only: dp
-  use upsy_main,                         only: upsy
+  use upsy_main,                         only: UPSY
   use mpi_basic,                         only: par, sync
   use call_stack_and_comp_time_tracking, only: crash, init_routine, finalise_routine, warning
   use model_configuration,               only: C
@@ -33,7 +33,7 @@ module climate_snapshot_plus_transient_deltaT
   use reallocate_mod,                    only: reallocate_bounds
   use climate_model_basic,               only: atype_climate_model
   use series_utilities,                  only: update_timeframes_from_record, interpolate_value_from_forcing_record
-  
+
   implicit none
 
   private
@@ -102,6 +102,7 @@ CONTAINS
 
 ! ===== Main routines =====
 ! =========================
+
   subroutine climate_model_snapshot_plus_transient_deltaT_allocate( self)
 
     ! In/output variables:
@@ -118,56 +119,56 @@ CONTAINS
       name      = 'T2m_baseline', &
       long_name = 'Baseline monthly mean 2-m air temperature', &
       units     = 'K', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Precip_baseline, self%wPrecip_baseline, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Precip_baseline', &
       long_name = 'Baseline monthly total precipitation', &
       units     = 'm.w.e. month^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Hs_baseline, self%wHs_baseline, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'Hs_baseline', &
       long_name = 'Baseline Surface elevation', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Q_TOA, self%wQ_TOA, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Q_TOA', &
       long_name = 'Monthly insolation', &
       units     = 'W m^-2', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%ins_Q_TOA0, self%wins_Q_TOA0, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'ins_Q_TOA0', &
       long_name = 'Monthly insolation (prev timeframe)', &
       units     = 'W m^-2', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%ins_Q_TOA1, self%wins_Q_TOA1, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'ins_Q_TOA1', &
       long_name = 'Monthly insolation (next timeframe)', &
       units     = 'W m^-2', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Wind_LR, self%wWind_LR, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Wind_LR', &
       long_name = 'Monthly 10m wind velocity in x-direction', &
       units     = 'm s^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Wind_DU, self%wWind_DU, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Wind_DU', &
       long_name = 'Monthly 10m wind velocity in y-direction', &
       units     = 'm s^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
 
     ! Remove routine from call stack
@@ -282,7 +283,7 @@ CONTAINS
 
     ! Updates deltaT
     if (C%start_time_of_run < self%dT_t0 .OR. C%start_time_of_run > self%dT_t1) then
-          call update_timeframes_from_record(self%dT_series_time, self%dT_series, & 
+          call update_timeframes_from_record(self%dT_series_time, self%dT_series, &
                                              self%dT_t0, self%dT_t1, self%dT_at_t0, self%dT_at_t1, C%start_time_of_run)
     end if
 
@@ -325,7 +326,7 @@ CONTAINS
     ! Updates deltaT
     IF (time < self%dT_t0 .OR. time > self%dT_t1) THEN
           !IF (par%primary)  WRITE(0,*) '   Model time is out of the current dT timeframes. Updating timeframes...'
-          call update_timeframes_from_record(self%dT_series_time, self%dT_series, & 
+          call update_timeframes_from_record(self%dT_series_time, self%dT_series, &
                                              self%dT_t0, self%dT_t1, self%dT_at_t0, self%dT_at_t1, time)
     END IF
 
@@ -346,7 +347,7 @@ CONTAINS
     CALL finalise_routine( routine_name)
 
   end subroutine climate_model_snapshot_plus_transient_deltaT_run
-  
+
   subroutine climate_model_snapshot_plus_transient_deltaT_remap( self, mesh_new)
     ! In/out variables
     class(type_climate_model_snapshot_plus_transient_deltaT), intent(inout) :: self
@@ -378,6 +379,7 @@ CONTAINS
   ! ==================================================
   ! Temperature and precipitation corrections
   ! ==================================================
+
   subroutine apply_CC_and_geometry_downscaling_corrections(self, geom)
     ! Applies corrections for temperature and precipitation
     ! to correct for the mismatch between T and P at the forcing's ice surface elevation and the model's ice surface elevation
@@ -389,7 +391,7 @@ CONTAINS
     character(len=256), parameter                        :: routine_name = 'apply_CC_and_geometry_downscaling_corrections'
     integer                                              :: vi, m
     real(dp)                                             :: deltaH, deltaT, T2m_GCM_surf, Precip_CC_GCM_surf, T_inv, T_inv_ref
-    
+
 
     ! Add routine to path
     CALL init_routine( routine_name)
@@ -413,15 +415,15 @@ CONTAINS
               T_inv_ref = 88.9_dp + 0.67_dp *  self%T2m(vi, m)
               T_inv     = 88.9_dp + 0.67_dp * (self%T2m(vi, m) - self%lapse_rate_temp * (geom%Hs( vi) - self%Hs_baseline( vi)))
 
-              ! Correct precipitation based on a simple Clausius-Clapeyron method (Jouzel & Merlivat, 1984; Huybrechts, 2002)
-              ! Same as implemented in IMAU-ICE
-              ! we use self%Precip because it has already been CC corrected with the time-varying dT
-              self%Precip( vi, m) = Precip_CC_GCM_surf * (T_inv_ref / T_inv)**2 * EXP(22.47_dp * (T0 / T_inv_ref - T0 / T_inv))
-            end do ! m
+            ! Correct precipitation based on a simple Clausius-Clapeyron method (Jouzel & Merlivat, 1984; Huybrechts, 2002)
+            ! Same as implemented in IMAU-ICE
+            ! we use self%Precip because it has already been CC corrected with the time-varying dT
+            self%Precip(vi, m) = Precip_CC_GCM_surf * (T_inv_ref / T_inv)**2 * EXP(22.47_dp * (T0 / T_inv_ref - T0 / T_inv))
+          end do ! m
       else
-        ! We set values to zero over open ocean
-        self%T2m( vi,:) = 0.0_dp
-        self%Precip( vi,:) = 0.0_dp 
+        ! No precipitation and baseline temperature over open ocean
+        self%T2m(vi, :)    = self%T2m_baseline(vi, :)
+        self%Precip(vi, :) = 0.0_dp
       end if
     end do ! vi
 
@@ -430,10 +432,10 @@ CONTAINS
 
   end subroutine apply_CC_and_geometry_downscaling_corrections
 
-
   ! ==================================================
   ! Insolation
   ! ==================================================
+
   subroutine initialise_insolation_forcing(self)
     ! initialise the insolation series in the forcing structure
 

@@ -20,17 +20,17 @@ contains
     !< Calculate an idealised geometry
 
     ! In/output variables:
-    real(dp),            intent(in   ) :: x,y             ! [m] Coordinates
-    real(dp),            intent(  out) :: Hi              ! [m] Ice thickness
-    real(dp),            intent(  out) :: Hb              ! [m] Bedrock elevation
-    real(dp),            intent(  out) :: Hs              ! [m] Surface elevation
-    real(dp),            intent(  out) :: SL              ! [m] Sea level
-    character(len=1024), intent(in   ) :: choice_refgeo_idealised
+    real(dp),         intent(in   ) :: x,y             ! [m] Coordinates
+    real(dp),         intent(  out) :: Hi              ! [m] Ice thickness
+    real(dp),         intent(  out) :: Hb              ! [m] Bedrock elevation
+    real(dp),         intent(  out) :: Hs              ! [m] Surface elevation
+    real(dp),         intent(  out) :: SL              ! [m] Sea level
+    character(len=*), intent(in   ) :: choice_refgeo_idealised
 
     ! Calculated the specified idealised geometry
     select case (choice_refgeo_idealised)
     case default
-      call crash('unknown choice_refgeo_idealised "' // trim( choice_refgeo_idealised))
+      call crash('unknown choice_refgeo_idealised ' // trim( choice_refgeo_idealised))
     case ('flatearth')
       call calc_idealised_geometry_flatearth( Hi, Hb, Hs, SL)
     case ('slabonaslope')
@@ -59,6 +59,8 @@ contains
       call calc_idealised_geometry_CalvMIP_circular( x, y, Hi, Hb, Hs, SL)
     case ('calvmip_Thule')
       call calc_idealised_geometry_CalvMIP_Thule( x, y, Hi, Hb, Hs, SL)
+    case ('sinsin')
+      call calc_idealised_geometry_sinsin( x, y, Hi, Hb, Hs, SL)
     end select
 
   end subroutine calc_idealised_geometry
@@ -89,7 +91,6 @@ contains
     real(dp), intent(  out) :: Hs              ! [m] Surface elevation
     real(dp), intent(  out) :: SL              ! [m] Sea level
 
-#if (DO_ASSERTIONS)
     ! Safety
     if ( C%refgeo_idealised_slabonaslope_Hi < 100._dp .or. &
         C%refgeo_idealised_slabonaslope_Hi > 10000._dp) then
@@ -98,7 +99,6 @@ contains
     if ( ABS( C%refgeo_idealised_slabonaslope_dhdx) > 0.1_dp) then
       call crash('refgeo_idealised_slabonaslope_dhdx has unrealistic value of {dp_01}!', dp_01 = C%refgeo_idealised_slabonaslope_dhdx)
     end if
-#endif
 
     Hi = C%refgeo_idealised_slabonaslope_Hi
     Hb = C%refgeo_idealised_slabonaslope_dhdx * x
@@ -117,7 +117,6 @@ contains
     real(dp), intent(  out) :: Hs              ! [m] Surface elevation
     real(dp), intent(  out) :: SL              ! [m] Sea level
 
-#if (DO_ASSERTIONS)
     ! Safety
     if ( C%uniform_Glens_flow_factor < 1E-18_dp .OR. &
         C%uniform_Glens_flow_factor > 1E-15_dp) then
@@ -132,7 +131,6 @@ contains
     if ( C%refgeo_idealised_Halfar_R0 < 100E3_dp .OR. C%refgeo_idealised_Halfar_R0 > 5000E3_dp) then
       call crash('refgeo_idealised_Halfar_R0 has unrealistic value of {dp_01}!', dp_01 = C%refgeo_idealised_Halfar_R0)
     end if
-#endif
 
     Hi = Halfar%H( C%uniform_Glens_flow_factor, C%Glens_flow_law_exponent, C%refgeo_idealised_Halfar_H0, C%refgeo_idealised_Halfar_R0, &
       x, y, 0._dp)
@@ -155,7 +153,6 @@ contains
     ! Local variables:
     real(dp) :: M
 
-#if (DO_ASSERTIONS)
     ! Safety
     if ( C%uniform_Glens_flow_factor < 1E-18_dp .OR. &
         C%uniform_Glens_flow_factor > 1E-15_dp) then
@@ -173,7 +170,6 @@ contains
     if ( C%refgeo_idealised_Bueler_lambda < -10._dp .OR. C%refgeo_idealised_Bueler_lambda > 10._dp) then
       call crash('refgeo_idealised_Bueler_lambda has unrealistic value of {dp_01}!', dp_01 = C%refgeo_idealised_Bueler_lambda)
     end if
-#endif
 
     call Bueler_dome( C%uniform_Glens_flow_factor, C%Glens_flow_law_exponent, C%refgeo_idealised_Bueler_H0, C%refgeo_idealised_Bueler_R0, &
       C%refgeo_idealised_Bueler_lambda, x, y, 0._dp, Hi, M)
@@ -193,7 +189,6 @@ contains
     real(dp), intent(  out) :: Hs              ! [m] Surface elevation
     real(dp), intent(  out) :: SL              ! [m] Sea level
 
-#if (DO_ASSERTIONS)
     ! Safety
     if ( C%refgeo_idealised_SSA_icestream_Hi < 100._dp .OR. &
         C%refgeo_idealised_SSA_icestream_Hi > 10000._dp) then
@@ -202,7 +197,6 @@ contains
     if ( abs( C%refgeo_idealised_SSA_icestream_dhdx) > 0.1_dp) then
       call crash('refgeo_idealised_SSA_icestream_dhdx has unrealistic value of {dp_01}!', dp_01 = C%refgeo_idealised_SSA_icestream_dhdx)
     end if
-#endif
 
     Hi = C%refgeo_idealised_SSA_icestream_Hi
     Hb = C%refgeo_idealised_SSA_icestream_dhdx * x
@@ -221,13 +215,11 @@ contains
     real(dp), intent(  out) :: Hs              ! [m] Surface elevation
     real(dp), intent(  out) :: SL              ! [m] Sea level
 
-#if (DO_ASSERTIONS)
     ! Safety
     if ( C%refgeo_idealised_MISMIP_mod_Hi_init < 0._dp .OR. &
         C%refgeo_idealised_MISMIP_mod_Hi_init > 10000._dp) then
       call crash('refgeo_idealised_MISMIP_mod_Hi_init has unrealistic value of {dp_01}!', dp_01 = C%refgeo_idealised_MISMIP_mod_Hi_init)
     end if
-#endif
 
     if (sqrt( x**2 + y**2) > 900E3_dp) then
       Hi = 0._dp
@@ -250,13 +242,11 @@ contains
     real(dp), intent(  out) :: Hs              ! [m] Surface elevation
     real(dp), intent(  out) :: SL              ! [m] Sea level
 
-#if (DO_ASSERTIONS)
     ! Safety
     if ( C%refgeo_idealised_ISMIP_HOM_L < 2500._dp .OR. &
         C%refgeo_idealised_ISMIP_HOM_L > 320000._dp) then
       call crash('refgeo_idealised_ISMIP_HOM_L has unrealistic value of {dp_01}!', dp_01 = C%refgeo_idealised_ISMIP_HOM_L)
     end if
-#endif
 
     Hs = 2000._dp - x * tand( 0.5_dp)
     Hb = Hs - 1000._dp + 500._dp * sin( x * 2._dp * pi / C%refgeo_idealised_ISMIP_HOM_L) &
@@ -276,13 +266,11 @@ contains
     real(dp), intent(  out) :: Hs              ! [m] Surface elevation
     real(dp), intent(  out) :: SL              ! [m] Sea level
 
-#if (DO_ASSERTIONS)
     ! Safety
     if ( C%refgeo_idealised_ISMIP_HOM_L < 2500._dp .OR. &
         C%refgeo_idealised_ISMIP_HOM_L > 320000._dp) then
       call crash('refgeo_idealised_ISMIP_HOM_L has unrealistic value of {dp_01}!', dp_01 = C%refgeo_idealised_ISMIP_HOM_L)
     end if
-#endif
 
     Hs = 2000._dp - x * tand( 0.5_dp)
     Hb = Hs - 1000._dp + 500._dp * SIN( x * 2._dp * pi / C%refgeo_idealised_ISMIP_HOM_L)
@@ -301,13 +289,11 @@ contains
     real(dp),                       intent(  out) :: Hs              ! [m] Surface elevation
     real(dp),                       intent(  out) :: SL              ! [m] Sea level
 
-#if (DO_ASSERTIONS)
     ! Safety
     if ( C%refgeo_idealised_ISMIP_HOM_L < 2500._dp .OR. &
         C%refgeo_idealised_ISMIP_HOM_L > 320000._dp) then
       call crash('refgeo_idealised_ISMIP_HOM_L has unrealistic value of {dp_01}!', dp_01 = C%refgeo_idealised_ISMIP_HOM_L)
     end if
-#endif
 
     Hs = 2000._dp - x * tand( 0.1_dp)
     Hb = Hs - 1000._dp
@@ -331,13 +317,11 @@ contains
     real(dp), parameter :: a0    = 100._dp
     real(dp), parameter :: sigma = 10000._dp
 
-#if (DO_ASSERTIONS)
     ! Safety
     if ( C%refgeo_idealised_ISMIP_HOM_L < 2500._dp .OR. &
         C%refgeo_idealised_ISMIP_HOM_L > 320000._dp) then
       call crash('refgeo_idealised_ISMIP_HOM_L has unrealistic value of {dp_01}!', dp_01 = C%refgeo_idealised_ISMIP_HOM_L)
     end if
-#endif
 
     Hs = 5000._dp - x * tand( 3._dp)
     Hb = Hs - H0 + a0 * exp( -((x - 1._dp * C%refgeo_idealised_ISMIP_HOM_L)**2 + (y - 1._dp * C%refgeo_idealised_ISMIP_HOM_L)**2) / sigma**2) &
@@ -376,13 +360,11 @@ contains
     real(dp), parameter :: wc     = 24000._dp
     real(dp), parameter :: zbdeep = -720._dp
 
-#if (DO_ASSERTIONS)
     ! Safety
     if ( C%refgeo_idealised_MISMIPplus_Hi_init < 0._dp .OR. &
         C%refgeo_idealised_MISMIPplus_Hi_init > 10000._dp) then
       call crash('refgeo_idealised_MISMIPplus_Hi_init has unrealistic value of {dp_01}!', dp_01 = C%refgeo_idealised_MISMIPplus_Hi_init)
     end if
-#endif
 
     xtilde = x / xbar
     Bx = B0 + (B2 * xtilde**2._dp) + (B4 * xtilde**4._dp) + (B6 * xtilde**6._dp)
@@ -457,5 +439,25 @@ contains
     Hs = ice_surface_elevation( Hi, Hb, SL)
 
   end subroutine calc_idealised_geometry_CalvMIP_Thule
+
+  subroutine calc_idealised_geometry_sinsin( x, y, Hi, Hb, Hs, SL)
+
+    ! In/output variables:
+    real(dp), intent(in   ) :: x,y             ! [m] Coordinates
+    real(dp), intent(  out) :: Hi              ! [m] Ice thickness
+    real(dp), intent(  out) :: Hb              ! [m] Bedrock elevation
+    real(dp), intent(  out) :: Hs              ! [m] Surface elevation
+    real(dp), intent(  out) :: SL              ! [m] Sea level
+
+    real(dp), parameter :: lambda = 400e3_dp
+
+    Hi = 0._dp
+    SL = -1000._dp
+
+    Hb = sin( 2._dp * pi * x / lambda) * sin( 2._dp * pi * y / lambda)
+
+    Hs = ice_surface_elevation( Hi, Hb, SL)
+
+  end subroutine calc_idealised_geometry_sinsin
 
 end module idealised_geometries

@@ -9,6 +9,7 @@ module models_basic
   use Arakawa_grid_mod, only: type_Arakawa_grid
   use fields_dimensions, only: type_third_dimension
   use mpi_f08, only: MPI_WIN
+  use remapping_methods, only: type_remapping_method
 
   implicit none
 
@@ -98,6 +99,9 @@ module models_basic
 
       procedure(get_model_name_ifc), deferred :: get_model_name
 
+      ! Debugging
+      procedure, public :: checksum => checksum_model
+
   end type atype_model
 
   ! create_field
@@ -113,7 +117,7 @@ module models_basic
       character(len=*),                 optional, intent(in   ) :: name
       character(len=*),                 optional, intent(in   ) :: long_name
       character(len=*),                 optional, intent(in   ) :: units
-      character(len=*),                 optional, intent(in   ) :: remap_method
+      type(type_remapping_method),      optional, intent(in   ) :: remap_method
     end subroutine create_field_logical_2D
 
     module subroutine create_field_logical_3D( self, d_nih, w, field_grid, &
@@ -127,7 +131,7 @@ module models_basic
       character(len=*),                   optional, intent(in   ) :: name
       character(len=*),                   optional, intent(in   ) :: long_name
       character(len=*),                   optional, intent(in   ) :: units
-      character(len=*),                   optional, intent(in   ) :: remap_method
+      type(type_remapping_method),        optional, intent(in   ) :: remap_method
     end subroutine create_field_logical_3D
 
     module subroutine create_field_int_2D( self, d_nih, w, field_grid, &
@@ -140,7 +144,7 @@ module models_basic
       character(len=*),                 optional, intent(in   ) :: name
       character(len=*),                 optional, intent(in   ) :: long_name
       character(len=*),                 optional, intent(in   ) :: units
-      character(len=*),                 optional, intent(in   ) :: remap_method
+      type(type_remapping_method),      optional, intent(in   ) :: remap_method
     end subroutine create_field_int_2D
 
     module subroutine create_field_int_3D( self, d_nih, w, field_grid, &
@@ -154,7 +158,7 @@ module models_basic
       character(len=*),                   optional, intent(in   ) :: name
       character(len=*),                   optional, intent(in   ) :: long_name
       character(len=*),                   optional, intent(in   ) :: units
-      character(len=*),                   optional, intent(in   ) :: remap_method
+      type(type_remapping_method),        optional, intent(in   ) :: remap_method
     end subroutine create_field_int_3D
 
     module subroutine create_field_dp_2D( self, d_nih, w, field_grid, &
@@ -167,7 +171,7 @@ module models_basic
       character(len=*),                  optional, intent(in   ) :: name
       character(len=*),                  optional, intent(in   ) :: long_name
       character(len=*),                  optional, intent(in   ) :: units
-      character(len=*),                  optional, intent(in   ) :: remap_method
+      type(type_remapping_method),       optional, intent(in   ) :: remap_method
     end subroutine create_field_dp_2D
 
     module subroutine create_field_dp_3D( self, d_nih, w, field_grid, &
@@ -181,7 +185,7 @@ module models_basic
       character(len=*),                    optional, intent(in   ) :: name
       character(len=*),                    optional, intent(in   ) :: long_name
       character(len=*),                    optional, intent(in   ) :: units
-      character(len=*),                    optional, intent(in   ) :: remap_method
+      type(type_remapping_method),         optional, intent(in   ) :: remap_method
     end subroutine create_field_dp_3D
 
   end interface
@@ -468,5 +472,11 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine remap_model
+
+  subroutine checksum_model( self)
+    ! Checksum all the fields in the fields registry
+    class(atype_model), intent(in) :: self
+    call self%flds_reg%checksum()
+  end subroutine checksum_model
 
 end module models_basic

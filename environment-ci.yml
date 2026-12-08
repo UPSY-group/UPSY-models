@@ -6,6 +6,7 @@ dependencies:
   - python=3.12
   - numpy=2.4.3
   - netcdf4=1.7.4
+  - scipy
   - h5py
 
   # Stuff to compile models
@@ -14,7 +15,12 @@ dependencies:
   - netcdf-fortran=4.6.2
   - libnetcdf=4.10.0
 
-  - gfortran
+  # Pin the BLAS implementation and version, so CI and the machine that generated
+  # the reference results use the same floating-point kernels
+  - libblas=*=*openblas
+  - libopenblas=0.3.34=openmp*
+
+  - gfortran=15.3.0=*_7
   - compilers
   - cmake
   - ninja

@@ -1,0 +1,684 @@
+submodule( mesh_basic) topology_checks_mod
+
+  use tests_dp, only: test_tol => test_tol_dp_0D
+
+contains
+
+  !> Test if  vertices vi, vj are neighbours
+  pure function test_mesh_vertices_are_neighbours( self, vi, vj) result( res)
+
+    ! In/output variables
+    class(type_mesh), intent(in) :: self
+    integer,          intent(in) :: vi, vj
+    logical :: res
+
+    ! Local variables
+    logical :: are_connected_ij, are_connected_ji
+    integer :: ci, cj
+
+    are_connected_ij = .false.
+    do ci = 1, self%nC( vi)
+      if (self%C( vi,ci) == vj) are_connected_ij = .true.
+    end do
+    are_connected_ji = .false.
+    do cj = 1, self%nC( vj)
+      if (self%C( vj,cj) == vi) are_connected_ji = .true.
+    end do
+
+    res = are_connected_ij .and. are_connected_ji
+
+  end function test_mesh_vertices_are_neighbours
+
+  !> Test if triangles ti, tj are neighbours
+  pure function test_mesh_triangles_are_neighbours( self, ti, tj) result( res)
+
+    ! In/output variables
+    class(type_mesh), intent(in) :: self
+    integer,          intent(in) :: ti, tj
+    logical :: res
+
+    ! Local variables
+    logical :: are_connected_ij, are_connected_ji
+    integer :: n
+
+    are_connected_ij = .false.
+    are_connected_ji = .false.
+    do n = 1, 3
+      if (self%TriC( ti,n) == tj) are_connected_ij = .true.
+      if (self%TriC( tj,n) == ti) are_connected_ji = .true.
+    end do
+
+    res = are_connected_ij .and. are_connected_ij
+
+  end function test_mesh_triangles_are_neighbours
+
+  !> Test if a triangle doesn't have any duplicates
+  pure function test_mesh_triangle_doesnt_have_duplicates( self, ti) result( res)
+
+    ! In/output variables:
+    class(type_mesh), intent(in) :: self
+    integer,          intent(in) :: ti
+    logical :: res
+
+    ! Local variables:
+    integer :: via, vib, vic, tj
+
+    via = self%Tri( ti,1)
+    vib = self%Tri( ti,2)
+    vic = self%Tri( ti,3)
+
+    res = .true.
+
+    do tj = 1, self%nTri
+      if (tj == ti) cycle
+      if (any( via == self%Tri( tj,:)) .and. &
+          any( vib == self%Tri( tj,:)) .and. &
+          any( vic == self%Tri( tj,:))) then
+        res = .false.
+      end if
+    end do
+
+  end function test_mesh_triangle_doesnt_have_duplicates
+
+  !> Test if a mesh is self-consistent
+  function test_mesh_is_self_consistent( self) result( res)
+
+    ! In/output variables:
+    class(type_mesh), intent(in) :: self
+    logical :: res
+
+    ! Local variables:
+    integer :: vi1, vi2, ti1, ti2, ierr
+
+    ! In many cases, mesh%is_self_consistent() is called
+    ! before calling calc_secondary_mesh_data, so that mesh%vi1,
+    ! mesh%vi2, etc. are not defined yet.
+    call partition_list( self%nV  , par%i, par%n, vi1, vi2)
+    call partition_list( self%nTri, par%i, par%n, ti1, ti2)
+
+    res = .true.
+
+    res = res .and. is_self_consistent_vertex_locations( self, vi1, vi2)
+    res = res .and. is_self_consistent_vertex_duplicates( self, vi1, vi2)
+    res = res .and. is_self_consistent_nC( self, vi1, vi2)
+    res = res .and. is_self_consistent_C( self, vi1, vi2)
+    res = res .and. is_self_consistent_niTri( self, vi1, vi2)
+    res = res .and. is_self_consistent_iTri( self, vi1, vi2)
+    res = res .and. is_self_consistent_shared_triangles( self, vi1, vi2)
+    res = res .and. is_self_consistent_border_VBI( self, vi1, vi2)
+    res = res .and. is_self_consistent_border_V( self, vi1, vi2)
+    res = res .and. is_self_consistent_Tri_iTri( self, ti1, ti2)
+    res = res .and. is_self_consistent_Tri_C( self, ti1, ti2)
+    res = res .and. is_self_consistent_TriC( self, ti1, ti2)
+    res = res .and. is_self_consistent_VorC( self)
+    res = res .and. is_self_consistent_Tricc( self, ti1, ti2)
+
+    call MPI_ALLREDUCE( MPI_IN_PLACE, res, 1, MPI_LOGICAL, MPI_LAND, MPI_COMM_WORLD, ierr)
+
+  end function test_mesh_is_self_consistent
+
+  !> Check if all vertices lie inside the mesh domain [xmin,xmax],[ymin,ymax]
+  pure function is_self_consistent_vertex_locations( mesh, vi1, vi2) result( res)
+
+    ! In/output variables:
+    type(type_mesh), intent(in) :: mesh
+    integer,         intent(in) :: vi1, vi2
+    logical                     :: res
+
+    ! Local variables:
+    integer :: vi
+
+    res = .true.
+    do vi = vi1, vi2
+      res = res .and. &
+        mesh%V( vi,1) >= mesh%xmin .and. &
+        mesh%V( vi,1) <= mesh%xmax .and. &
+        mesh%V( vi,2) >= mesh%ymin .and. &
+        mesh%V( vi,2) <= mesh%ymax
+    end do
+
+  end function is_self_consistent_vertex_locations
+
+  !> Check if any vertices are duplicate (i.e. coincide within the tolerance distance)
+  pure function is_self_consistent_vertex_duplicates( mesh, vi1, vi2) result( res)
+
+    ! In/output variables:
+    type(type_mesh), intent(in) :: mesh
+    integer,         intent(in) :: vi1, vi2
+    logical                     :: res
+
+    ! Local variables:
+    integer :: vi, ci, vj
+
+    res = .true.
+    do vi = vi1, vi2
+      ! If mesh%C is consistent, then two (nearly) coinciding vertices must be
+      ! connected, so instead of inspecting all other vertices vj, we can limit
+      ! the search to just the direct neighbours of vi
+      do ci = 1, mesh%nC( vi)
+        vj = mesh%C( vi,ci)
+        res = res .and. .not. &
+          hypot( mesh%V( vi,1) - mesh%V( vj,1), mesh%V( vi,2) - mesh%V( vj,2)) <= mesh%tol_dist
+      end do
+    end do
+
+  end function is_self_consistent_vertex_duplicates
+
+  !> Check if nC matches the number of entries in C
+  pure function is_self_consistent_nC( mesh, vi1, vi2) result( res)
+
+    ! In/output variables:
+    type(type_mesh), intent(in) :: mesh
+    integer,         intent(in) :: vi1, vi2
+    logical                     :: res
+
+    ! Local variables:
+    integer :: vi,ci
+
+    res = .true.
+    do vi = vi1, vi2
+      do ci = 1, mesh%nC( vi)
+        res = res .and. mesh%C( vi,ci) > 0
+      end do
+      do ci = mesh%nC( vi)+1, mesh%nC_mem
+        res = res .and. mesh%C( vi,ci) == 0
+      end do
+    end do
+
+  end function is_self_consistent_nC
+
+  !> Check if vertices listed in C are connected both ways
+  pure function is_self_consistent_C( mesh, vi1, vi2) result( res)
+
+    ! In/output variables:
+    type(type_mesh), intent(in) :: mesh
+    integer,         intent(in) :: vi1, vi2
+    logical                     :: res
+
+    ! Local variables:
+    integer :: vi,ci,vj,cj,vk
+    logical :: found_return_connection
+
+    res = .true.
+    do vi = vi1, vi2
+      do ci = 1, mesh%nC( vi)
+        vj = mesh%C( vi,ci)
+        found_return_connection = .false.
+        do cj = 1, mesh%nC( vj)
+          vk = mesh%C( vj,cj)
+          if (vk == vi) then
+            found_return_connection = .true.
+            exit
+          end if
+        end do
+        res = res .and. found_return_connection
+      end do
+    end do
+
+  end function is_self_consistent_C
+
+  !> Check if niTri matches the number of entries in iTri
+  pure function is_self_consistent_niTri( mesh, vi1, vi2) result( res)
+
+    ! In/output variables:
+    type(type_mesh), intent(in) :: mesh
+    integer,         intent(in) :: vi1, vi2
+    logical                     :: res
+
+    ! Local variables:
+    integer :: vi,iti
+
+    res = .true.
+    do vi = vi1, vi2
+      do iti = 1, mesh%niTri( vi)
+        res = res .and. mesh%iTri( vi,iti) > 0
+      end do
+      do iti = mesh%niTri( vi)+1, mesh%nC_mem
+        res = res .and. mesh%iTri( vi,iti) == 0
+      end do
+    end do
+
+  end function is_self_consistent_niTri
+
+  !> Check if all iTriangles have a corresponding entry in the triangle-vertex connectivity list Tri
+  pure function is_self_consistent_iTri( mesh, vi1, vi2) result( res)
+
+    ! In/output variables:
+    type(type_mesh), intent(in) :: mesh
+    integer,         intent(in) :: vi1, vi2
+    logical                     :: res
+
+    ! Local variables:
+    integer :: vi,iti,ti,n,vj
+    logical :: found_it
+
+    res = .true.
+    do vi = vi1, vi2
+      do iti = 1, mesh%niTri( vi)
+        ti = mesh%iTri( vi,iti)
+        found_it = .false.
+        do n = 1, 3
+          vj = mesh%Tri( ti,n)
+          if (vj == vi) then
+            found_it = .true.
+            exit
+          end if
+        end do
+        res = res .and. found_it
+      end do
+    end do
+
+  end function is_self_consistent_iTri
+
+  !> Check if connected vertices share the expected number of triangles
+  pure function is_self_consistent_shared_triangles( mesh, vi1, vi2) result( res)
+
+    ! In/output variables:
+    type(type_mesh), intent(in) :: mesh
+    integer,         intent(in) :: vi1, vi2
+    logical                     :: res
+
+    ! Local variables:
+    integer :: vi,ci,vj,iti,itj,ti,tj,n_shared
+
+    res = .true.
+    do vi = vi1, vi2
+      do ci = 1, mesh%nC( vi)
+        vj = mesh%C( vi, ci)
+        ! Loop over the iTriangles of both vi and vj and count the number of shared triangles
+        n_shared = 0
+        do iti = 1, mesh%niTri( vi)
+          ti = mesh%iTri( vi,iti)
+          do itj = 1, mesh%niTri( vj)
+            tj = mesh%iTri( vj,itj)
+            if (tj == ti) then
+              n_shared = n_shared + 1
+            end if
+          end do
+        end do
+        ! If vi and vj both lie on the same border, they should share 1 triangle; otherwise, 2.
+        if (is_border_edge( mesh,vi,vj)) then
+          ! Both vi and vj lie on the border
+          res = res .and. (n_shared == 1)
+        else
+          ! Either vi or vj lies in the interior
+          res = res .and. (n_shared == 2)
+        end if
+      end do
+    end do
+
+  end function is_self_consistent_shared_triangles
+
+  !> Check border indices of connected border vertices
+  pure function is_self_consistent_border_VBI( mesh, vi1, vi2) result( res)
+
+    ! In/output variables:
+    type(type_mesh), intent(in) :: mesh
+    integer,         intent(in) :: vi1, vi2
+    logical                     :: res
+
+    ! Local variables:
+    integer :: vi, VBI, VBI_prev, VBI_prevprev, VBI_next, VBI_nextnext, vj_first, VBI_first, vj_last, VBI_last
+
+    res = .true.
+
+    ! Check if the first and last neighbours of border vertices
+    ! are border vertices themselves too (and the correct ones at that)
+    do vi = vi1, vi2
+
+      VBI = mesh%VBI( vi)
+
+      if (VBI > 0) then
+
+        VBI_prev = VBI - 1
+        if (VBI_prev == 0) VBI_prev = 8
+        VBI_prevprev = VBI_prev - 1
+        if (VBI_prevprev == 0) VBI_prevprev = 8
+
+        VBI_next = VBI + 1
+        if (VBI_next == 9) VBI_next = 1
+        VBI_nextnext = VBI_next + 1
+        if (VBI_nextnext == 9) VBI_nextnext = 1
+
+        vj_first = mesh%C( vi,1)
+        vj_last  = mesh%C( vi, mesh%nC( vi))
+        VBI_first = mesh%VBI( vj_first)
+        VBI_last  = mesh%VBI( vj_last)
+
+        select case (mesh%VBI(vi))
+        case (1,3,5,7)
+          ! Border vertex (excluding corners)
+          res = res .and. (VBI_first == VBI .or. VBI_first == VBI_prev)
+          res = res .and. (VBI_last  == VBI .or. VBI_last  == VBI_next)
+        case (2,4,6,8)
+          ! Corner vertex
+          res = res .and. (VBI_first == VBI_prev .or. VBI_first == VBI_prevprev)
+          res = res .and. (VBI_last  == VBI_next .or. VBI_last  == VBI_nextnext)
+        end select
+
+      end if
+
+    end do
+
+  end function is_self_consistent_border_VBI
+
+  !> Check locations of border vertices
+  pure function is_self_consistent_border_V( mesh, vi1, vi2) result( res)
+
+    ! In/output variables:
+    type(type_mesh), intent(in) :: mesh
+    integer,         intent(in) :: vi1, vi2
+    logical                     :: res
+
+    ! Local variables:
+    integer :: vi
+
+    res = .true.
+
+    ! Check if border vertices really lie on the border
+    do vi = vi1, vi2
+      select case (mesh%VBI( vi))
+      case default
+        ! Unrecognised border index
+        res = .false.
+      case (0)
+        ! Free (interior) vertex
+        res = res .and. &
+          mesh%V( vi,1) > mesh%xmin .and. &
+          mesh%V( vi,1) < mesh%xmax .and. &
+          mesh%V( vi,2) > mesh%ymin .and. &
+          mesh%V( vi,2) < mesh%ymax
+      case (1)
+        ! North border
+        res = res .and. &
+          mesh%V( vi,1) > mesh%xmin .and. &
+          mesh%V( vi,1) < mesh%xmax .and. &
+          abs( mesh%V( vi,2) - mesh%ymax) < mesh%tol_dist
+      case (5)
+        ! South border
+        res = res .and. &
+          mesh%V( vi,1) > mesh%xmin .and. &
+          mesh%V( vi,1) < mesh%xmax .and. &
+          abs( mesh%V( vi,2) - mesh%ymin) < mesh%tol_dist
+      case (3)
+        ! East border
+        res = res .and. &
+          mesh%V( vi,2) > mesh%ymin .and. &
+          mesh%V( vi,2) < mesh%ymax .and. &
+          abs( mesh%V( vi,1) - mesh%xmax) < mesh%tol_dist
+      case (7)
+        ! West border
+        res = res .and. &
+          mesh%V( vi,2) > mesh%ymin .and. &
+          mesh%V( vi,2) < mesh%ymax .and. &
+          abs( mesh%V( vi,1) - mesh%xmin) < mesh%tol_dist
+      case (2)
+        ! Northeast corner
+        res = res .and. &
+          abs( mesh%V( vi,1) - mesh%xmax) < mesh%tol_dist .and. &
+          abs( mesh%V( vi,2) - mesh%ymax) < mesh%tol_dist
+      case (4)
+        ! Southeast corner
+        res = res .and. &
+          abs( mesh%V( vi,1) - mesh%xmax) < mesh%tol_dist .and. &
+          abs( mesh%V( vi,2) - mesh%ymin) < mesh%tol_dist
+      case (6)
+        ! Southwest corner
+        res = res .and. &
+          abs( mesh%V( vi,1) - mesh%xmin) < mesh%tol_dist .and. &
+          abs( mesh%V( vi,2) - mesh%ymin) < mesh%tol_dist
+      case (8)
+        ! Northwest corner
+        res = res .and. &
+          abs( mesh%V( vi,1) - mesh%xmin) < mesh%tol_dist .and. &
+          abs( mesh%V( vi,2) - mesh%ymax) < mesh%tol_dist
+      end select
+    end do
+
+  end function is_self_consistent_border_V
+
+  !> Check if vertices listed in Tri list those triangles in iTri
+  pure function is_self_consistent_Tri_iTri( mesh, ti1, ti2) result( res)
+
+    ! In/output variables:
+    type(type_mesh), intent(in) :: mesh
+    integer,         intent(in) :: ti1, ti2
+    logical                     :: res
+
+    ! Local variables:
+    integer :: ti,n,vi,iti,tj
+    logical :: found_it
+
+    res = .true.
+    do ti = ti1, ti2
+      do n = 1, 3
+        vi = mesh%Tri( ti,n)
+        found_it = .false.
+        do iti = 1, mesh%niTri( vi)
+          tj = mesh%iTri( vi,iti)
+          if (tj == ti) then
+            found_it = .true.
+            exit
+          end if
+        end do
+        res = res .and. found_it
+      end do
+    end do
+
+  end function is_self_consistent_Tri_iTri
+
+  !> Check if vertices listed in Tri are connected
+  pure function is_self_consistent_Tri_C( mesh, ti1, ti2) result( res)
+
+    ! In/output variables:
+    type(type_mesh), intent(in) :: mesh
+    integer,         intent(in) :: ti1, ti2
+    logical                     :: res
+
+    ! Local variables:
+    integer :: ti,n1,n2,vi,vj,ci,vk
+    logical :: are_connected
+
+    res = .true.
+    do ti = ti1, ti2
+      do n1 = 1, 3
+        n2 = n1 + 1
+        if (n2 == 4) n2 = 1
+        vi = mesh%Tri( ti,n1)
+        vj = mesh%Tri( ti,n2)
+        are_connected = .false.
+        do ci = 1, mesh%nC( vi)
+          vk = mesh%C( vi,ci)
+          if (vk == vj) then
+            are_connected = .true.
+            exit
+          end if
+        end do
+        res = res .and. are_connected
+      end do
+    end do
+
+  end function is_self_consistent_Tri_C
+
+  !> Check if triangles listed in TriC are connected both ways
+  pure function is_self_consistent_TriC( mesh, ti1, ti2) result( res)
+
+    ! In/output variables:
+    type(type_mesh), intent(in) :: mesh
+    integer,         intent(in) :: ti1, ti2
+    logical                     :: res
+
+    ! Local variables:
+    integer :: ti,n,tj,n2,tk
+    logical :: found_it
+
+    res = .true.
+    do ti = ti1, ti2
+      do n = 1, 3
+        tj = mesh%TriC( ti,n)
+        if (tj == 0) cycle
+        found_it = .false.
+        do n2 = 1, 3
+          tk = mesh%TriC( tj,n2)
+          if (tk == ti) then
+            found_it = .true.
+            exit
+          end if
+        end do
+        res = res .and. found_it
+      end do
+    end do
+
+  end function is_self_consistent_TriC
+
+  !> Check if the edge between two vertices is a border edge
+  pure function is_border_edge( mesh, vi, vj) result(res)
+
+    ! In/output variables:
+    type(type_mesh), intent(in) :: mesh
+    integer,         intent(in) :: vi, vj
+    logical                     :: res
+
+    res = .false.
+
+    if (mesh%VBI( vi) == 0 .or. mesh%VBI( vj) == 0) then
+      ! At least one of the vertices is an interior vertex; trivial answer
+      return
+    end if
+
+    if (mesh%VBI( vi) == 1) then
+      if (mesh%VBI( vj) == 8 .or. &
+          mesh%VBI( vj) == 1 .or. &
+          mesh%VBI( vj) == 2) then
+        res = .true.
+      end if
+    elseif (mesh%VBI( vi) == 2) then
+      if (mesh%VBI( vj) == 8 .or. &
+          mesh%VBI( vj) == 1 .or. &
+          mesh%VBI( vj) == 3 .or. &
+          mesh%VBI( vj) == 4) then
+        res = .true.
+      end if
+    elseif (mesh%VBI( vi) == 3) then
+      if (mesh%VBI( vj) == 2 .or. &
+          mesh%VBI( vj) == 3 .or. &
+          mesh%VBI( vj) == 4) then
+        res = .true.
+      end if
+    elseif (mesh%VBI( vi) == 4) then
+      if (mesh%VBI( vj) == 2 .or. &
+          mesh%VBI( vj) == 3 .or. &
+          mesh%VBI( vj) == 5 .or. &
+          mesh%VBI( vj) == 6) then
+        res = .true.
+      end if
+    elseif (mesh%VBI( vi) == 5) then
+      if (mesh%VBI( vj) == 4 .or. &
+          mesh%VBI( vj) == 5 .or. &
+          mesh%VBI( vj) == 6) then
+        res = .true.
+      end if
+    elseif (mesh%VBI( vi) == 6) then
+      if (mesh%VBI( vj) == 4 .or. &
+          mesh%VBI( vj) == 5 .or. &
+          mesh%VBI( vj) == 7 .or. &
+          mesh%VBI( vj) == 8) then
+        res = .true.
+      end if
+    elseif (mesh%VBI( vi) == 7) then
+      if (mesh%VBI( vj) == 6 .or. &
+          mesh%VBI( vj) == 7 .or. &
+          mesh%VBI( vj) == 8) then
+        res = .true.
+      end if
+    elseif (mesh%VBI( vi) == 8) then
+      if (mesh%VBI( vj) == 6 .or. &
+          mesh%VBI( vj) == 7 .or. &
+          mesh%VBI( vj) == 1 .or. &
+          mesh%VBI( vj) == 2) then
+        res = .true.
+      end if
+    end if
+
+  end function is_border_edge
+
+  !> Check if the Voronoi mesh connectivity lists are self-consistent
+  pure function is_self_consistent_VorC( mesh) result(res)
+
+    ! In/output variables:
+    type(type_mesh), intent( in) :: mesh
+    logical                      :: res
+
+    ! Local variables:
+    integer :: vori1, vori2, vori, ci, vorj, cj, vork
+    logical :: lists_vori
+
+    res = .true.
+
+    if (.not. associated( mesh%VornC)) return
+
+    call partition_list( mesh%nVor, par%i, par%n, vori1, vori2)
+
+    do vori = vori1, vori2
+
+      ! Check consistency between VornC and VorC
+      do ci = 1, mesh%VornC( vori)
+        if (mesh%VorC( vori,ci) == 0) res = .false.
+      end do
+      do ci = mesh%VornC( vori)+1, 3
+        if (mesh%VorC( vori,ci) > 0) res = .false.
+      end do
+
+      ! Check self-consistency of VorC
+      do ci = 1, mesh%VornC( vori)
+        vorj = mesh%VorC( vori,ci)
+        if (vorj < 1 .or. vorj > mesh%nVor) then
+          ! res = .false.
+          cycle
+        end if
+        lists_vori = .false.
+        do cj = 1, mesh%VornC( vorj)
+          vork = mesh%VorC( vorj,cj)
+          if (vork == vori) then
+            lists_vori = .true.
+            exit
+          end if
+        end do
+        if (.not. lists_vori) res = .false.
+      end do
+
+    end do
+
+  end function is_self_consistent_VorC
+
+  !> Check if Tricc is self-consistent
+  pure function is_self_consistent_Tricc( mesh, ti1, ti2) result(res)
+
+    ! In/output variables:
+    type(type_mesh), intent(in) :: mesh
+    integer,         intent(in) :: ti1, ti2
+    logical                     :: res
+
+    ! Local variables:
+    integer  :: ti, via, vib, vic
+    real(dp) :: da, db, dc
+
+    res = .true.
+
+    do ti = ti1, ti2
+
+      via = mesh%Tri( ti,1)
+      vib = mesh%Tri( ti,2)
+      vic = mesh%Tri( ti,3)
+
+      da = norm2( mesh%Tricc( ti,:) - mesh%V( via,:))
+      db = norm2( mesh%Tricc( ti,:) - mesh%V( vib,:))
+      dc = norm2( mesh%Tricc( ti,:) - mesh%V( vic,:))
+
+      res = res .and. test_tol( da, db, mesh%tol_dist) .and. test_tol( db, dc, mesh%tol_dist)
+
+    end do
+
+  end function is_self_consistent_Tricc
+
+end submodule topology_checks_mod

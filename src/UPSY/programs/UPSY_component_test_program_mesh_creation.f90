@@ -15,7 +15,8 @@ program UPSY_component_test_program_mesh_creation
   use git_commit_hash_and_package_versions, only: print_git_commit_hash_and_package_versions
 
   use ct_basic, only: create_component_tests_output_folder
-  use ct_create_test_meshes, only: create_all_test_meshes_and_grids_Antarctica
+  use ct_create_test_meshes, only: create_all_test_meshes_and_grids_Antarctica, &
+    create_all_lonlat_grids
 
   implicit none
 
@@ -51,7 +52,8 @@ program UPSY_component_test_program_mesh_creation
     call crash('needs input argument foldername_output')
   end if
 
-  call create_component_tests_output_folder  ( foldername_output)
+  call create_component_tests_output_folder       ( foldername_output)
+  call create_all_lonlat_grids                    ( foldername_output)
   call create_all_test_meshes_and_grids_Antarctica( foldername_output)
 
   ! Stop the clock

@@ -91,35 +91,35 @@ contains
       name      = 'mask_dp_t0', &
       long_name = 'ISMIP7 hydrofracture mask at previous timeframe', &
       units     = '0-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%mask_dp_t1, self%wmask_dp_t1, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'mask_dp_t1', &
       long_name = 'ISMIP7 hydrofracture mask at next timeframe', &
       units     = '0-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%max_ice_fraction, self%wmax_ice_fraction, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'max_ice_fraction', &
       long_name = 'Maximum allowed ice-covered fraction', &
       units     = '0-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Hi_max, self%wHi_max, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'Hi_max', &
       long_name = 'Maximum allowed ice thickness', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%dHi_calved, self%wdHi_calved, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'dHi_calved', &
       long_name = 'Ice thickness lost to calving', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Remove routine from call stack
     call finalise_routine( routine_name)
@@ -481,7 +481,8 @@ contains
 
     ! Read the grid from the first listed input file
     call open_existing_netcdf_file_for_reading( self%filename, ncid)
-    call setup_xy_grid_from_file( self%filename, ncid, self%grid_raw)
+    call setup_xy_grid_from_file( self%filename, ncid, &
+      self%mesh%lambda_M, self%mesh%phi_M, self%mesh%beta_stereo, self%grid_raw)
     call close_netcdf_file( ncid)
 
     ! Calculate the remapping operator

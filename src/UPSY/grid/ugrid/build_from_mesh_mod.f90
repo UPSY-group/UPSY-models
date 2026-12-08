@@ -15,6 +15,15 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
+    ! Bounding box
+    ugrid%xmin = mesh%xmin
+    ugrid%xmax = mesh%xmax
+    ugrid%ymin = mesh%ymin
+    ugrid%ymax = mesh%ymax
+
+    ! Distance tolerance
+    ugrid%tol_dist = mesh%tol_dist
+
     ! Build from the mesh a-grid (vertices), b-grid (triangles), or c-grid (edges)
     if     (mesh_Arakawa_grid == Arakawa_grid%a()) then
       ugrid%name = 'ugrid_mesh_' // trim( mesh%name) // '_a'
@@ -30,7 +39,7 @@ contains
     end if
 
     ! Finalise routine path
-    call finalise_routine( routine_name)
+    call finalise_routine( routine_name, n_extra_MPI_windows_expected = 6)
 
   end subroutine build_from_mesh
 
@@ -59,6 +68,7 @@ contains
       ugrid%node_coordinates = mesh%Vor
       ugrid%face_coordinates = mesh%V
     end if
+    call sync_node
 
     ! Face-node connectivity
     ugrid%face_node_connectivity_fill_value = -999
@@ -76,6 +86,7 @@ contains
         ugrid%face_node_connectivity( vi, 1: mesh%nVVor( vi)) = mesh%VVor( vi, 1: mesh%nVVor( vi))
       end do
     end if
+    call sync_node
 
     ! Face-face connectivity
     ugrid%face_face_connectivity_fill_value = -999
@@ -93,12 +104,13 @@ contains
         ugrid%face_face_connectivity( vi, 1: mesh%nC( vi)) = mesh%C( vi, 1: mesh%nC( vi))
       end do
     end if
+    call sync_node
 
     ! Parallelisation info
     ugrid%pai = mesh%pai_V
 
     ! Finalise routine path
-    call finalise_routine( routine_name)
+    call finalise_routine( routine_name, n_extra_MPI_windows_expected = 6)
 
   end subroutine build_from_mesh_vertices
 
@@ -127,6 +139,7 @@ contains
       ugrid%node_coordinates = mesh%V
       ugrid%face_coordinates = mesh%TriGC
     end if
+    call sync_node
 
     ! Face-node connectivity
     ugrid%face_node_connectivity_fill_value = -999
@@ -141,6 +154,7 @@ contains
       ugrid%face_node_connectivity_n = 3
       ugrid%face_node_connectivity = mesh%Tri
     end if
+    call sync_node
 
     ! Face-face connectivity
     ugrid%face_face_connectivity_fill_value = -999
@@ -163,12 +177,13 @@ contains
         end do
       end do
     end if
+    call sync_node
 
     ! Parallelisation info
     ugrid%pai = mesh%pai_Tri
 
     ! Finalise routine path
-    call finalise_routine( routine_name)
+    call finalise_routine( routine_name, n_extra_MPI_windows_expected = 6)
 
   end subroutine build_from_mesh_triangles
 

@@ -65,8 +65,7 @@ module momentum_balance_solver_SSA_FD_SNES
   !    clamps, where the line search reports failure (reason -6); the solution is
   !    accepted when the residual is already below SSA_FD_SNES_resid_floor.
   !
-  ! Non-dimensionalisation (same rationale and values as
-  ! momentum_balance_solver_SSA_FEM_PETSc): the SNES unknown is u_hat = u /
+  ! Non-dimensionalisation: the SNES unknown is u_hat = u /
   ! velocity_scale and the residual is f_hat = (A u - b) / stress_scale, so both
   ! are O(1); the assembled Jacobian is scaled by velocity_scale / stress_scale to
   ! match.
@@ -82,7 +81,7 @@ module momentum_balance_solver_SSA_FD_SNES
   !
   ! PETSc interop: SNESSetFunction / SNESSetJacobian / SNESKSPSetUseEW are reached
   ! through bind(C) interfaces to the PETSc C API (the same work-around used for
-  ! SNESSetJacobian in momentum_balance_solver_SSA_FEM_PETSc and ct_PETSc_SNES_Poisson).
+  ! SNESSetJacobian in ct_PETSc_SNES_Poisson).
   ! The residual and Jacobian callbacks are bind(C) module procedures; the solver
   ! object is handed to them through the module pointer SSA_FD_SNES_active_solver,
   ! set for the duration of one SNESSolve (there is never more than one SSA solve
@@ -164,7 +163,7 @@ module momentum_balance_solver_SSA_FD_SNES
 
   ! Direct C bindings for the PETSc SNES routines that take a Fortran callback and/or
   ! a context pointer (the installed PETSc's legacy Fortran wrappers for these are
-  ! incomplete; see momentum_balance_solver_SSA_FEM_PETSc for the same pattern).
+  ! incomplete).
   interface
 
     integer(c_int) function snes_set_function( snes, r, f, ctx) bind(C, name='SNESSetFunction')

@@ -11,7 +11,6 @@ module ct_mass_conservation
   use netcdf_io_main, only: open_existing_netcdf_file_for_reading, setup_mesh_from_file, &
     close_netcdf_file, create_new_netcdf_file_for_writing, setup_mesh_in_netcdf_file, &
     add_field_mesh_dp_2D_notime, write_to_field_multopt_mesh_dp_2D_notime
-  use tests_main, only: test_mesh_is_self_consistent
   use assertions_basic, only: assert
   use Halfar_SIA_solution, only: Halfar
   use conservation_of_mass_main, only: calc_dHi_dt
@@ -27,10 +26,10 @@ module ct_mass_conservation
 contains
 
   !> Run all mass conservation component tests.
-  subroutine run_all_mass_cons_component_tests( output_dir, test_mesh_filenames)
+  subroutine run_all_mass_cons_component_tests( foldername_output, test_mesh_filenames)
 
     ! In/output variables:
-    character(len=*),               intent(in) :: output_dir
+    character(len=*),               intent(in) :: foldername_output
     character(len=*), dimension(:), intent(in) :: test_mesh_filenames
 
     ! Local variables:
@@ -44,10 +43,8 @@ contains
     if (par%primary) write(0,*) '  Running mass_cons component tests...'
     if (par%primary) write(0,*) ''
 
-    call create_mass_cons_component_tests_output_folder( output_dir, foldername_mass_cons)
-
     do i = 1, size( test_mesh_filenames,1)
-      call run_mass_cons_test_on_mesh( foldername_mass_cons, test_mesh_filenames( i))
+      call run_mass_cons_test_on_mesh( foldername_output, test_mesh_filenames( i))
     end do
 
     ! Remove routine from call stack
@@ -55,47 +52,11 @@ contains
 
   end subroutine run_all_mass_cons_component_tests
 
-  !> Create the output folder for the mass conservation component tests
-  subroutine create_mass_cons_component_tests_output_folder( output_dir, foldername_mass_cons)
-
-    ! In/output variables:
-    character(len=*), intent(in   ) :: output_dir
-    character(len=*), intent(  out) :: foldername_mass_cons
-
-    ! Local variables:
-    character(len=1024), parameter :: routine_name = 'create_mass_cons_component_tests_output_folder'
-    logical                        :: ex
-    integer                        :: ierr
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    foldername_mass_cons = trim( output_dir) // '/mass_conservation'
-
-    if (par%primary) then
-
-      ! Remove existing folder if necessary
-      inquire( file = trim( foldername_mass_cons) // '/.', exist = ex)
-      if (ex) then
-        call system('rm -rf ' // trim( foldername_mass_cons))
-      end if
-
-      ! Create the directory
-      call system('mkdir ' // trim( foldername_mass_cons))
-
-    end if
-    call MPI_BCAST( foldername_mass_cons, len(foldername_mass_cons), MPI_CHAR, 0, MPI_COMM_WORLD, ierr)
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine create_mass_cons_component_tests_output_folder
-
   !> Run the mass conservation test on a particular mesh
-  subroutine run_mass_cons_test_on_mesh( foldername_mass_cons, test_mesh_filename)
+  subroutine run_mass_cons_test_on_mesh( foldername_output, test_mesh_filename)
 
     ! In/output variables:
-    character(len=*), intent(in) :: foldername_mass_cons
+    character(len=*), intent(in) :: foldername_output
     character(len=*), intent(in) :: test_mesh_filename
 
     ! Local variables:
@@ -119,7 +80,7 @@ contains
     call close_netcdf_file( ncid)
 
     ! Check mesh self-consistency
-    call assert( test_mesh_is_self_consistent( mesh), 'mesh is not self-consistent')
+    call assert( mesh%is_self_consistent(), 'mesh is not self-consistent')
 
     ! Run all the mapping tests with different test ice sheets
     call allocate_ice_model( mesh, ice, 'ANT')
@@ -131,17 +92,17 @@ contains
 
     call setup_test_ice_sheet_linear( mesh, Hi, u_vav_b, v_vav_b, dHi_dt_ex)
     ice_sheet_name = 'linear'
-    call run_mass_cons_test_on_mesh_with_ice_sheet( foldername_mass_cons, test_mesh_filename, &
+    call run_mass_cons_test_on_mesh_with_ice_sheet( foldername_output, test_mesh_filename, &
       mesh, ice, Hi, u_vav_b, v_vav_b, dHi_dt_ex, ice_sheet_name)
 
     call setup_test_ice_sheet_periodic( mesh, Hi, u_vav_b, v_vav_b, dHi_dt_ex)
     ice_sheet_name = 'periodic'
-    call run_mass_cons_test_on_mesh_with_ice_sheet( foldername_mass_cons, test_mesh_filename, &
+    call run_mass_cons_test_on_mesh_with_ice_sheet( foldername_output, test_mesh_filename, &
       mesh, ice, Hi, u_vav_b, v_vav_b, dHi_dt_ex, ice_sheet_name)
 
     call setup_test_ice_sheet_Halfar( mesh, Hi, u_vav_b, v_vav_b, dHi_dt_ex)
     ice_sheet_name = 'Halfar'
-    call run_mass_cons_test_on_mesh_with_ice_sheet( foldername_mass_cons, test_mesh_filename, &
+    call run_mass_cons_test_on_mesh_with_ice_sheet( foldername_output, test_mesh_filename, &
       mesh, ice, Hi, u_vav_b, v_vav_b, dHi_dt_ex, ice_sheet_name)
 
     ! Remove routine from call stack
@@ -150,11 +111,11 @@ contains
   end subroutine run_mass_cons_test_on_mesh
 
   !> Run the mass conservation test on a particular mesh and a particular ice sheet
-  subroutine run_mass_cons_test_on_mesh_with_ice_sheet( foldername_mass_cons, test_mesh_filename, &
+  subroutine run_mass_cons_test_on_mesh_with_ice_sheet( foldername_output, test_mesh_filename, &
     mesh, ice, Hi, u_vav_b, v_vav_b, dHi_dt_ex, ice_sheet_name)
 
     ! In/output variables:
-    character(len=*),                        intent(in   ) :: foldername_mass_cons
+    character(len=*),                        intent(in   ) :: foldername_output
     character(len=*),                        intent(in   ) :: test_mesh_filename
     type(type_mesh),                         intent(in   ) :: mesh
     type(type_ice_model),                    intent(inout) :: ice
@@ -166,7 +127,7 @@ contains
     ! Local variables:
     character(len=1024), parameter         :: routine_name = 'run_mass_cons_test_on_mesh_with_function'
     real(dp), dimension(mesh%vi1:mesh%vi2, mesh%nC_mem) :: u_vav_perp
-    real(dp), dimension(mesh%vi1:mesh%vi2) :: Hb, Hs, SL
+    real(dp), dimension(mesh%vi1:mesh%vi2) :: dHb
     real(dp), dimension(mesh%vi1:mesh%vi2) :: SMB
     real(dp), dimension(mesh%vi1:mesh%vi2) :: BMB, LMB, AMB
     real(dp), dimension(mesh%vi1:mesh%vi2) :: fraction_margin
@@ -182,14 +143,15 @@ contains
     if (par%primary) write(0,*) '       Test ice sheet ' // &
       UPSY%stru%colour_string(trim(ice_sheet_name), 'light blue'), '...'
 
-    Hb              = 0._dp
-    Hs              = Hi
-    SL              = -100._dp
+    dHb = 0._dp
+    ice%geom%Hi(mesh%vi1:mesh%vi2) = Hi
+    ice%geom%Hb(mesh%vi1:mesh%vi2) = 0._dp
+    ice%geom%SL(mesh%vi1:mesh%vi2) = -100._dp
+    call ice%geom%calc_all_secondary_geometry_variables( dHb)
     SMB             = 0._dp
     BMB             = 0._dp
     LMB             = 0._dp
     AMB             = 0._dp
-    fraction_margin = 1._dp
     mask_noice      = .false.
     dHi_dt_target   = 0._dp
     dt              = 0.1_dp
@@ -226,7 +188,7 @@ contains
 
     ! Write results to output
     call write_mass_cons_test_results_to_file( &
-      foldername_mass_cons, test_mesh_filename, ice_sheet_name, mesh, Hi, dHi_dt_ex, &
+      foldername_output, test_mesh_filename, ice_sheet_name, mesh, Hi, dHi_dt_ex, &
       dHi_dt_expl, dHi_dt_semiimpl, dHi_dt_impl, dHi_dt_overimpl)
 
     ! Remove routine from call stack
@@ -236,11 +198,11 @@ contains
 
   ! !> Write the results of mass conservation test= for a particular mesh to a file.
   subroutine write_mass_cons_test_results_to_file( &
-    foldername_mass_cons, test_mesh_filename, function_name, mesh, Hi, dHi_dt_ex, &
+    foldername_output, test_mesh_filename, function_name, mesh, Hi, dHi_dt_ex, &
     dHi_dt_expl, dHi_dt_semiimpl, dHi_dt_impl, dHi_dt_overimpl)
 
     ! In/output variables:
-    character(len=*),                       intent(in) :: foldername_mass_cons
+    character(len=*),                       intent(in) :: foldername_output
     character(len=*),                       intent(in) :: test_mesh_filename
     character(len=*),                       intent(in) :: function_name
     type(type_mesh),                        intent(in) :: mesh
@@ -265,7 +227,7 @@ contains
     mesh_name = test_mesh_filename( 1:len_trim( test_mesh_filename)-3)
     i = index( mesh_name, '/', back = .true.)
     mesh_name = mesh_name( i+1:len_trim( mesh_name))
-    filename = trim( foldername_mass_cons) // '/res_' // &
+    filename = trim( foldername_output) // '/res_' // &
       trim( mesh_name) // '_' // trim( function_name) // '.nc'
     call create_new_netcdf_file_for_writing( filename, ncid)
     call setup_mesh_in_netcdf_file( filename, ncid, mesh)

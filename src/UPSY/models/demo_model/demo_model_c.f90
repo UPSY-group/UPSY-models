@@ -8,6 +8,7 @@ module demo_model_c
   use fields_main, only: third_dimension
   use demo_model_basic, only: atype_demo_model
   use mpi_f08, only: MPI_WIN
+  use remapping_methods, only: remapping_method
   use demo_model_b, only: type_demo_model_b
 
   implicit none
@@ -60,7 +61,7 @@ contains
       name      = 'test_field_c', &
       long_name = 'test field for demo model c', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = remapping_method%reallocate())
 
     ! Remove routine from call stack
     call finalise_routine( routine_name)

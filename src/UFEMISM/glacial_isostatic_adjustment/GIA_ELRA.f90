@@ -1,6 +1,7 @@
 module GIA_ELRA
 
   use precisions, only: dp
+  use UPSY_main, only: UPSY
   use mpi_basic, only: par, sync
   use call_stack_and_comp_time_tracking, only: crash, init_routine, finalise_routine
   use model_configuration, only: C
@@ -10,14 +11,12 @@ module GIA_ELRA
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use GIA_model_types, only: type_GIA_model, type_ELRA_model
   use region_types, only: type_model_region
-  use xy_grid_basic, only: setup_xy_grid
   use reallocate_mod, only: reallocate_bounds
   use mpi_distributed_memory_grid, only: gather_gridded_data_to_primary, distribute_gridded_data_from_primary, &
     gather_gridded_data_to_all
   use xy_grid_basic, only: type_xy_grid
   use reference_geometry_types, only: type_reference_geometry
   use ice_geometry_basics, only: is_floating
-  use remapping_main, only: map_from_mesh_vertices_to_xy_grid_2D, map_from_xy_grid_to_mesh_2D
   use kelvin_function, only: kelvin
   use netcdf_io_main, only: open_existing_netcdf_file_for_reading, setup_xy_grid_from_file, &
     close_netcdf_file, read_field_from_xy_file_dp_2D
@@ -102,7 +101,8 @@ contains
     end do
 
     ! Map relative surface load to the GIA grid
-    call map_from_mesh_vertices_to_xy_grid_2D( mesh, grid, C%output_dir, GIA%relative_surface_load_mesh, GIA%relative_surface_load_grid)
+    call UPSY%remapping%remap( mesh, UPSY%Arakawa_grid%a(), GIA%relative_surface_load_mesh, &
+      grid, UPSY%Arakawa_grid%a(), GIA%relative_surface_load_grid, UPSY%remapping%method%second_order_conservative())
 
     !! Gather data to primary
     call gather_gridded_data_to_primary( grid, GIA%relative_surface_load_grid, ELRA%relative_surface_load_grid_tot)
@@ -129,7 +129,8 @@ contains
     end if
 
     ! Map the actual bedrock deformation from the mesh to the grid
-    call map_from_mesh_vertices_to_xy_grid_2D( mesh, grid, C%output_dir, ice%dHb, ELRA%dHb_grid_partial)
+    call UPSY%remapping%remap( mesh, UPSY%Arakawa_grid%a(), ice%dHb, &
+      grid, UPSY%Arakawa_grid%a(), ELRA%dHb_grid_partial, UPSY%remapping%method%second_order_conservative())
 
     ! gather data from all processors to primary, from partial grid vec to total 2D grid
     call gather_gridded_data_to_primary( grid, ELRA%dHb_grid_partial, ELRA%dHb_grid_tot)
@@ -150,7 +151,8 @@ contains
     call distribute_gridded_data_from_primary( grid, ELRA%dHb_dt_grid_partial, ELRA%dHb_dt_grid)
 
     ! remap from partial grid vec data to mesh model
-    call map_from_xy_grid_to_mesh_2D( grid, mesh, C%output_dir, ELRA%dHb_dt_grid_partial, ELRA%dHb_dt_mesh)
+    call UPSY%remapping%remap( grid, UPSY%Arakawa_grid%a(), ELRA%dHb_dt_grid_partial, &
+      mesh, UPSY%Arakawa_grid%a(), ELRA%dHb_dt_mesh, UPSY%remapping%method%second_order_conservative())
 
     ! multiply the GIA time-step to calculate the bedrock deformation
     GIA%dHb_next = GIA%dHb_prev + ELRA%dHb_dt_mesh * C%dt_GIA
@@ -269,9 +271,10 @@ contains
 
     ! Read the spatially variable relaxation time on its original grid
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_xy_grid_from_file( filename, ncid, grid_from_file)
+    call setup_xy_grid_from_file( filename, ncid, grid%lambda_M, grid%phi_M, grid%beta_stereo, grid_from_file)
     allocate( tau_from_file( grid_from_file%n1:grid_from_file%n2), source = 0._dp)
-    call read_field_from_xy_file_dp_2D( filename, 'tau', tau_from_file)
+    call read_field_from_xy_file_dp_2D( filename, 'tau', tau_from_file, &
+      grid%lambda_M, grid%phi_M, grid%beta_stereo)
     call close_netcdf_file( ncid)
 
     ! Remap to the GIA grid

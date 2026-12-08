@@ -6,6 +6,7 @@ MODULE basal_hydrology_new
 
   use mpi_f08, only: MPI_COMM_WORLD, MPI_ALLREDUCE, MPI_IN_PLACE, MPI_DOUBLE_PRECISION, MPI_MIN
   USE precisions                                             , ONLY: dp
+  use UPSY_main, only: UPSY
   USE mpi_basic                                              , ONLY: par, sync
   USE call_stack_and_comp_time_tracking                      , ONLY: init_routine, finalise_routine
   USE model_configuration                                    , ONLY: C
@@ -25,7 +26,6 @@ MODULE basal_hydrology_new
   use conservation_of_mass_utilities                         , only: calc_n_interior_neighbours
   use crash_mod                                              , only: crash, warning, happy
   USE reallocate_mod                                         , ONLY: reallocate_bounds
-  use remapping_main                                         , only: map_from_mesh_to_mesh_with_reallocation_2D
   use checksum_mod                                           , only: checksum
 
   IMPLICIT NONE
@@ -1473,9 +1473,12 @@ CONTAINS
     CALL init_routine( routine_name)
 
     ! Reallocate memory for main variables (Figure out what to calculate again and what to remap)
-    call map_from_mesh_to_mesh_with_reallocation_2D(mesh_old, mesh_new, C%output_dir, basal_hydro%W)
-    call map_from_mesh_to_mesh_with_reallocation_2D(mesh_old, mesh_new, C%output_dir, basal_hydro%W_til)
-    call map_from_mesh_to_mesh_with_reallocation_2D(mesh_old, mesh_new, C%output_dir, basal_hydro%P)
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), basal_hydro%W)
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), basal_hydro%W_til)
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), basal_hydro%P)
 
     call reallocate_bounds(basal_hydro%P_o, mesh_new%vi1, mesh_new%vi2)
     call reallocate_bounds(basal_hydro%W_til_next, mesh_new%vi1, mesh_new%vi2)

@@ -1,6 +1,7 @@
 module climate_model_basic
 
   use precisions, only: dp
+  use UPSY_main, only: UPSY
   use parameters, only: pi, NaN
   use model_configuration, only: C
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, warning, crash
@@ -116,14 +117,14 @@ contains
       name      = 'T2m', &
       long_name = 'Monthly mean 2-m air temperature', &
       units     = 'K', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Precip, self%wPrecip, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Precip', &
       long_name = 'Monthly total precipitation', &
       units     = 'm.w.e.', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Allocate stuff that is specific to each individual climate model implementation
     call self%allocate_climate_model()
@@ -185,6 +186,8 @@ contains
     ! Initialise stuff that is specific to each individual climate model implementation
     call self%initialise_climate_model( geom, refgeo_PD, refgeo_init)
 
+    call self%checksum()
+
     ! Remove routine from call stack
     call finalise_routine( routine_name)
 
@@ -237,6 +240,8 @@ contains
 
     end if
 
+    call self%checksum()
+
     ! Remove routine from call stack
     call finalise_routine( routine_name)
 
@@ -264,6 +269,8 @@ contains
 
     ! Remap stuff that is specific to each individual climate model implementation
     call self%remap_climate_model( mesh_new)
+
+    call self%checksum()
 
     ! Remove routine from call stack
     call finalise_routine( routine_name)

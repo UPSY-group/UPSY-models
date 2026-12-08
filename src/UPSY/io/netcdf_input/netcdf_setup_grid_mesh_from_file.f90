@@ -7,14 +7,12 @@ module netcdf_setup_grid_mesh_from_file
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, crash
   use xy_grid_basic, only: type_xy_grid
   use lat_grid_basic, only: type_lat_grid
-  use lonlat_grid_basic, only: type_lonlat_grid
+  use lonlat_grid_basic, only: type_lonlat_grid, &
+    calc_lonlat_field_to_vector_form_translation_tables, setup_lonlat_grid_parallelisation
   use mesh_basic, only: type_mesh
-  use mesh_memory, only: allocate_mesh_primary
-  use mesh_parallel_creation, only: broadcast_mesh
+  use mesh_memory, only: allocate_mesh_primary, broadcast_mesh_primary
   use mesh_secondary, only: calc_all_secondary_mesh_data
   use mesh_disc_calc_matrix_operators_2D, only: calc_all_matrix_operators_mesh
-  use lonlat_grid_basic, only: calc_lonlat_field_to_vector_form_translation_tables
-  use xy_grid_basic, only: calc_secondary_xy_grid_data
   use netcdf_basic
   use tests_main
   use netcdf, only: NF90_FLOAT, NF90_DOUBLE, NF90_INT64
@@ -28,13 +26,16 @@ module netcdf_setup_grid_mesh_from_file
 
 contains
 
-  subroutine setup_xy_grid_from_file( filename, ncid, grid)
+  subroutine setup_xy_grid_from_file( filename, ncid, lambda_M, phi_M, beta_stereo, grid)
     !< Set up an x/y-grid from a NetCDF file
 
     ! In/output variables:
-    character(len=*), intent(in   ) :: filename
-    integer,          intent(in   ) :: ncid
-    type(type_xy_grid),  intent(  out) :: grid
+    character(len=*),   intent(in   ) :: filename
+    integer,            intent(in   ) :: ncid
+    real(dp),           intent(in   ) :: lambda_M
+    real(dp),           intent(in   ) :: phi_M
+    real(dp),           intent(in   ) :: beta_stereo
+    type(type_xy_grid), intent(  out) :: grid
 
     ! Local variables:
     character(len=1024), parameter :: routine_name = 'setup_xy_grid_from_file'
@@ -94,7 +95,7 @@ contains
     call MPI_BCAST( grid%y(:), grid%ny, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
 
     ! Calculate secondary grid geometry data
-    call calc_secondary_xy_grid_data( grid)
+    call grid%calc_secondary_data( lambda_M, phi_M, beta_stereo)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -145,8 +146,18 @@ contains
     call MPI_BCAST( grid%lon(:), grid%nlon, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
     call MPI_BCAST( grid%lat(:), grid%nlat, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
 
+    grid%dlon = grid%lon(2) - grid%lon(1)
+    grid%dlat = grid%lat(2) - grid%lat(1)
+
+    ! Metadata
+    grid%lonmin = grid%lon( 1)
+    grid%lonmax = grid%lon( grid%nlon)
+    grid%latmin = grid%lat( 1)
+    grid%latmax = grid%lat( grid%nlat)
+
     ! Secondary data
     call calc_lonlat_field_to_vector_form_translation_tables( grid)
+    call setup_lonlat_grid_parallelisation( grid)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -244,13 +255,11 @@ contains
     call read_var_primary( filename, ncid, id_var_Tricc         , mesh%Tricc         )
     call read_var_primary( filename, ncid, id_var_TriC          , mesh%TriC          )
 
-    ! Safety - check if the mesh data read from NetCDF makes sense
-    if (par%primary) then
-      if (.not. test_mesh_is_self_consistent( mesh)) call crash('invalid mesh in file ' // trim( filename))
-    end if
-
     ! Broadcast read mesh from the primary to the other processes
-    call broadcast_mesh( mesh)
+    call broadcast_mesh_primary( mesh)
+
+    ! Safety - check if the mesh data read from NetCDF makes sense
+    if (.not. mesh%is_self_consistent()) call crash('invalid mesh in file ' // trim( filename))
 
     ! Calculate secondary mesh data
     call calc_all_secondary_mesh_data( mesh, mesh%lambda_M, mesh%phi_M, mesh%beta_stereo)

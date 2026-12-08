@@ -13,11 +13,9 @@ module ISMIP7_forcing_field_types
     setup_xy_grid_from_file, close_netcdf_file, inquire_fill_value, inquire_var, read_var_primary
   use mpi_distributed_memory_grid, only: distribute_gridded_data_from_primary
   use smooth_gridded_data, only: extrapolate_fillvalue_Gaussian_grid
-  use apply_maps, only: apply_map_xy_grid_to_mesh_2D, apply_map_xy_grid_to_mesh_3D
-  use remapping_grid_to_mesh_vertices, only: create_map_from_xy_grid_to_mesh_vertices
   use parameters, only: NaN, freshwater_density, sec_per_year, ice_density
   use xy_grid_basic, only: type_xy_grid
-  use remapping_types, only: type_map
+  use remapping_basic, only: type_map
   use dist_to_hybrid_mod, only: dist_to_hybrid
   use models_basic, only: atype_model
   use Arakawa_grid_mod, only: Arakawa_grid
@@ -135,21 +133,21 @@ module ISMIP7_forcing_field_types
         name      = trim( name) // '_val0', &
         long_name = trim( long_name) // ' - timeframe 0', &
         units     = trim( units), &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       call model%create_field( self%val1, self%wval1, &
         model%mesh, Arakawa_grid%a(), third_dimension%month(), &
         name      = trim( name) // '_val1', &
         long_name = trim( long_name) // ' - timeframe 1', &
         units     = trim( units), &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       call model%create_field( self%val_interp, self%wval_interp, &
         model%mesh, Arakawa_grid%a(), third_dimension%month(), &
         name      = trim( name) // '_val_interp', &
         long_name = trim( long_name) // ' - time-interpolated', &
         units     = trim( units), &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       ! Remove routine from call stack
       call finalise_routine( routine_name)
@@ -177,21 +175,21 @@ module ISMIP7_forcing_field_types
         name      = trim( name) // '_val0', &
         long_name = trim( long_name) // ' - timeframe 0', &
         units     = trim( units), &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       call model%create_field( self%val1, self%wval1, &
         model%mesh, Arakawa_grid%a(), &
         name      = trim( name) // '_val1', &
         long_name = trim( long_name) // ' - timeframe 1', &
         units     = trim( units), &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       call model%create_field( self%val_interp, self%wval_interp, &
         model%mesh, Arakawa_grid%a(), &
         name      = trim( name) // '_val_interp', &
         long_name = trim( long_name) // ' - time-interpolated', &
         units     = trim( units), &
-        remap_method = 'reallocate')
+        remap_method = UPSY%remapping%method%reallocate())
 
       ! Remove routine from call stack
       call finalise_routine( routine_name)
@@ -248,12 +246,13 @@ module ISMIP7_forcing_field_types
       ! Read the grid from the first listed input file
       filename = trim( self%filenames(1))
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_xy_grid_from_file( filename, ncid, self%grid_raw)
+      call setup_xy_grid_from_file( filename, ncid, mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, self%grid_raw)
       call close_netcdf_file( ncid)
 
       ! Calculate the remapping operator
       self%grid_raw%name = 'ISMIP7_input_grid_' // trim( self%name)
-      call create_map_from_xy_grid_to_mesh_vertices( self%grid_raw, mesh, C%output_dir, self%map, '2nd_order_conservative')
+      call self%map%create( self%grid_raw, UPSY%Arakawa_grid%a(), mesh, UPSY%Arakawa_grid%a(), &
+        UPSY%remapping%method%second_order_conservative())
 
       ! Finalise routine path
       call finalise_routine( routine_name)
@@ -497,8 +496,7 @@ module ISMIP7_forcing_field_types
       call extrapolate_fillvalue_Gaussian_grid( self%grid_raw, d_grid_vec_partial, sigma, fill_value)
 
       ! Remap data to mesh
-      call apply_map_xy_grid_to_mesh_3D( self%grid_raw, mesh, self%map, d_grid_vec_partial, d_dist)
-      call dist_to_hybrid( mesh%pai_V, 12, d_dist, val)
+      call self%map%apply( d_grid_vec_partial, d_dist)
 
       ! Unit conversions
       select case (self%name)
@@ -573,8 +571,7 @@ module ISMIP7_forcing_field_types
       call extrapolate_fillvalue_Gaussian_grid( self%grid_raw, d_grid_vec_partial, sigma, fill_value)
 
       ! Remap data to mesh
-      call apply_map_xy_grid_to_mesh_2D( self%grid_raw, mesh, self%map, d_grid_vec_partial, d_dist)
-      call dist_to_hybrid( mesh%pai_V, d_dist, val)
+      call self%map%apply( d_grid_vec_partial, d_dist)
 
       ! Unit conversions
       select case (self%name)

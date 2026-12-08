@@ -16,7 +16,6 @@ module momentum_balance_solver_hybrid_DIVA_BPA
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use ice_velocity_model_basic, only: atype_ice_velocity_model
   use reallocate_mod, only: reallocate_bounds
-  use remapping_main, only: map_from_mesh_to_mesh_with_reallocation_2D, map_from_mesh_to_mesh_with_reallocation_3D
   use mesh_disc_apply_operators, only: map_a_b_2D, map_b_a_2D, map_b_a_3D, map_a_b_3D
   use mesh_disc_calc_matrix_operators_3D, only: calc_3D_matrix_operators_mesh
   use mesh_ROI_polygons
@@ -493,45 +492,6 @@ contains
 
     call crash('FIXME')
 
-    ! ! Remap the fields that are re-used during the viscosity iteration
-    ! ! ================================================================
-
-    ! ! allocate memory for velocities on the a-grid (vertices)
-    ! allocate( u_vav_a ( mesh_old%vi1: mesh_old%vi2             ))
-    ! allocate( v_vav_a ( mesh_old%vi1: mesh_old%vi2             ))
-    ! allocate( u_ak    ( mesh_old%vi1: mesh_old%vi2, mesh_old%nz))
-    ! allocate( v_ak    ( mesh_old%vi1: mesh_old%vi2, mesh_old%nz))
-
-    ! ! Map data from the triangles of the old mesh to the vertices of the old mesh
-    ! call map_b_a_2D( mesh_old, self%u_vav_b, u_vav_a)
-    ! call map_b_a_2D( mesh_old, self%v_vav_b, v_vav_a)
-    ! call map_b_a_3D( mesh_old, self%u_bk   , u_ak   )
-    ! call map_b_a_3D( mesh_old, self%v_bk   , v_ak   )
-
-    ! ! Remap data from the vertices of the old mesh to the vertices of the new mesh
-    ! call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, u_vav_a, '2nd_order_conservative')
-    ! call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, v_vav_a, '2nd_order_conservative')
-    ! call map_from_mesh_to_mesh_with_reallocation_3D( mesh_old, mesh_new, C%output_dir, u_ak   , '2nd_order_conservative')
-    ! call map_from_mesh_to_mesh_with_reallocation_3D( mesh_old, mesh_new, C%output_dir, v_ak   , '2nd_order_conservative')
-
-    ! ! reallocate memory for the data on the triangles
-    ! call reallocate_bounds( self%u_vav_b, mesh_new%ti1, mesh_new%ti2             )
-    ! call reallocate_bounds( self%v_vav_b, mesh_new%ti1, mesh_new%ti2             )
-    ! call reallocate_bounds( self%u_bk   , mesh_new%ti1, mesh_new%ti2, mesh_new%nz)
-    ! call reallocate_bounds( self%v_bk   , mesh_new%ti1, mesh_new%ti2, mesh_new%nz)
-
-    ! ! Map data from the vertices of the new mesh to the triangles of the new mesh
-    ! call map_a_b_2D( mesh_new, u_vav_a, self%u_vav_b)
-    ! call map_a_b_2D( mesh_new, v_vav_a, self%v_vav_b)
-    ! call map_a_b_3D( mesh_new, u_ak   , self%u_bk   )
-    ! call map_a_b_3D( mesh_new, v_ak   , self%v_bk   )
-
-    ! ! Remap data of the separate DIVA and BPA solvers
-    ! ! ===============================================
-
-    ! call self%DIVA%remap( mesh_old, mesh_new)
-    ! call self%BPA %remap( mesh_old, mesh_new)
-
     ! Finalise routine path
     call finalise_routine( routine_name)
 
@@ -763,12 +723,14 @@ contains
 
     ! Read grid from file
     call open_existing_netcdf_file_for_reading( filename_hybrid_DIVA_BPA_mask, ncid)
-    call setup_xy_grid_from_file( filename_hybrid_DIVA_BPA_mask, ncid, grid)
+    call setup_xy_grid_from_file( filename_hybrid_DIVA_BPA_mask, ncid, &
+      self%mesh%lambda_M, self%mesh%phi_M, self%mesh%beta_stereo, grid)
     call close_netcdf_file( ncid)
 
     ! Read gridded mask from file
     allocate( mask_int_grid_vec_partial( grid%n1: grid%n2))
-    call read_field_from_xy_file_int_2D( filename_hybrid_DIVA_BPA_mask, 'mask_BPA', mask_int_grid_vec_partial)
+    call read_field_from_xy_file_int_2D( filename_hybrid_DIVA_BPA_mask, 'mask_BPA', mask_int_grid_vec_partial, &
+      grid%lambda_M, grid%phi_M, grid%beta_stereo)
 
     ! Gather partial gridded data to the primary and broadcast the total field to all processes
     allocate( mask_int_grid( grid%nx, grid%ny))

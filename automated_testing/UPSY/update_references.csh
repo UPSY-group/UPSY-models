@@ -16,13 +16,28 @@ else
   exit 1
 endif
 
+# Force single-threaded BLAS/OpenMP, so that results are reproducible across machines
+# with different core counts (threaded BLAS reductions change the floating-point
+# summation order). Only applies to test runs, not to regular simulations.
+setenv OMP_NUM_THREADS 1
+setenv OPENBLAS_NUM_THREADS 1
+
 set all_tests = ( \
   component_test_mesh_creation \
   component_test_mesh_discretisation \
   component_test_mesh_focussing \
   component_test_mesh_remapping_grid_grid \
   component_test_mesh_remapping_mesh_grid \
-  component_test_mesh_remapping_mesh_mesh)
+  component_test_mesh_remapping_mesh_mesh \
+  component_test_ugrid \
+  component_test_remapping_xy_grid_to_xy_grid \
+  component_test_remapping_xy_grid_to_mesh \
+  component_test_remapping_mesh_to_xy_grid \
+  component_test_remapping_mesh_vertices_to_mesh_vertices \
+  component_test_remapping_mesh_vertices_to_mesh_triangles \
+  component_test_remapping_mesh_triangles_to_mesh_vertices \
+  component_test_remapping_mesh_triangles_to_mesh_triangles \
+  )
 
 foreach test_name ($all_tests)
 

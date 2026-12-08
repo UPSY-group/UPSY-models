@@ -1,6 +1,7 @@
 module ice_velocity_model_basic
 
   use precisions, only: dp
+  use UPSY_main, only: UPSY
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use crash_mod, only: crash
   use ice_velocity_model_data, only: atype_ice_velocity_model_data
@@ -13,7 +14,7 @@ module ice_velocity_model_basic
   use mesh_zeta, only: vertical_average
   use mpi_distributed_memory, only: gather_to_all
   use map_velocities_to_c_grid, only: map_velocities_from_b_to_c_2D, &
-    map_velocities_from_b_to_c_3D, map_velocities_from_a_to_c_2D
+    map_velocities_from_b_to_c_3D
   use ice_model_data, only: atype_ice_model_data
   use parameters, only: ice_density, seawater_density, NaN
   use CSR_matrix_vector_multiplication, only: multiply_CSR_matrix_with_vector_local
@@ -34,7 +35,7 @@ module ice_velocity_model_basic
       procedure, public :: deallocate   => ice_velocity_model_deallocate
       procedure, public :: remap        => ice_velocity_model_remap
 
-      procedure, public :: calc_secondary_velocities
+      procedure, public :: calc_secondary_velocities_from_3D
       procedure, public :: calc_u_vav_perp
       procedure, public :: calc_vertical_velocities
       procedure, public :: calc_dw_dz
@@ -84,35 +85,35 @@ contains
       name      = 'u_3D', &
       long_name = '3-D ice velocity in the x-direction', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%v_3D, self%wv_3D, &
       self%mesh, Arakawa_grid%a(), third_dimension%ice_zeta( C%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'v_3D', &
       long_name = '3-D ice velocity in the y-direction', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%u_3D_b, self%wu_3D_b, &
       self%mesh, Arakawa_grid%b(), third_dimension%ice_zeta( C%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'u_3D_b', &
       long_name = '3-D ice velocity in the x-direction on the triangles', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%v_3D_b, self%wv_3D_b, &
       self%mesh, Arakawa_grid%b(), third_dimension%ice_zeta( C%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'v_3D_b', &
       long_name = '3-D ice velocity in the y-direction on the triangles', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%w_3D, self%ww_3D, &
       self%mesh, Arakawa_grid%a(), third_dimension%ice_zeta( C%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'w_3D', &
       long_name = '3-D ice velocity in the z-direction', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Vertically averaged
     call self%create_field( self%u_vav, self%wu_vav, &
@@ -120,49 +121,49 @@ contains
       name      = 'u_vav', &
       long_name = 'Vertically averaged ice velocity in the x-direction', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%v_vav, self%wv_vav, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'v_vav', &
       long_name = 'Vertically averaged ice velocity in the y-direction', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%u_vav_b, self%wu_vav_b, &
       self%mesh, Arakawa_grid%b(), &
       name      = 'u_vav_b', &
       long_name = 'Vertically averaged ice velocity in the x-direction on the triangles', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%v_vav_b, self%wv_vav_b, &
       self%mesh, Arakawa_grid%b(), &
       name      = 'v_vav_b', &
       long_name = 'Vertically averaged ice velocity in the y-direction on the triangles', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%uabs_vav, self%wuabs_vav, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'uabs_vav', &
       long_name = 'Vertically averaged ice speed', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%uabs_vav_b, self%wuabs_vav_b, &
       self%mesh, Arakawa_grid%b(), &
       name      = 'uabs_vav_b', &
       long_name = 'Vertically averaged ice speed on the triangles', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%u_vav_perp, self%wu_vav_perp, &
       self%mesh, Arakawa_grid%b(), third_dimension%vertex_connectivity( mesh%nC_mem), &
       name      = 'u_vav_perp', &
       long_name = 'Vertically averaged ice velocity perpendicular to Voronoi cell boundaries', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! DENK DROM
     self%u_vav     ( self%mesh%vi1:self%mesh%vi2) = 0._dp
@@ -179,49 +180,49 @@ contains
       name      = 'u_surf', &
       long_name = 'Surface ice velocity in the x-direction', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%v_surf, self%wv_surf, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'v_surf', &
       long_name = 'Surface ice velocity in the y-direction', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%u_surf_b, self%wu_surf_b, &
       self%mesh, Arakawa_grid%b(), &
       name      = 'u_surf_b', &
       long_name = 'Surface ice velocity in the x-direction on the triangles', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%v_surf_b, self%wv_surf_b, &
       self%mesh, Arakawa_grid%b(), &
       name      = 'v_surf_b', &
       long_name = 'Surface ice velocity in the y-direction on the triangles', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%w_surf, self%ww_surf, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'w_surf', &
       long_name = 'Surface ice velocity in the z-direction', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%uabs_surf, self%wuabs_surf, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'uabs_surf', &
       long_name = 'Surface ice speed', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%uabs_surf_b, self%wuabs_surf_b, &
       self%mesh, Arakawa_grid%b(), &
       name      = 'uabs_surf_b', &
       long_name = 'Surface ice speed on the triangles', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Base
     call self%create_field( self%u_base, self%wu_base, &
@@ -229,49 +230,49 @@ contains
       name      = 'u_base', &
       long_name = 'Basal ice velocity in the x-direction', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%v_base, self%wv_base, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'v_base', &
       long_name = 'Basal ice velocity in the y-direction', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%u_base_b, self%wu_base_b, &
       self%mesh, Arakawa_grid%b(), &
       name      = 'u_base_b', &
       long_name = 'Basal ice velocity in the x-direction on the triangles', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%v_base_b, self%wv_base_b, &
       self%mesh, Arakawa_grid%b(), &
       name      = 'v_base_b', &
       long_name = 'Basal ice velocity in the y-direction on the triangles', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%w_base, self%ww_base, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'w_base', &
       long_name = 'Basal ice velocity in the z-direction', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%uabs_base, self%wuabs_base, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'uabs_base', &
       long_name = 'Basal ice speed', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%uabs_base_b, self%wuabs_base_b, &
       self%mesh, Arakawa_grid%b(), &
       name      = 'uabs_base_b', &
       long_name = 'Basal ice speed on the triangles', &
       units     = 'm yr^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Strain rates
     call self%create_field( self%du_dx_3D, self%wdu_dx_3D, &
@@ -279,63 +280,63 @@ contains
       name      = 'du_dx_3D', &
       long_name = '3-D xx strain rate', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%du_dy_3D, self%wdu_dy_3D, &
       self%mesh, Arakawa_grid%a(), third_dimension%ice_zeta( mesh%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'du_dy_3D', &
       long_name = '3-D xy strain rate', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%du_dz_3D, self%wdu_dz_3D, &
       self%mesh, Arakawa_grid%a(), third_dimension%ice_zeta( mesh%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'du_dz_3D', &
       long_name = '3-D xz strain rate', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%dv_dx_3D, self%wdv_dx_3D, &
       self%mesh, Arakawa_grid%a(), third_dimension%ice_zeta( mesh%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'dv_dx_3D', &
       long_name = '3-D yx strain rate', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%dv_dy_3D, self%wdv_dy_3D, &
       self%mesh, Arakawa_grid%a(), third_dimension%ice_zeta( mesh%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'dv_dy_3D', &
       long_name = '3-D yy strain rate', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%dv_dz_3D, self%wdv_dz_3D, &
       self%mesh, Arakawa_grid%a(), third_dimension%ice_zeta( mesh%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'dv_dz_3D', &
       long_name = '3-D yz strain rate', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%dw_dx_3D, self%wdw_dx_3D, &
       self%mesh, Arakawa_grid%a(), third_dimension%ice_zeta( mesh%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'dw_dx_3D', &
       long_name = '3-D zx strain rate', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%dw_dy_3D, self%wdw_dy_3D, &
       self%mesh, Arakawa_grid%a(), third_dimension%ice_zeta( mesh%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'dw_dy_3D', &
       long_name = '3-D zy strain rate', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%dw_dz_3D, self%wdw_dz_3D, &
       self%mesh, Arakawa_grid%a(), third_dimension%ice_zeta( mesh%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'dw_dz_3D', &
       long_name = '3-D zz strain rate', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Flow regime
     call self%create_field( self%R_shear, self%wR_shear, &
@@ -343,7 +344,7 @@ contains
       name      = 'R_shear', &
       long_name = 'Slide/shear ratio', &
       units     = '', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Remove routine from call stack
     call finalise_routine( routine_name, n_extra_MPI_windows_expected = 10)
@@ -495,7 +496,7 @@ contains
     model_name = 'ice_velocity'
   end function get_model_name
 
-  subroutine calc_secondary_velocities( self, ice, geom, BMB)
+  subroutine calc_secondary_velocities_from_3D( self, ice, geom, BMB)
     !< Calculate all secondary ice velocities (surface, base, vertical average)
     !< from the 3-D velocities on the b-grid
 
@@ -506,116 +507,7 @@ contains
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: BMB
 
     ! Local variables:
-    character(len=*), parameter       :: routine_name = 'calc_secondary_velocities'
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    select case (C%choice_stress_balance_approximation)
-    case default
-      call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-    case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-      ! These solvers define velocities on the b-grid (triangles)
-      call calc_secondary_velocities_from_3D_b( self, ice, geom, BMB)
-    case ('SSA_FEM_PETSc')
-      ! These solvers define velocities on the a-grid (vertices)
-      call calc_secondary_velocities_from_3D_a( self, ice, geom, BMB)
-    end select
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_secondary_velocities
-
-  subroutine calc_secondary_velocities_from_3D_a( self, ice, geom, BMB)
-    !< Calculate all secondary ice velocities (surface, base, vertical average)
-    !< from the 3-D velocities on the a-grid
-
-    ! In/output variables:
-    class(atype_ice_velocity_model),                  intent(inout) :: self
-    class(atype_ice_model_data),                      intent(in   ) :: ice
-    class(atype_ice_geometry_model_data),             intent(in   ) :: geom
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: BMB
-
-    ! Local variables:
-    character(len=*), parameter       :: routine_name = 'calc_secondary_velocities_from_3D_a'
-    integer                           :: vi,ti
-    real(dp), dimension(self%mesh%nz) :: u_prof, v_prof
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    do vi = self%mesh%vi1, self%mesh%vi2
-
-      ! Surface
-      self%u_surf   ( vi) = self%u_3D( vi,1)
-      self%v_surf   ( vi) = self%v_3D( vi,1)
-      self%uabs_surf( vi) = hypot( self%u_surf( vi), self%v_surf( vi))
-
-      ! Base
-      self%u_base   ( vi) = self%u_3D( vi,C%nz)
-      self%v_base   ( vi) = self%v_3D( vi,C%nz)
-      self%uabs_base( vi) = hypot( self%u_base( vi), self%v_base( vi))
-
-      ! Vertical average
-      u_prof = self%u_3D( vi,:)
-      v_prof = self%v_3D( vi,:)
-      self%u_vav   ( vi) = vertical_average( self%mesh%zeta, u_prof)
-      self%v_vav   ( vi) = vertical_average( self%mesh%zeta, v_prof)
-      self%uabs_vav( vi) = hypot( self%u_vav( vi), self%v_vav( vi))
-
-    end do
-
-    ! == Calculate velocities on the b-grid
-
-    ! 3-D
-    call map_a_b_3D( self%mesh, self%u_3D  , self%u_3D_b  )
-    call map_a_b_3D( self%mesh, self%v_3D  , self%v_3D_b  )
-
-    ! Surface
-    call map_a_b_2D( self%mesh, self%u_surf, self%u_surf_b)
-    call map_a_b_2D( self%mesh, self%v_surf, self%v_surf_b)
-
-    ! Base
-    call map_a_b_2D( self%mesh, self%u_base, self%u_base_b)
-    call map_a_b_2D( self%mesh, self%v_base, self%v_base_b)
-
-    ! Vertical average
-    call map_a_b_2D( self%mesh, self%u_vav , self%u_vav_b )
-    call map_a_b_2D( self%mesh, self%v_vav , self%v_vav_b )
-
-    ! Absolute
-    do ti = self%mesh%ti1, self%mesh%ti2
-      self%uabs_surf_b( ti) = hypot( self%u_surf_b( ti), self%v_surf_b( ti))
-      self%uabs_base_b( ti) = hypot( self%u_base_b( ti), self%v_base_b( ti))
-      self%uabs_vav_b ( ti) = hypot( self%u_vav_b ( ti), self%v_vav_b ( ti))
-    end do
-
-    call self%calc_u_vav_perp()
-    call self%calc_vertical_velocities( ice, geom, BMB)
-
-    ! Slide/shear ratio
-    do vi = self%mesh%vi1, self%mesh%vi2
-      self%R_shear( vi) = (self%uabs_base( vi) + 0.1_dp) / (self%uabs_surf( vi) + 0.1_dp)
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_secondary_velocities_from_3D_a
-
-  subroutine calc_secondary_velocities_from_3D_b( self, ice, geom, BMB)
-    !< Calculate all secondary ice velocities (surface, base, vertical average)
-    !< from the 3-D velocities on the b-grid
-
-    ! In/output variables:
-    class(atype_ice_velocity_model),                  intent(inout) :: self
-    class(atype_ice_model_data),                      intent(in   ) :: ice
-    class(atype_ice_geometry_model_data),             intent(in   ) :: geom
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: BMB
-
-    ! Local variables:
-    character(len=*), parameter       :: routine_name = 'calc_secondary_velocities_from_3D_b'
+    character(len=*), parameter       :: routine_name = 'calc_secondary_velocities_from_3D'
     integer                           :: vi,ti
     real(dp), dimension(self%mesh%nz) :: u_prof, v_prof
 
@@ -679,7 +571,7 @@ contains
     ! Finalise routine path
     call finalise_routine( routine_name)
 
-  end subroutine calc_secondary_velocities_from_3D_b
+  end subroutine calc_secondary_velocities_from_3D
 
   subroutine calc_u_vav_perp( self)
     !< Calculate the vertically averaged ice velocity component
@@ -698,17 +590,7 @@ contains
     call init_routine( routine_name)
 
     ! Calculate vertically averaged ice velocities on the edges
-
-    select case (C%choice_stress_balance_approximation)
-    case default
-      call crash('invalid choice_stress_balance_approximation ' // trim( C%choice_stress_balance_approximation))
-    case ('none','SIA','SSA','SSA_FD_SNES','SIA/SSA','DIVA','BPA','hybrid DIVA/BPA')
-      ! These solvers define velocities on the b-grid (triangles)
-      call map_velocities_from_b_to_c_2D( self%mesh, self%u_vav_b, self%v_vav_b, u_vav_c, v_vav_c)
-    case ('SSA_FEM_PETSc')
-      ! These solvers define velocities on the a-grid (vertices)
-      call map_velocities_from_a_to_c_2D( self%mesh, self%u_vav, self%v_vav, u_vav_c, v_vav_c)
-    end select
+    call map_velocities_from_b_to_c_2D( self%mesh, self%u_vav_b, self%v_vav_b, u_vav_c, v_vav_c)
 
     call gather_to_all( u_vav_c, u_vav_c_tot)
     call gather_to_all( v_vav_c, v_vav_c_tot)

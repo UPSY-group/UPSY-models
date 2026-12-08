@@ -2,6 +2,7 @@ module ice_dynamics_main
 
   use mpi_basic, only: par
   use precisions, only: dp
+  use UPSY_main, only: UPSY
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, crash, warning
   use model_configuration, only: C
   use parameters, only: grav, ice_density, seawater_density
@@ -25,8 +26,6 @@ module ice_dynamics_main
   use zeta_gradients, only: calc_zeta_gradients
   use mpi_distributed_memory, only: gather_to_all, distribute_from_primary
   use mpi_distributed_shared_memory, only: gather_dist_shared_to_all
-  use remapping_main, only: map_from_mesh_to_mesh_2D, map_from_mesh_to_mesh_with_reallocation_2D, &
-    map_from_mesh_to_mesh_with_reallocation_3D
   use reallocate_mod, only: reallocate_bounds
   use inversion_utilities, only: initialise_dHi_dt_target
   use mesh_disc_apply_operators, only: ddx_a_a_2D, ddy_a_a_2D
@@ -504,7 +503,8 @@ contains
     call ice%vel %remap( mesh_new)
 
     ! Remap dHi/dt to improve stability of the P/C scheme after mesh updates
-    call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, ice%dHi_dt, '2nd_order_conservative')
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), ice%dHi_dt)
 
     ! === Thermodynamics and rheology ===
     ! ===================================
@@ -516,7 +516,8 @@ contains
     Ti_min = minval(ice%Ti)
 
     ! Use 2nd-order conservative remapping for the ice temperature.
-    call map_from_mesh_to_mesh_with_reallocation_3D( mesh_old, mesh_new, C%output_dir, ice%Ti, '2nd_order_conservative')
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), ice%Ti)
 
     ! Make sure that no values are smaller than the original minimum
     ice%Ti = max( ice%Ti, Ti_min)
@@ -950,10 +951,14 @@ contains
     ! ================================================================
 
     SMB_old( mesh_old%vi1: mesh_old%vi2) = SMB%SMB( mesh_old%vi1: mesh_old%vi2)
-    call map_from_mesh_to_mesh_2D( mesh_old, mesh, C%output_dir, SMB_old, SMB_new, '2nd_order_conservative')
-    call map_from_mesh_to_mesh_2D( mesh_old, mesh, C%output_dir, BMB%BMB, BMB_new, '2nd_order_conservative')
-    call map_from_mesh_to_mesh_2D( mesh_old, mesh, C%output_dir, LMB%LMB, LMB_new, '2nd_order_conservative')
-    call map_from_mesh_to_mesh_2D( mesh_old, mesh, C%output_dir, AMB%AMB, AMB_new, '2nd_order_conservative')
+    call UPSY%remapping%remap( mesh_old, UPSY%Arakawa_grid%a(), SMB_old, &
+      mesh, UPSY%Arakawa_grid%a(), SMB_new, UPSY%remapping%method%second_order_conservative())
+    call UPSY%remapping%remap( mesh_old, UPSY%Arakawa_grid%a(), BMB%BMB, &
+      mesh, UPSY%Arakawa_grid%a(), BMB_new, UPSY%remapping%method%second_order_conservative())
+    call UPSY%remapping%remap( mesh_old, UPSY%Arakawa_grid%a(), LMB%LMB, &
+      mesh, UPSY%Arakawa_grid%a(), LMB_new, UPSY%remapping%method%second_order_conservative())
+    call UPSY%remapping%remap( mesh_old, UPSY%Arakawa_grid%a(), AMB%AMB, &
+      mesh, UPSY%Arakawa_grid%a(), AMB_new, UPSY%remapping%method%second_order_conservative())
 
     ! == Relax the ice thickness for a few time steps
     ! ===============================================

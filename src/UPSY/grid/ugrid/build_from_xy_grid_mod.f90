@@ -15,6 +15,15 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
+    ! Bounding box
+    ugrid%xmin = xy_grid%xmin - xy_grid%dx / 2._dp
+    ugrid%xmax = xy_grid%xmax + xy_grid%dx / 2._dp
+    ugrid%ymin = xy_grid%ymin - xy_grid%dx / 2._dp
+    ugrid%ymax = xy_grid%ymax + xy_grid%dx / 2._dp
+
+    ! Distance tolerance
+    ugrid%tol_dist = xy_grid%tol_dist
+
     ! Build from the regular (a-grid) or staggered (b/cx/cy-grid) grid cells
     if     (xy_grid_Arakawa_grid == Arakawa_grid%a()) then
       ugrid%name = 'ugrid_xy_grid_' // trim( xy_grid%name) // '_a'
@@ -33,7 +42,7 @@ contains
     end if
 
     ! Finalise routine path
-    call finalise_routine( routine_name)
+    call finalise_routine( routine_name, n_extra_MPI_windows_expected = 6)
 
   end subroutine build_from_xy_grid
 
@@ -74,6 +83,7 @@ contains
       end do
       end do
     end if
+    call sync_node
 
     call allocate_dist_shared( ugrid%face_coordinates, ugrid%wface_coordinates, [1, ugrid%nFaces], [1, 2])
     if (par%node_primary) then
@@ -85,6 +95,7 @@ contains
       end do
       end do
     end if
+    call sync_node
 
     ! Face-node connectivity
     ugrid%face_node_connectivity_fill_value = -999
@@ -108,6 +119,7 @@ contains
       end do
       end do
     end if
+    call sync_node
 
     ! Face-face connectivity
     ugrid%face_face_connectivity_fill_value = -999
@@ -151,12 +163,13 @@ contains
       end do
       end do
     end if
+    call sync_node
 
     ! Parallelisation info
     ugrid%pai = xy_grid%pai
 
     ! Finalise routine path
-    call finalise_routine( routine_name)
+    call finalise_routine( routine_name, n_extra_MPI_windows_expected = 6)
 
   end subroutine build_from_xy_grid_a
 

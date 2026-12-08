@@ -7,13 +7,12 @@ module mesh_creation_from_reduced_geometry
   use model_configuration, only: C
   use mpi_basic, only: par
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, crash
-  use mesh_memory, only: allocate_mesh_primary
+  use mesh_memory, only: allocate_mesh_primary, broadcast_mesh_primary
   use mesh_dummy_meshes, only: initialise_dummy_mesh_5
   use mesh_refinement_basic, only: refine_mesh_uniform, refine_mesh_line, refine_mesh_polygon
   use mesh_refinement_fun, only: refine_CalvMIP_shelf_donut
   use mesh_Lloyds_algorithm, only: Lloyds_algorithm_single_iteration
   use mesh_contiguous_domains, only: enforce_contiguous_process_domains
-  use mesh_parallel_creation, only: broadcast_mesh
   use mesh_secondary, only: calc_all_secondary_mesh_data
   use mesh_disc_calc_matrix_operators_2D, only: calc_all_matrix_operators_mesh
   use mesh_creation_refine_in_ROIs, only: refine_mesh_in_regions_of_interest
@@ -224,7 +223,7 @@ contains
     end if ! if (par%primary) then
 
     ! Broadcast the primary's mesh
-    call broadcast_mesh( mesh)
+    call broadcast_mesh_primary( mesh)
 
     ! == Calculate secondary geometry data
     ! ====================================

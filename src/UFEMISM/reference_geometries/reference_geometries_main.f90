@@ -440,6 +440,7 @@ contains
     ! Local variables:
     character(len=1024), parameter        :: routine_name = 'initialise_reference_geometry_raw_idealised'
     real(dp)                              :: xmin, xmax, ymin, ymax
+    real(dp)                              :: lambda_M, phi_M, beta_stereo
     character(len=1024)                   :: name
     real(dp), dimension(:,:), allocatable :: Hi, Hb, Hs, SL
     integer                               :: i,j
@@ -457,30 +458,43 @@ contains
     case default
       call crash('unknown region_name "' // trim( region_name))
     case ('NAM')
-      xmin = C%xmin_NAM
-      xmax = C%xmax_NAM
-      ymin = C%ymin_NAM
-      ymax = C%ymax_NAM
+      xmin        = C%xmin_NAM
+      xmax        = C%xmax_NAM
+      ymin        = C%ymin_NAM
+      ymax        = C%ymax_NAM
+      lambda_M    = C%lambda_M_NAM
+      phi_M       = C%phi_M_NAM
+      beta_stereo = C%beta_stereo_NAM
     case ('EAS')
-      xmin = C%xmin_EAS
-      xmax = C%xmax_EAS
-      ymin = C%ymin_EAS
-      ymax = C%ymax_EAS
+      xmin        = C%xmin_EAS
+      xmax        = C%xmax_EAS
+      ymin        = C%ymin_EAS
+      ymax        = C%ymax_EAS
+      lambda_M    = C%lambda_M_EAS
+      phi_M       = C%phi_M_EAS
+      beta_stereo = C%beta_stereo_EAS
     case ('GRL')
-      xmin = C%xmin_GRL
-      xmax = C%xmax_GRL
-      ymin = C%ymin_GRL
-      ymax = C%ymax_GRL
+      xmin        = C%xmin_GRL
+      xmax        = C%xmax_GRL
+      ymin        = C%ymin_GRL
+      ymax        = C%ymax_GRL
+      lambda_M    = C%lambda_M_GRL
+      phi_M       = C%phi_M_GRL
+      beta_stereo = C%beta_stereo_GRL
     case ('ANT')
-      xmin = C%xmin_ANT
-      xmax = C%xmax_ANT
-      ymin = C%ymin_ANT
-      ymax = C%ymax_ANT
+      xmin        = C%xmin_ANT
+      xmax        = C%xmax_ANT
+      ymin        = C%ymin_ANT
+      ymax        = C%ymax_ANT
+      lambda_M    = C%lambda_M_ANT
+      phi_M       = C%phi_M_ANT
+      beta_stereo = C%beta_stereo_ANT
     end select
 
     ! Set up a square grid to generate the idealised geometry on
     name = 'temp_grid_for_idealised_geometry_lines'
-    call refgeo%grid_raw%setup( name, xmin, xmax, ymin, ymax, dx_refgeo_idealised)
+    call refgeo%grid_raw%setup( name, xmin, xmax, ymin, ymax, dx_refgeo_idealised, &
+      lambda_M, phi_M, beta_stereo)
 
     ! allocate memory for partial grid data
     allocate( refgeo%Hi_grid_raw( refgeo%grid_raw%n1: refgeo%grid_raw%n2), source = 0._dp)

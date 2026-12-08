@@ -72,7 +72,7 @@ contains
     character(len=*),    intent(in   ) :: name
     real(dp),            intent(in   ) :: xmin, xmax, ymin, ymax        ! [m] Domain
     real(dp),            intent(in   ) :: dx                            ! [m] Resolution
-    real(dp), optional,  intent(in   ) :: lambda_M, phi_M, beta_stereo
+    real(dp),            intent(in   ) :: lambda_M, phi_M, beta_stereo
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'setup_xy_grid'

@@ -171,7 +171,7 @@ contains
     ymin = mesh_mod%ymin
     ymax = mesh_mod%ymax
     dx = (xmax - xmin) / 50._dp
-    call grid%setup( name, xmin, xmax, ymin, ymax, dx)
+    call grid%setup( name, xmin, xmax, ymin, ymax, dx, mesh_mod%lambda_M, mesh_mod%phi_M, mesh_mod%beta_stereo)
 
     ! Create test data
     allocate( d( grid%n1: grid%n2))

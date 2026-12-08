@@ -77,7 +77,7 @@ contains
     call calc_all_matrix_operators_mesh( mesh)
 
     ! Grid, much finer than the mesh
-    call grid%setup( 'grid_cdf_over_cell', xmin, xmax, ymin, ymax, dx)
+    call grid%setup( 'grid_cdf_over_cell', xmin, xmax, ymin, ymax, dx, mesh%lambda_M, mesh%phi_M, mesh%beta_stereo)
 
     ! Source field f(x,y) = x
     allocate( d_grid( grid%n1: grid%n2))

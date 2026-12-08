@@ -200,7 +200,7 @@ contains
 
       grid_name = 'grid_'//trim(domain_name)//'_'//trim(adjustl(resolution_str))//'_m'
       call grid%setup( grid_name, xmin, xmax, ymin, ymax, resolution, &
-        lambda_M = lambda_M, phi_M = phi_M, beta_stereo = beta_stereo)
+        lambda_M, phi_M, beta_stereo)
 
       ! Write to NetCDF file
       filename = trim( foldername_output)//'/'//trim( grid_name)//'.nc'

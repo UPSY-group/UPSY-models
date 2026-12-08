@@ -36,6 +36,9 @@ contains
     real(dp), parameter            :: ymin = 0._dp
     real(dp), parameter            :: ymax = 10._dp
     real(dp), parameter            :: dx   = 1._dp
+    real(dp), parameter            :: lambda_M    = 0._dp
+    real(dp), parameter            :: phi_M       = -90._dp
+    real(dp), parameter            :: beta_stereo = 71._dp
     type(type_xy_grid)             :: grid
 
     ! Add routine to call stack
@@ -45,7 +48,7 @@ contains
     test_name = trim( test_name_parent) // '/' // trim( test_name_local)
 
     ! Set up a simple test grid
-    call grid%setup( grid_name, xmin, xmax, ymin, ymax, dx)
+    call grid%setup( grid_name, xmin, xmax, ymin, ymax, dx, lambda_M, phi_M, beta_stereo)
 
     call unit_tests_netcdf_xy_grid_int_2D       ( test_name, grid)
     call unit_tests_netcdf_xy_grid_int_3D       ( test_name, grid)

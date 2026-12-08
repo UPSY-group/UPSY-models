@@ -521,7 +521,7 @@ CONTAINS
     ! Create the square smooth grid
     grid_name = 'square_grid_smooth_' // region%name
     call region%grid_smooth%setup( grid_name, region%mesh%xmin, region%mesh%xmax, region%mesh%ymin, region%mesh%ymax, dx_grid_smooth, &
-       lambda_M = region%mesh%lambda_M, phi_M = region%mesh%phi_M, beta_stereo = region%mesh%beta_stereo)
+       region%mesh%lambda_M, region%mesh%phi_M, region%mesh%beta_stereo)
 
     ! Set up a regional frocing data type so the regional models can run asynchronously
     regional_forcing = forcing
@@ -668,7 +668,7 @@ CONTAINS
     ! Create the square output grid
     grid_name = 'square_grid_output_' // region%name
     call region%output_grid%setup( grid_name, region%mesh%xmin, region%mesh%xmax, region%mesh%ymin, region%mesh%ymax, dx_grid_output, &
-       lambda_M = region%mesh%lambda_M, phi_M = region%mesh%phi_M, beta_stereo = region%mesh%beta_stereo)
+       region%mesh%lambda_M, region%mesh%phi_M, region%mesh%beta_stereo)
 
     ! Create the main regional output files
     CALL create_main_regional_output_file_mesh( region)

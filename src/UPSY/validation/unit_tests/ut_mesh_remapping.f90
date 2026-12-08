@@ -81,6 +81,9 @@ contains
     real(dp)                       :: xmin, xmax, ymin, ymax, dx
     character(len=1024)            :: name
     type(type_xy_grid)             :: grid
+    real(dp), parameter            :: lambda_M    = 0._dp
+    real(dp), parameter            :: phi_M       = -90._dp
+    real(dp), parameter            :: beta_stereo = 71._dp
 
     ! Add routine to call stack
     call init_routine( routine_name)
@@ -95,7 +98,7 @@ contains
     ymin = 0._dp
     ymax = 10._dp * pi
     dx   = pi
-    call grid%setup( name, xmin, xmax, ymin, ymax, dx)
+    call grid%setup( name, xmin, xmax, ymin, ymax, dx, lambda_M, phi_M, beta_stereo)
 
     call test_trace_line_grid_start( test_name, grid)
     call test_trace_line_grid_a    ( test_name, grid)

@@ -1,7 +1,7 @@
 module climate_snapshot_plus_anomalies
-  ! This climate model takes a snapshot as in the other "snapshot-type" climate models, 
-  ! and modified it via time-and-space-varying temperature and precipitation "anomalies" over it. 
-  ! Anomalies are read from a file, and are a difference for temperatures and ratio for precipitation 
+  ! This climate model takes a snapshot as in the other "snapshot-type" climate models,
+  ! and modified it via time-and-space-varying temperature and precipitation "anomalies" over it.
+  ! Anomalies are read from a file, and are a difference for temperatures and ratio for precipitation
   ! (therefore avoiding negative values).
   ! In short, the climate field is computed as follows:
   ! Temperature   = snapshot(x,y,m) + dT(x,y,m,time)
@@ -73,7 +73,7 @@ module climate_snapshot_plus_anomalies
       real(dp), dimension(:    ), allocatable       :: ins_lat
       real(dp),                   allocatable       :: ins_t0, ins_t1
       integer,                    allocatable       :: ins_ti0,ins_ti1
-      
+
       ! anomalies
       real(dp), dimension(:,:), contiguous, pointer :: T2m_anomaly       => null()  ! Monthly mean 2m air temperature anomaly (K)
       real(dp), dimension(:,:), contiguous, pointer :: Precip_anomaly    => null()  ! Monthly mean precipitation anomaly (m)
@@ -111,7 +111,7 @@ module climate_snapshot_plus_anomalies
 
     end type type_climate_model_snapshot_plus_anomalies
 
-  
+
 
 
 contains
@@ -134,56 +134,56 @@ contains
       name      = 'T2m_baseline', &
       long_name = 'Baseline monthly mean 2-m air temperature', &
       units     = 'K', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Precip_baseline, self%wPrecip_baseline, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Precip_baseline', &
       long_name = 'Baseline monthly total precipitation', &
       units     = 'm.w.e. month^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Hs_baseline, self%wHs_baseline, &
       self%mesh, Arakawa_grid%a(), &
       name      = 'Hs_baseline', &
       long_name = 'Baseline Surface elevation', &
       units     = 'm', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Q_TOA, self%wQ_TOA, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Q_TOA', &
       long_name = 'Monthly insolation', &
       units     = 'W m^-2', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%ins_Q_TOA0, self%wins_Q_TOA0, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'ins_Q_TOA0', &
       long_name = 'Monthly insolation (prev timeframe)', &
       units     = 'W m^-2', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%ins_Q_TOA1, self%wins_Q_TOA1, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'ins_Q_TOA1', &
       long_name = 'Monthly insolation (next timeframe)', &
       units     = 'W m^-2', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Wind_LR, self%wWind_LR, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Wind_LR', &
       long_name = 'Monthly 10m wind velocity in x-direction', &
       units     = 'm s^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Wind_DU, self%wWind_DU, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Wind_DU', &
       long_name = 'Monthly 10m wind velocity in y-direction', &
       units     = 'm s^-1', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Anomalies
     call self%create_field( self%T2m_anomaly, self%wT2m_anomaly, &
@@ -191,42 +191,42 @@ contains
       name      = 'T2m_anomaly', &
       long_name = 'Monthly mean 2-m air temperature anomaly', &
       units     = 'K', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Precip_anomaly, self%wPrecip_anomaly, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Precip_anomaly', &
       long_name = 'Monthly total precipitation anomaly (ratio)', &
       units     = '-', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%T2m_anomaly_0, self%wT2m_anomaly_0, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'T2m_anomaly_0', &
       long_name = 'Monthly mean 2-m air temperature anomaly (prev frame)', &
       units     = 'K', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Precip_anomaly_0, self%wPrecip_anomaly_0, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Precip_anomaly_0', &
       long_name = 'Monthly total precipitation anomaly (ratio, prev frame)', &
       units     = '-', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%T2m_anomaly_1, self%wT2m_anomaly_1, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'T2m_anomaly_1', &
       long_name = 'Monthly mean 2-m air temperature anomaly (next frame)', &
       units     = 'K', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%Precip_anomaly_1, self%wPrecip_anomaly_1, &
       self%mesh, Arakawa_grid%a(), third_dimension%month(), &
       name      = 'Precip_anomaly_1', &
       long_name = 'Monthly total precipitation anomaly (ratio, next frame)', &
       units     = '-', &
-      remap_method = 'reallocate')
+      remap_method = UPSY%remapping%method%reallocate())
 
     ! Remove routine from call stack
     call finalise_routine( routine_name)
@@ -410,11 +410,11 @@ contains
     ! In/out variables
     class(type_climate_model_snapshot_plus_anomalies), intent(inout) :: self
     type(type_mesh), target,                           intent(in   ) :: mesh_new
-    
+
 
     ! Local variables
     character(LEN=256), parameter                         :: routine_name = 'climate_model_snapshot_plus_anomalies_remap'
-    
+
     ! Add routine to path
     call init_routine( routine_name)
 
@@ -561,7 +561,7 @@ contains
   subroutine apply_geometry_downscaling_corrections(self, geom)
     ! Applies corrections for temperature and precipitation
     ! to correct for the mismatch between T and P at the forcing's ice surface elevation and the model's ice surface elevation
-    
+
     ! In this version, since T2m and Precip have been computed with their anomalies before
     ! the downscaling function is called (and are always updated prior to its call),
     ! we use T2m and Precip directly instead of their baseline
@@ -578,7 +578,7 @@ contains
     ! Add routine to path
     CALL init_routine( routine_name)
 
-    
+
     allocate( T_inv     (self%mesh%vi1:self%mesh%vi2, 12))
     allocate( T_inv_ref (self%mesh%vi1:self%mesh%vi2, 12))
 
@@ -594,7 +594,7 @@ contains
         ! Calculate inversion-layer temperatures
         T_inv_ref( vi, m) = 88.9_dp + 0.67_dp *  self%T2m( vi, m)
         T_inv(     vi, m) = 88.9_dp + 0.67_dp * (self%T2m( vi, m) - self%lapse_rate_temp * (geom%Hs( vi) - self%Hs_baseline( vi)))
-        
+
         ! Correct precipitation based on a simple Clausius-Clapeyron method (Jouzel & Merlivat, 1984; Huybrechts, 2002)
         ! Same as implemented in IMAU-ICE
         self%Precip( vi, m) = self%Precip( vi, m) * (T_inv_ref( vi, m) / T_inv( vi, m))**2 * EXP(22.47_dp * (T0 / T_inv_ref( vi, m) - T0 / T_inv( vi, m)))

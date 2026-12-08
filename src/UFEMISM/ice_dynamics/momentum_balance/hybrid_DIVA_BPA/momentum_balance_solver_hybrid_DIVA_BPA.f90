@@ -723,12 +723,14 @@ contains
 
     ! Read grid from file
     call open_existing_netcdf_file_for_reading( filename_hybrid_DIVA_BPA_mask, ncid)
-    call setup_xy_grid_from_file( filename_hybrid_DIVA_BPA_mask, ncid, grid)
+    call setup_xy_grid_from_file( filename_hybrid_DIVA_BPA_mask, ncid, &
+      self%mesh%lambda_M, self%mesh%phi_M, self%mesh%beta_stereo, grid)
     call close_netcdf_file( ncid)
 
     ! Read gridded mask from file
     allocate( mask_int_grid_vec_partial( grid%n1: grid%n2))
-    call read_field_from_xy_file_int_2D( filename_hybrid_DIVA_BPA_mask, 'mask_BPA', mask_int_grid_vec_partial)
+    call read_field_from_xy_file_int_2D( filename_hybrid_DIVA_BPA_mask, 'mask_BPA', mask_int_grid_vec_partial, &
+      grid%lambda_M, grid%phi_M, grid%beta_stereo)
 
     ! Gather partial gridded data to the primary and broadcast the total field to all processes
     allocate( mask_int_grid( grid%nx, grid%ny))

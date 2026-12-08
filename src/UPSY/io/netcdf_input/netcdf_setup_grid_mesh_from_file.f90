@@ -27,13 +27,16 @@ module netcdf_setup_grid_mesh_from_file
 
 contains
 
-  subroutine setup_xy_grid_from_file( filename, ncid, grid)
+  subroutine setup_xy_grid_from_file( filename, ncid, lambda_M, phi_M, beta_stereo, grid)
     !< Set up an x/y-grid from a NetCDF file
 
     ! In/output variables:
-    character(len=*), intent(in   ) :: filename
-    integer,          intent(in   ) :: ncid
-    type(type_xy_grid),  intent(  out) :: grid
+    character(len=*),   intent(in   ) :: filename
+    integer,            intent(in   ) :: ncid
+    real(dp),           intent(in   ) :: lambda_M
+    real(dp),           intent(in   ) :: phi_M
+    real(dp),           intent(in   ) :: beta_stereo
+    type(type_xy_grid), intent(  out) :: grid
 
     ! Local variables:
     character(len=1024), parameter :: routine_name = 'setup_xy_grid_from_file'
@@ -93,7 +96,7 @@ contains
     call MPI_BCAST( grid%y(:), grid%ny, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
 
     ! Calculate secondary grid geometry data
-    call grid%calc_secondary_data()
+    call grid%calc_secondary_data( lambda_M, phi_M, beta_stereo)
 
     ! Finalise routine path
     call finalise_routine( routine_name)

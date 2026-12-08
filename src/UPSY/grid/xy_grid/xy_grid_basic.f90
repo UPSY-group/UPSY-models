@@ -152,7 +152,7 @@ contains
 
     ! In/output variables:
     class(type_xy_grid), intent(inout) :: self
-    real(dp), optional,  intent(in   ) :: lambda_M, phi_M, beta_stereo
+    real(dp),            intent(in   ) :: lambda_M, phi_M, beta_stereo
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'calc_secondary_xy_grid_data'
@@ -189,26 +189,21 @@ contains
     call self%calc_field_to_vector_form_translation_tables()
     call self%setup_parallelisation()
 
-    ! Lon/lat-coordinates
-    if (present( lambda_M) .or. present( phi_M) .or. present( beta_stereo)) then
+    ! Projection
+    self%lambda_M    = lambda_M
+    self%phi_M       = phi_M
+    self%beta_stereo = beta_stereo
 
-      ! Safety
-      if (.not. (present( lambda_M) .and. present( phi_M) .and. present( beta_stereo))) then
-        call crash('need lambda_M, phi_M, and beta_stereo!')
-      end if
-
-      ! allocate memory
-      allocate( self%lon( self%nx, self%ny))
-      allocate( self%lat( self%nx, self%ny))
-
-      ! Calculate lon/lat-coordinates for each grid point using the provided oblique stereographic projection parameters
-      do i = 1, self%nx
-      do j = 1, self%ny
-        call inverse_oblique_sg_projection( self%x( i), self%y( j), lambda_M, phi_M, beta_stereo, self%lon( i,j), self%lat( i,j))
-      end do
-      end do
-
-    end if
+    ! Calculate lon/lat-coordinates for each grid point using the provided oblique stereographic projection parameters
+    allocate( self%lon( self%nx, self%ny))
+    allocate( self%lat( self%nx, self%ny))
+    do i = 1, self%nx
+    do j = 1, self%ny
+      call inverse_oblique_sg_projection( self%x( i), self%y( j), &
+        self%lambda_M, self%phi_M, self%beta_stereo, &
+        self%lon( i,j), self%lat( i,j))
+    end do
+    end do
 
     ! Finalise routine path
     call finalise_routine( routine_name)

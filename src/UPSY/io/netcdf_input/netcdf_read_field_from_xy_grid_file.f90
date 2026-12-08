@@ -25,7 +25,7 @@ module netcdf_read_field_from_xy_grid_file
 contains
 
   subroutine read_field_from_xy_file_int_2D( filename, field_name_options, &
-    d_grid_vec_partial, time_to_read)
+    d_grid_vec_partial, lambda_M, phi_M, beta_stereo, time_to_read)
     !< Read a 2-D data field from a NetCDF file on an x/y-grid
 
     ! NOTE: the grid should be read before, and memory allocated for d_grid_vec_partial!
@@ -34,6 +34,7 @@ contains
     character(len=*),                 intent(in   ) :: filename
     character(len=*),                 intent(in   ) :: field_name_options
     integer,  dimension(:),           intent(  out) :: d_grid_vec_partial
+    real(dp),                         intent(in   ) :: lambda_M, phi_M, beta_stereo
     real(dp),               optional, intent(in   ) :: time_to_read
 
     ! Local variables:
@@ -57,7 +58,7 @@ contains
     call open_existing_netcdf_file_for_reading( filename, ncid)
 
     ! Set up the grid from the file
-    call setup_xy_grid_from_file( filename, ncid, grid_loc)
+    call setup_xy_grid_from_file( filename, ncid, lambda_M, phi_M, beta_stereo, grid_loc)
 
     ! Look for the specified variable in the file
     call inquire_var_multopt( filename, ncid, field_name_options, id_var, var_name = var_name)
@@ -170,7 +171,7 @@ contains
   end subroutine read_field_from_xy_file_int_2D
 
   subroutine read_field_from_xy_file_int_3D( filename, field_name_options, &
-    d_grid_vec_partial, time_to_read)
+    d_grid_vec_partial, lambda_M, phi_M, beta_stereo, time_to_read)
     !< Read a 3-D data field from a NetCDF file on an x/y-grid
 
     ! NOTE: the grid should be read before, and memory allocated for d_grid_vec_partial!
@@ -179,6 +180,7 @@ contains
     character(len=*),                   intent(in   ) :: filename
     character(len=*),                   intent(in   ) :: field_name_options
     integer,  dimension(:,:),           intent(  out) :: d_grid_vec_partial
+    real(dp),                           intent(in   ) :: lambda_M, phi_M, beta_stereo
     real(dp),                 optional, intent(in   ) :: time_to_read
 
     ! Local variables:
@@ -204,7 +206,7 @@ contains
     call open_existing_netcdf_file_for_reading( filename, ncid)
 
     ! Set up the grid from the file
-    call setup_xy_grid_from_file( filename, ncid, grid_loc)
+    call setup_xy_grid_from_file( filename, ncid, lambda_M, phi_M, beta_stereo, grid_loc)
 
     ! Set up the vertical coordinate zeta from the file
     call setup_zeta_from_file( filename, ncid, nzeta_loc, zeta_loc)
@@ -312,7 +314,7 @@ contains
   end subroutine read_field_from_xy_file_int_3D
 
   subroutine read_field_from_xy_file_dp_2D( filename, field_name_options, &
-    d_grid_vec_partial, time_to_read, extrapolate_fillvalues)
+    d_grid_vec_partial, lambda_M, phi_M, beta_stereo, time_to_read, extrapolate_fillvalues)
     !< Read a 2-D data field from a NetCDF file on an x/y-grid
 
     ! NOTE: the grid should be read before, and memory allocated for d_grid_vec_partial!
@@ -321,6 +323,7 @@ contains
     character(len=*),                 intent(in   ) :: filename
     character(len=*),                 intent(in   ) :: field_name_options
     real(dp), dimension(:),           intent(  out) :: d_grid_vec_partial
+    real(dp),                         intent(in   ) :: lambda_M, phi_M, beta_stereo
     real(dp),               optional, intent(in   ) :: time_to_read
     logical,                optional, intent(in   ) :: extrapolate_fillvalues
 
@@ -353,7 +356,7 @@ contains
     call open_existing_netcdf_file_for_reading( filename, ncid)
 
     ! Set up the grid from the file
-    call setup_xy_grid_from_file( filename, ncid, grid_loc)
+    call setup_xy_grid_from_file( filename, ncid, lambda_M, phi_M, beta_stereo, grid_loc)
 
     ! Look for the specified variable in the file
     call inquire_var_multopt( filename, ncid, field_name_options, id_var, var_name = var_name)
@@ -474,7 +477,7 @@ contains
   end subroutine read_field_from_xy_file_dp_2D
 
   subroutine read_field_from_xy_file_dp_2D_monthly( filename, field_name_options, &
-    d_grid_vec_partial, time_to_read, extrapolate_fillvalues)
+    d_grid_vec_partial, lambda_M, phi_M, beta_stereo, time_to_read, extrapolate_fillvalues)
     !< Read a 2-D monthly data field from a NetCDF file on an x/y-grid
 
     ! NOTE: the grid should be read before, and memory allocated for d_grid_vec_partial!
@@ -483,6 +486,7 @@ contains
     character(len=*),                   intent(in   ) :: filename
     character(len=*),                   intent(in   ) :: field_name_options
     real(dp), dimension(:,:),           intent(  out) :: d_grid_vec_partial
+    real(dp),                           intent(in   ) :: lambda_M, phi_M, beta_stereo
     real(dp),                 optional, intent(in   ) :: time_to_read
     logical,                  optional, intent(in   ) :: extrapolate_fillvalues
 
@@ -515,7 +519,7 @@ contains
     call open_existing_netcdf_file_for_reading( filename, ncid)
 
     ! Set up the grid from the file
-    call setup_xy_grid_from_file( filename, ncid, grid_loc)
+    call setup_xy_grid_from_file( filename, ncid, lambda_M, phi_M, beta_stereo, grid_loc)
 
     ! Look for the specified variable in the file
     call inquire_var_multopt( filename, ncid, field_name_options, id_var, var_name = var_name)
@@ -632,7 +636,7 @@ contains
   end subroutine read_field_from_xy_file_dp_2D_monthly
 
   subroutine read_field_from_xy_file_dp_3D( filename, field_name_options, &
-    d_grid_vec_partial, time_to_read, extrapolate_fillvalues)
+    d_grid_vec_partial, lambda_M, phi_M, beta_stereo, time_to_read, extrapolate_fillvalues)
     !< Read a 3-D data field from a NetCDF file on an x/y-grid
 
     ! NOTE: the grid should be read before, and memory allocated for d_grid_vec_partial!
@@ -641,6 +645,7 @@ contains
     character(len=*),                   intent(in   ) :: filename
     character(len=*),                   intent(in   ) :: field_name_options
     real(dp), dimension(:,:),           intent(  out) :: d_grid_vec_partial
+    real(dp),                           intent(in   ) :: lambda_M, phi_M, beta_stereo
     real(dp),                 optional, intent(in   ) :: time_to_read
     logical,                  optional, intent(in   ) :: extrapolate_fillvalues
 
@@ -675,7 +680,7 @@ contains
     call open_existing_netcdf_file_for_reading( filename, ncid)
 
     ! Set up the grid from the file
-    call setup_xy_grid_from_file( filename, ncid, grid_loc)
+    call setup_xy_grid_from_file( filename, ncid, lambda_M, phi_M, beta_stereo, grid_loc)
 
     ! Set up the vertical coordinate zeta from the file
     call setup_zeta_from_file( filename, ncid, nzeta_loc, zeta_loc)
@@ -792,7 +797,7 @@ contains
   end subroutine read_field_from_xy_file_dp_3D
 
   subroutine read_field_from_xy_file_dp_3D_ocean( filename, field_name_options, &
-    d_grid_vec_partial, time_to_read, extrapolate_fillvalues)
+    d_grid_vec_partial, lambda_M, phi_M, beta_stereo, time_to_read, extrapolate_fillvalues)
     ! Read a 3-D data ocean field from a NetCDF file on an x/y-grid
     !
     ! NOTE: the grid should be read before, and memory allocated for d_grid_vec_partial!
@@ -801,6 +806,7 @@ contains
     character(len=*),                   intent(in   ) :: filename
     character(len=*),                   intent(in   ) :: field_name_options
     real(dp), dimension(:,:),           intent(  out) :: d_grid_vec_partial
+    real(dp),                           intent(in   ) :: lambda_M, phi_M, beta_stereo
     real(dp),                 optional, intent(in   ) :: time_to_read
     logical,                  optional, intent(in   ) :: extrapolate_fillvalues
 
@@ -835,7 +841,7 @@ contains
     call open_existing_netcdf_file_for_reading( filename, ncid)
 
     ! Set up the grid from the file
-    call setup_xy_grid_from_file( filename, ncid, grid_loc)
+    call setup_xy_grid_from_file( filename, ncid, lambda_M, phi_M, beta_stereo, grid_loc)
 
     ! Set up the vertical coordinate depth from the file
     call setup_depth_from_file( filename, ncid, ndepth_loc, depth_loc)

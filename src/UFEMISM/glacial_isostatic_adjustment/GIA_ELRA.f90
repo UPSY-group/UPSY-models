@@ -271,9 +271,10 @@ contains
 
     ! Read the spatially variable relaxation time on its original grid
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_xy_grid_from_file( filename, ncid, grid_from_file)
+    call setup_xy_grid_from_file( filename, ncid, grid%lambda_M, grid%phi_M, grid%beta_stereo, grid_from_file)
     allocate( tau_from_file( grid_from_file%n1:grid_from_file%n2), source = 0._dp)
-    call read_field_from_xy_file_dp_2D( filename, 'tau', tau_from_file)
+    call read_field_from_xy_file_dp_2D( filename, 'tau', tau_from_file, &
+      grid%lambda_M, grid%phi_M, grid%beta_stereo)
     call close_netcdf_file( ncid)
 
     ! Remap to the GIA grid

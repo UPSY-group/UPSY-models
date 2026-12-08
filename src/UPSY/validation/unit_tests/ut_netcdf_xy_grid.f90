@@ -106,11 +106,12 @@ contains
 
     ! Read from file
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_xy_grid_from_file( filename, ncid, grid_from_file)
+    call setup_xy_grid_from_file( filename, ncid, grid%lambda_M, grid%phi_M, grid%beta_stereo, grid_from_file)
     call close_netcdf_file( ncid)
 
     allocate( d_grid_vec_partial_from_file( grid_from_file%n_loc))
-    call read_field_from_xy_file_int_2D( filename, 'd', d_grid_vec_partial_from_file)
+    call read_field_from_xy_file_int_2D( filename, 'd', d_grid_vec_partial_from_file, &
+      grid%lambda_M, grid%phi_M, grid%beta_stereo)
 
     ! Test if what we read is the same as what we wrote
     call unit_test( test_eq( d_grid_vec_partial, d_grid_vec_partial_from_file), trim( test_name))
@@ -179,11 +180,12 @@ contains
 
     ! Read from file
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_xy_grid_from_file( filename, ncid, grid_from_file)
+    call setup_xy_grid_from_file( filename, ncid, grid%lambda_M, grid%phi_M, grid%beta_stereo, grid_from_file)
     call close_netcdf_file( ncid)
 
     allocate( d_grid_vec_partial_from_file( grid_from_file%n_loc, nz))
-    call read_field_from_xy_file_int_3D( filename, 'd', d_grid_vec_partial_from_file)
+    call read_field_from_xy_file_int_3D( filename, 'd', d_grid_vec_partial_from_file, &
+      grid%lambda_M, grid%phi_M, grid%beta_stereo)
 
     ! Test if what we read is the same as what we wrote
     call unit_test( test_eq( d_grid_vec_partial, d_grid_vec_partial_from_file), trim( test_name))
@@ -240,11 +242,12 @@ contains
 
     ! Read from file
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_xy_grid_from_file( filename, ncid, grid_from_file)
+    call setup_xy_grid_from_file( filename, ncid, grid%lambda_M, grid%phi_M, grid%beta_stereo, grid_from_file)
     call close_netcdf_file( ncid)
 
     allocate( d_grid_vec_partial_from_file( grid_from_file%n_loc))
-    call read_field_from_xy_file_dp_2D( filename, 'd', d_grid_vec_partial_from_file)
+    call read_field_from_xy_file_dp_2D( filename, 'd', d_grid_vec_partial_from_file, &
+      grid%lambda_M, grid%phi_M, grid%beta_stereo)
 
     ! Test if what we read is the same as what we wrote
     call unit_test( test_tol( d_grid_vec_partial, d_grid_vec_partial_from_file, 1e-5_dp), trim( test_name))
@@ -304,11 +307,12 @@ contains
 
     ! Read from file
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_xy_grid_from_file( filename, ncid, grid_from_file)
+    call setup_xy_grid_from_file( filename, ncid, grid%lambda_M, grid%phi_M, grid%beta_stereo, grid_from_file)
     call close_netcdf_file( ncid)
 
     allocate( d_grid_vec_partial_from_file( grid_from_file%n_loc, 12))
-    call read_field_from_xy_file_dp_2D_monthly( filename, 'd', d_grid_vec_partial_from_file)
+    call read_field_from_xy_file_dp_2D_monthly( filename, 'd', d_grid_vec_partial_from_file, &
+      grid%lambda_M, grid%phi_M, grid%beta_stereo)
 
     ! Test if what we read is the same as what we wrote
     call unit_test( test_tol( d_grid_vec_partial, d_grid_vec_partial_from_file, 1e-5_dp), trim( test_name))
@@ -377,11 +381,12 @@ contains
 
     ! Read from file
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_xy_grid_from_file( filename, ncid, grid_from_file)
+    call setup_xy_grid_from_file( filename, ncid, grid%lambda_M, grid%phi_M, grid%beta_stereo, grid_from_file)
     call close_netcdf_file( ncid)
 
     allocate( d_grid_vec_partial_from_file( grid_from_file%n_loc, nz))
-    call read_field_from_xy_file_dp_3D( filename, 'd', d_grid_vec_partial_from_file)
+    call read_field_from_xy_file_dp_3D( filename, 'd', d_grid_vec_partial_from_file, &
+      grid%lambda_M, grid%phi_M, grid%beta_stereo)
 
     ! Test if what we read is the same as what we wrote
     call unit_test( test_tol( d_grid_vec_partial, d_grid_vec_partial_from_file, 1e-5_dp), trim( test_name))
@@ -451,11 +456,12 @@ contains
 
     ! Read from file
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_xy_grid_from_file( filename, ncid, grid_from_file)
+    call setup_xy_grid_from_file( filename, ncid, grid%lambda_M, grid%phi_M, grid%beta_stereo, grid_from_file)
     call close_netcdf_file( ncid)
 
     allocate( d_grid_vec_partial_from_file( grid_from_file%n_loc, nz_ocean))
-    call read_field_from_xy_file_dp_3D_ocean( filename, 'd', d_grid_vec_partial_from_file)
+    call read_field_from_xy_file_dp_3D_ocean( filename, 'd', d_grid_vec_partial_from_file, &
+      grid%lambda_M, grid%phi_M, grid%beta_stereo)
 
     ! Test if what we read is the same as what we wrote
     call unit_test( test_tol( d_grid_vec_partial, d_grid_vec_partial_from_file, 1e-5_dp), trim( test_name))

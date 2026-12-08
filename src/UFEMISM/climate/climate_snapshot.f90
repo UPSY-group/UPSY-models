@@ -65,6 +65,7 @@ module climate_snapshot
         integer,                    allocatable       :: ins_ti0,ins_ti1
 
         ! Reference absorbed insolation (for GCM snapshots), or insolation at model time for the applied climate
+        real(dp), dimension(:  ),   allocatable       :: lambda ! Spatially variable (see Berends et al., 2018)
         real(dp), dimension(:,:),   allocatable       :: Albedo  ! Monthly mean surface albedo (calculated using our own SMB scheme for consistency)
         real(dp), dimension(:  ),   allocatable       :: I_abs   ! Total yearly absorbed insolation, used in the climate matrix for interpolation
 

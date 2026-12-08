@@ -398,22 +398,22 @@ CONTAINS
 
     do vi = self%mesh%vi1, self%mesh%vi2
 
-    ! we only apply corrections where it is not open ocean
-    if (geom%mask_icefree_ocean( vi) .eqv. .FALSE.) then
-        deltaT  = (geom%Hs( vi) - self%Hs_baseline( vi)) * (-1._dp * abs(self%lapse_rate_temp))
-          do m = 1, 12
+      ! we only apply corrections where it is not open ocean
+      if (geom%mask_icefree_ocean( vi) .eqv. .FALSE.) then
+          deltaT  = (geom%Hs( vi) - self%Hs_baseline( vi)) * (-1._dp * abs(self%lapse_rate_temp))
+            do m = 1, 12
 
-            ! Computing T2m and Precip based on the applied deltaT still at the GCM surface level
-            T2m_GCM_surf = self%T2m_baseline(vi, m) + self%deltaT
-            Precip_CC_GCM_surf = self%Precip_baseline(vi, m) * self%lapse_rate_precip**self%deltaT ! Scaling due to the applied time-varying deltaT
+              ! Computing T2m and Precip based on the applied deltaT still at the GCM surface level
+              T2m_GCM_surf = self%T2m_baseline(vi, m) + self%deltaT
+              Precip_CC_GCM_surf = self%Precip_baseline( vi, m) * self%lapse_rate_precip**self%deltaT ! Scaling due to the applied time-varying deltaT
 
-            ! Downscaling bit: correcting for mismatches in GCM and ISM surfaces
-            ! Do corrections - based on Eq. 11 of Albrecht et al. (2020; TC) for PISM
-            self%T2m(vi, m) = T2m_GCM_surf + deltaT
+              ! Downscaling bit: correcting for mismatches in GCM and ISM surfaces
+              ! Do corrections - based on Eq. 11 of Albrecht et al. (2020; TC) for PISM
+              self%T2m(vi, m) = T2m_GCM_surf + deltaT
 
-            ! Calculate inversion-layer temperatures
-            T_inv_ref = 88.9_dp + 0.67_dp *  self%T2m(vi, m)
-            T_inv     = 88.9_dp + 0.67_dp * (self%T2m(vi, m) - self%lapse_rate_temp * (geom%Hs( vi) - self%Hs_baseline( vi)))
+              ! Calculate inversion-layer temperatures
+              T_inv_ref = 88.9_dp + 0.67_dp *  self%T2m(vi, m)
+              T_inv     = 88.9_dp + 0.67_dp * (self%T2m(vi, m) - self%lapse_rate_temp * (geom%Hs( vi) - self%Hs_baseline( vi)))
 
             ! Correct precipitation based on a simple Clausius-Clapeyron method (Jouzel & Merlivat, 1984; Huybrechts, 2002)
             ! Same as implemented in IMAU-ICE
@@ -424,7 +424,7 @@ CONTAINS
         ! No precipitation and baseline temperature over open ocean
         self%T2m(vi, :)    = self%T2m_baseline(vi, :)
         self%Precip(vi, :) = 0.0_dp
-    end if
+      end if
     end do ! vi
 
     ! Finalise routine path

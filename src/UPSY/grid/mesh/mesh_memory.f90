@@ -11,14 +11,8 @@ MODULE mesh_memory
   use mesh_basic                                             , ONLY: type_mesh
   USE reallocate_mod                                         , ONLY: reallocate
   use mpi_distributed_shared_memory, only: deallocate_dist_shared
-  use mpi_f08, only: MPI_BCAST, MPI_INTEGER, MPI_DOUBLE_PRECISION, MPI_CHAR, MPI_COMM_WORLD
 
   IMPLICIT NONE
-
-  private
-
-  public :: allocate_mesh_primary, extend_mesh_primary, crop_mesh_primary, &
-    duplicate_mesh_primary, broadcast_mesh_primary
 
 CONTAINS
 
@@ -237,69 +231,5 @@ CONTAINS
     call finalise_routine( routine_name)
 
   end subroutine duplicate_mesh_primary
-
-  subroutine broadcast_mesh_primary( mesh)
-    !< Broadcast the (confusingly named) primary mesh data from the primary process
-
-    ! In/output variables:
-    type(type_mesh), intent(inout) :: mesh
-
-    ! Local variables:
-    character(len=*), parameter :: routine_name = 'broadcast_mesh_primary'
-    integer                     :: nV_mem, nTri_mem, ierr
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    ! Crop primary mesh just to be sure
-    if (par%primary) call crop_mesh_primary( mesh)
-
-    ! Broadcast mesh size
-
-    if (par%primary) then
-      nV_mem   = mesh%nV_mem
-      nTri_mem = mesh%nTri_mem
-    end if
-
-    call MPI_BCAST( nV_mem          , 1                , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( nTri_mem        , 1                , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%name       , len( mesh%name)  , MPI_CHAR            , 0, MPI_COMM_WORLD, ierr)
-
-    ! Allocate memory on non-primary processes
-    if (.not. par%primary) then
-      call allocate_mesh_primary( mesh, mesh%name, nV_mem, nTri_mem)
-    end if
-
-    ! Broadcast mesh data
-
-    ! Metadata
-    call MPI_BCAST( mesh%nV         , 1                , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%nTri       , 1                , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%xmin       , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%xmax       , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%ymin       , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%ymax       , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%tol_dist   , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%lambda_M   , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%phi_M      , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%beta_stereo, 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-
-    ! Vertex data
-    call MPI_BCAST( mesh%V(:,:)          , nV_mem   * 2          , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%nC(:  )         , nV_mem                , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%C(:,:)          , nV_mem   * mesh%nC_mem, MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%niTri(:  )      , nV_mem                , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%iTri(:,:)       , nV_mem   * mesh%nC_mem, MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%VBI(:  )        , nV_mem                , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
-
-    ! Triangle data
-    call MPI_BCAST( mesh%Tri(:,:)        , nTri_mem * 3     , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%TriC(:,:)       , nTri_mem * 3     , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%Tricc(:,:)      , nTri_mem * 2     , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine broadcast_mesh_primary
 
 END MODULE mesh_memory

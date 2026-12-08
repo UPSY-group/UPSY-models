@@ -10,7 +10,8 @@ module netcdf_setup_grid_mesh_from_file
   use lonlat_grid_basic, only: type_lonlat_grid, &
     calc_lonlat_field_to_vector_form_translation_tables, setup_lonlat_grid_parallelisation
   use mesh_basic, only: type_mesh
-  use mesh_memory, only: allocate_mesh_primary, broadcast_mesh_primary
+  use mesh_memory, only: allocate_mesh_primary
+  use mesh_parallel_creation, only: broadcast_mesh
   use mesh_secondary, only: calc_all_secondary_mesh_data
   use mesh_disc_calc_matrix_operators_2D, only: calc_all_matrix_operators_mesh
   use netcdf_basic
@@ -256,7 +257,7 @@ contains
     call read_var_primary( filename, ncid, id_var_TriC          , mesh%TriC          )
 
     ! Broadcast read mesh from the primary to the other processes
-    call broadcast_mesh_primary( mesh)
+    call broadcast_mesh( mesh)
 
     ! Safety - check if the mesh data read from NetCDF makes sense
     if (.not. mesh%is_self_consistent()) call crash('invalid mesh in file ' // trim( filename))

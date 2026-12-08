@@ -1,4 +1,4 @@
-module projections_oblique_stereographic
+module projection_oblique_stereographic
 
   use precisions, only: dp
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
@@ -216,4 +216,4 @@ contains
 
   end subroutine obl_sg_shared
 
-end module projections_oblique_stereographic
+end module projection_oblique_stereographic

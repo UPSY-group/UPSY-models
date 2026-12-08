@@ -16,40 +16,59 @@ module projections_main
 
   private
 
-  public :: atype_projection, create_projection
+  public :: atype_projection, type_projections_factory, projections
+
+  type type_projections_factory
+    contains
+      procedure, nopass, public :: create_from_str
+      procedure, nopass, public :: none                               => projections_factory_none
+      procedure, nopass, public :: oblique_stereographic_NorthAmerica => projections_factory_oblique_stereographic_NorthAmerica
+      procedure, nopass, public :: oblique_stereographic_Eurasia      => projections_factory_oblique_stereographic_Eurasia
+      procedure, nopass, public :: oblique_stereographic_Greenland    => projections_factory_oblique_stereographic_Greenland
+      procedure, nopass, public :: oblique_stereographic_Antarctica   => projections_factory_oblique_stereographic_Antarctica
+  end type type_projections_factory
+
+  type(type_projections_factory) :: projections
 
 contains
 
-  subroutine create_projection( projection, choice_projection)
-
-    ! In/output variables:
-    class(atype_projection), allocatable, intent(inout) :: projection
-    character(len=*),                     intent(in   ) :: choice_projection
-
-    ! Local variables:
-    character(len=*), parameter :: routine_name = 'create_projection'
-
-    ! Add routine to call stack
-    call init_routine( routine_name)
-
+  function create_from_str( choice_projection) result( res)
+    character(len=*),         intent(in) :: choice_projection
+    class(atype_projection), allocatable :: res
     select case (choice_projection)
     case default
       call crash('invalid choice_projection "' // trim( choice_projection) // '"')
     case ('none')
-      allocate( type_projection_none :: projection)
+      res = projections_factory_none()
     case ('oblique_stereographic_NorthAmerica')
-      allocate( type_projection_oblique_stereographic_NorthAmerica :: projection)
+      res = projections_factory_oblique_stereographic_NorthAmerica()
     case ('oblique_stereographic_Eurasia')
-      allocate( type_projection_oblique_stereographic_Eurasia :: projection)
+      res = projections_factory_oblique_stereographic_Eurasia()
     case ('oblique_stereographic_Greenland')
-      allocate( type_projection_oblique_stereographic_Greenland :: projection)
+      res = projections_factory_oblique_stereographic_Greenland()
     case ('oblique_stereographic_Antarctica')
-      allocate( type_projection_oblique_stereographic_Antarctica :: projection)
+      res = projections_factory_oblique_stereographic_Antarctica()
     end select
+  end function create_from_str
 
-    ! Remove routine from call stack
-    call finalise_routine( routine_name)
+  function projections_factory_none() result( res)
+    type(type_projection_none) :: res
+  end function projections_factory_none
 
-  end subroutine create_projection
+  function projections_factory_oblique_stereographic_NorthAmerica() result( res)
+    type(type_projection_oblique_stereographic_NorthAmerica) :: res
+  end function projections_factory_oblique_stereographic_NorthAmerica
+
+  function projections_factory_oblique_stereographic_Eurasia() result( res)
+    type(type_projection_oblique_stereographic_Eurasia) :: res
+  end function projections_factory_oblique_stereographic_Eurasia
+
+  function projections_factory_oblique_stereographic_Greenland() result( res)
+    type(type_projection_oblique_stereographic_Greenland) :: res
+  end function projections_factory_oblique_stereographic_Greenland
+
+  function projections_factory_oblique_stereographic_Antarctica() result( res)
+    type(type_projection_oblique_stereographic_Antarctica) :: res
+  end function projections_factory_oblique_stereographic_Antarctica
 
 end module projections_main

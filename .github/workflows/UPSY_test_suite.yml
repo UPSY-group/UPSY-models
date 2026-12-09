@@ -53,7 +53,7 @@ jobs:
             --job            component_tests \
             --test-dir       automated_testing/UPSY \
             --test-prefix    component_test_ \
-            --batches-per-os 4 \
+            --batches-per-os 5 \
             --per-os-items   unit_tests
 
   # Every batch is an instance of this same job; it runs only the tests (and unit tests)

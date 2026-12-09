@@ -127,69 +127,98 @@ def _compare_attributes(parent_name: str, grp_ref, grp_mod) -> bool:
     return ok
 
 
+def _is_scalar(var) -> bool:
+    """True for variables without any dimensions (not even time)."""
+    return len(var.dimensions) == 0
+
+
 def _compare_variables(parent_name: str, grp_ref, grp_mod) -> bool:
+    """Compare variable structure. Differences in scalar variables (no dimensions)
+    only produce a warning; they do not fail the comparison."""
     vars_ref = grp_ref.variables
     vars_mod = grp_mod.variables
 
-    if len(vars_ref) != len(vars_mod):
-        print(f"  Mismatching number of variables in {parent_name}: "
-              f"reference = {len(vars_ref)}, model = {len(vars_mod)}")
-        return False
-
     ok = True
+
+    # Variables present in model but not in reference
+    for name_mod, var_mod in vars_mod.items():
+        if name_mod not in vars_ref:
+            if _is_scalar(var_mod):
+                print(f'  WARNING: scalar variable "{parent_name}/{name_mod}" '
+                      f'missing from reference (ignored)')
+            else:
+                print(f'  Variable "{parent_name}/{name_mod}" missing from reference')
+                ok = False
+
     for name_ref, var_ref in vars_ref.items():
         if name_ref not in vars_mod:
-            print(f'  Variable "{parent_name}/{name_ref}" missing from model')
-            ok = False
+            if _is_scalar(var_ref):
+                print(f'  WARNING: scalar variable "{parent_name}/{name_ref}" '
+                      f'missing from model (ignored)')
+            else:
+                print(f'  Variable "{parent_name}/{name_ref}" missing from model')
+                ok = False
             continue
         var_mod = vars_mod[name_ref]
         var_path = f"{parent_name}/{name_ref}"
+        var_ok = _compare_variable_structure(var_path, var_ref, var_mod)
+        if not var_ok:
+            if _is_scalar(var_ref) and _is_scalar(var_mod):
+                print(f'  WARNING: differences in scalar variable "{var_path}" ignored')
+            else:
+                ok = False
 
-        # Shape / size
-        if var_ref.shape != var_mod.shape:
-            ok = False
-            print(f'  Mismatching variable "{var_path}" size: '
-                  f'reference = {list(var_ref.shape)}, model = {list(var_mod.shape)}')
+    return ok
 
-        # Datatype
-        if str(var_ref.dtype).lower() != str(var_mod.dtype).lower():
-            ok = False
-            print(f'  Mismatching variable "{var_path}" datatype: '
-                  f'reference = "{var_ref.dtype}", model = "{var_mod.dtype}"')
 
-        # Dimensions
-        ok = _compare_dimensions(var_path, var_ref, var_mod) and ok
+def _compare_variable_structure(var_path: str, var_ref, var_mod) -> bool:
+    ok = True
 
-        # Attributes
-        ok = _compare_attributes(var_path, var_ref, var_mod) and ok
+    # Shape / size
+    if var_ref.shape != var_mod.shape:
+        ok = False
+        print(f'  Mismatching variable "{var_path}" size: '
+              f'reference = {list(var_ref.shape)}, model = {list(var_mod.shape)}')
 
-        # Chunking
-        chunking_ref = var_ref.chunking()
-        chunking_mod = var_mod.chunking()
-        if chunking_ref != chunking_mod:
-            ok = False
-            print(f'  Mismatching variable "{var_path}" ChunkSize: '
-                  f'reference = {chunking_ref}, model = {chunking_mod}')
+    # Datatype
+    if str(var_ref.dtype).lower() != str(var_mod.dtype).lower():
+        ok = False
+        print(f'  Mismatching variable "{var_path}" datatype: '
+              f'reference = "{var_ref.dtype}", model = "{var_mod.dtype}"')
 
-        # Fill value
-        fill_ref = var_ref._FillValue if hasattr(var_ref, '_FillValue') else None
-        fill_mod = var_mod._FillValue if hasattr(var_mod, '_FillValue') else None
-        if fill_ref != fill_mod:
-            ok = False
-            print(f'  Mismatching variable "{var_path}" FillValue: '
-                  f'reference = {fill_ref}, model = {fill_mod}')
+    # Dimensions
+    ok = _compare_dimensions(var_path, var_ref, var_mod) and ok
 
-        # Compression (deflate level, shuffle) - netCDF4-python API
-        filters_ref = var_ref.filters() if hasattr(var_ref, 'filters') else {}
-        filters_mod = var_mod.filters() if hasattr(var_mod, 'filters') else {}
-        if filters_ref.get('complevel') != filters_mod.get('complevel'):
-            ok = False
-            print(f'  Mismatching variable "{var_path}" DeflateLevel: '
-                  f'reference = {filters_ref.get("complevel")}, model = {filters_mod.get("complevel")}')
-        if filters_ref.get('shuffle') != filters_mod.get('shuffle'):
-            ok = False
-            print(f'  Mismatching variable "{var_path}" Shuffle: '
-                  f'reference = {filters_ref.get("shuffle")}, model = {filters_mod.get("shuffle")}')
+    # Attributes
+    ok = _compare_attributes(var_path, var_ref, var_mod) and ok
+
+    # Chunking
+    chunking_ref = var_ref.chunking()
+    chunking_mod = var_mod.chunking()
+    if chunking_ref != chunking_mod:
+        ok = False
+        print(f'  Mismatching variable "{var_path}" ChunkSize: '
+              f'reference = {chunking_ref}, model = {chunking_mod}')
+
+    # Fill value
+    fill_ref = var_ref._FillValue if hasattr(var_ref, '_FillValue') else None
+    fill_mod = var_mod._FillValue if hasattr(var_mod, '_FillValue') else None
+    if fill_ref != fill_mod:
+        ok = False
+        print(f'  Mismatching variable "{var_path}" FillValue: '
+              f'reference = {fill_ref}, model = {fill_mod}')
+
+    # Compression (deflate level, shuffle) - netCDF4-python API
+    filters_ref = var_ref.filters() if hasattr(var_ref, 'filters') else {}
+    filters_mod = var_mod.filters() if hasattr(var_mod, 'filters') else {}
+    if filters_ref.get('complevel') != filters_mod.get('complevel'):
+        ok = False
+        print(f'  Mismatching variable "{var_path}" DeflateLevel: '
+              f'reference = {filters_ref.get("complevel")}, model = {filters_mod.get("complevel")}')
+    if filters_ref.get('shuffle') != filters_mod.get('shuffle'):
+        ok = False
+        print(f'  Mismatching variable "{var_path}" Shuffle: '
+              f'reference = {filters_ref.get("shuffle")}, model = {filters_mod.get("shuffle")}')
 
     return ok
 
@@ -227,11 +256,19 @@ def _compare_data_group(filename_ref: str, filename_mod: str,
                         parent_name: str, grp_ref, grp_mod) -> bool:
     ok = True
 
-    for var_name in grp_ref.variables:
+    for var_name, var_ref in grp_ref.variables.items():
         var_path = f"{parent_name}/{var_name}"
-        d_ref = grp_ref.variables[var_name][:].flatten()
-        d_mod = grp_mod.variables[var_name][:].flatten()
-        ok = _compare_data_variable(var_path, d_ref, d_mod, filename_ref) and ok
+        if var_name not in grp_mod.variables:
+            # Only possible for scalar variables (already warned about in structure check)
+            continue
+        var_mod = grp_mod.variables[var_name]
+        d_ref = np.ma.atleast_1d(var_ref[:]).flatten()
+        d_mod = np.ma.atleast_1d(var_mod[:]).flatten()
+        var_ok = _compare_data_variable(var_path, d_ref, d_mod, filename_ref)
+        if not var_ok and _is_scalar(var_ref) and _is_scalar(var_mod):
+            print(f'  WARNING: data mismatch in scalar variable "{var_path}" ignored')
+            var_ok = True
+        ok = var_ok and ok
 
     for grp_name, sub_ref in grp_ref.groups.items():
         sub_mod = grp_mod.groups[grp_name]

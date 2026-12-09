@@ -55,7 +55,7 @@ jobs:
             --test-prefix    component_test_  integrated_test_ \
             --not-in-ci      Ant_init_full_01  Halfar_dome_full  ISMIP_HOM_full  MISMIP_mod_calving \
                              MISMIP_mod_full  MISMIP_mod_melt_small  MISMIPplus_full  SSA_icestream_full \
-            --batches-per-os 2 \
+            --batches-per-os 5 \
             --per-os-items   unit_tests
 
   # Every batch is an instance of this same job; it runs only the tests (and unit tests)

@@ -13,6 +13,7 @@ module ugrid_basic
   use mpi_basic, only: par, sync_node
   use plane_geometry, only: is_in_convex_polygon
   use floodfill_basics, only: type_floodfill
+  use projections, only: oblique_sg_projection
 
   implicit none
 
@@ -27,6 +28,7 @@ module ugrid_basic
     contains
 
       procedure, public  :: build_from_grid
+      procedure, public  :: deallocate => deallocate_ugrid
       procedure, public  :: find_containing_face
       procedure, public  :: is_in_face
       procedure, public  :: find_nearest_face_center
@@ -52,10 +54,13 @@ module ugrid_basic
       type(type_Arakawa_grid), intent(in   ) :: xy_grid_Arakawa_grid
     end subroutine build_from_xy_grid
 
-    module subroutine build_from_lonlat_grid( ugrid, lonlat_grid, lonlat_grid_Arakawa_grid)
-      type(type_ugrid),        intent(inout) :: ugrid
-      type(type_lonlat_grid),  intent(in   ) :: lonlat_grid
-      type(type_Arakawa_grid), intent(in   ) :: lonlat_grid_Arakawa_grid
+    module subroutine build_from_lonlat_grid( ugrid, lonlat_grid, lonlat_grid_Arakawa_grid, &
+      choice_projection, xmin, xmax, ymin, ymax)
+      type(type_ugrid),           intent(inout) :: ugrid
+      type(type_lonlat_grid),     intent(in   ) :: lonlat_grid
+      type(type_Arakawa_grid),    intent(in   ) :: lonlat_grid_Arakawa_grid
+      character(len=*), optional, intent(in   ) :: choice_projection
+      real(dp),         optional, intent(in   ) :: xmin, xmax, ymin, ymax
     end subroutine build_from_lonlat_grid
 
     module subroutine find_containing_face( self, p, face_index)
@@ -94,13 +99,16 @@ module ugrid_basic
 
 contains
 
-  subroutine build_from_grid( self, grid, grid_Arakawa_grid)
+  subroutine build_from_grid( self, grid, grid_Arakawa_grid, &
+    choice_projection, xmin, xmax, ymin, ymax)
     ! Build a ugrid object from an existing mesh, x/y-grid, or lon/lat-grid object
 
     ! In/output variables:
-    class(type_ugrid),       intent(inout) :: self
-    class(atype_grid),       intent(in   ) :: grid
-    type(type_Arakawa_grid), intent(in   ) :: grid_Arakawa_grid
+    class(type_ugrid),          intent(inout) :: self
+    class(atype_grid),          intent(in   ) :: grid
+    type(type_Arakawa_grid),    intent(in   ) :: grid_Arakawa_grid
+    character(len=*), optional, intent(in   ) :: choice_projection
+    real(dp),         optional, intent(in   ) :: xmin, xmax, ymin, ymax
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'build_from_grid'
@@ -116,7 +124,8 @@ contains
       class is (type_xy_grid)
         call build_from_xy_grid( self, g, grid_Arakawa_grid)
       class is (type_lonlat_grid)
-        call build_from_lonlat_grid( self, g, grid_Arakawa_grid)
+        call build_from_lonlat_grid( self, g, grid_Arakawa_grid, &
+          choice_projection, xmin, xmax, ymin, ymax)
     end select
 
     call self%find_containing_face_floodfill%create( &
@@ -127,19 +136,24 @@ contains
 
   end subroutine build_from_grid
 
+  subroutine deallocate_ugrid( self)
+
+    class(type_ugrid) :: self
+
+    if (associated( self%node_coordinates        )) call deallocate_dist_shared( self%node_coordinates        , self%wnode_coordinates        )
+    if (associated( self%face_coordinates        )) call deallocate_dist_shared( self%face_coordinates        , self%wface_coordinates        )
+    if (associated( self%face_node_connectivity_n)) call deallocate_dist_shared( self%face_node_connectivity_n, self%wface_node_connectivity_n)
+    if (associated( self%face_node_connectivity  )) call deallocate_dist_shared( self%face_node_connectivity  , self%wface_node_connectivity  )
+    if (associated( self%face_face_connectivity_n)) call deallocate_dist_shared( self%face_face_connectivity_n, self%wface_face_connectivity_n)
+    if (associated( self%face_face_connectivity  )) call deallocate_dist_shared( self%face_face_connectivity  , self%wface_face_connectivity  )
+
+  end subroutine deallocate_ugrid
+
   subroutine finalise( ugrid)
     !< Deallocate hybrid distributed/shared components (as those are
     !< not captured by automatic finalisation)
-
     type(type_ugrid) :: ugrid
-
-    if (associated( ugrid%node_coordinates        )) call deallocate_dist_shared( ugrid%node_coordinates        , ugrid%wnode_coordinates        )
-    if (associated( ugrid%face_coordinates        )) call deallocate_dist_shared( ugrid%face_coordinates        , ugrid%wface_coordinates        )
-    if (associated( ugrid%face_node_connectivity_n)) call deallocate_dist_shared( ugrid%face_node_connectivity_n, ugrid%wface_node_connectivity_n)
-    if (associated( ugrid%face_node_connectivity  )) call deallocate_dist_shared( ugrid%face_node_connectivity  , ugrid%wface_node_connectivity  )
-    if (associated( ugrid%face_face_connectivity_n)) call deallocate_dist_shared( ugrid%face_face_connectivity_n, ugrid%wface_face_connectivity_n)
-    if (associated( ugrid%face_face_connectivity  )) call deallocate_dist_shared( ugrid%face_face_connectivity  , ugrid%wface_face_connectivity  )
-
+    call ugrid%deallocate()
   end subroutine finalise
 
 end module ugrid_basic

@@ -61,7 +61,7 @@ contains
 
     ! Copy primary mesh data
 
-    call allocate_mesh_primary( mesh_new, trim(mesh%name) // '_repartitioned', mesh%nV, mesh%nTri)
+    call allocate_mesh_primary( mesh_new, trim(mesh%name) // '_repartitioned', mesh%nV, mesh%nTri, mesh%projection%name())
 
     mesh_new%V(                    1:mesh%nV  ,:) = mesh%V(                    1:mesh%nV  ,:)
     mesh_new%nC(                   1:mesh%nV    ) = mesh%nC(                   1:mesh%nV    )
@@ -88,8 +88,7 @@ contains
 
     ! Simnly recalculate secondary mesh data and mesh operators
     ! (fast enough not to be a problem, and prevents code duplication)
-    call calc_all_secondary_mesh_data( mesh_new, mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, &
-      mask_active_a_tot, mask_active_b_tot)
+    call calc_all_secondary_mesh_data( mesh_new, mask_active_a_tot, mask_active_b_tot)
     call calc_all_matrix_operators_mesh( mesh_new)
 
     call deallocate_dist_shared( mask_active_a_tot, wmask_active_a_tot)

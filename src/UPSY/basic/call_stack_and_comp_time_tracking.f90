@@ -191,6 +191,8 @@ CONTAINS
             index( routine_path, 'UPSY_unit_tests') == 0 .and. &
             index( routine_path, 'UPSY_multinode_unit_tests') == 0 .and. &
             index( routine_path, 'UPSY_component_test') == 0 .and. &
+            index( routine_path, 'UFEMISM_unit_test_program') == 0 .and. &
+            index( routine_path, 'UFEMISM_component_test_program') == 0 .and. &
             index( routine_path, 'run_all_unit_tests') == 0 .and. &
             index( routine_path, 'run_laddie_unit_tests') == 0 .and. &
             index( routine_path, 'run_all_multinode_unit_tests') == 0 .and. &

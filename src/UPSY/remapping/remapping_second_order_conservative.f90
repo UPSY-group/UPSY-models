@@ -97,7 +97,7 @@ contains
 
         call ugrid_src%build_from_grid( self%ct%grid_src, self%ct%Arakawa_grid_src)
         call M0_CSR%identity( g%n, g%n_loc, g%pai, g%pai)
-        call calc_xy_grid_matrix_operators( g, M_ddx_CSR, M_ddy_CSR)
+        call g%calc_matrix_operators( M_ddx_CSR, M_ddy_CSR)
 
       class is (type_lonlat_grid)
         call crash('fixme')

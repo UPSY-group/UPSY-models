@@ -49,7 +49,7 @@ contains
     ! Add test name to list
     test_name = trim( test_name_parent) // '/' // trim( test_name_local)
 
-    call allocate_mesh_primary( mesh, 'test_mesh', 100, 200)
+    call allocate_mesh_primary( mesh, 'test_mesh', 100, 200, 'none')
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
 
     ! Refine the test mesh
@@ -57,7 +57,7 @@ contains
     res_max = pi / 23.2_dp
     call refine_mesh_uniform( mesh, res_max, alpha_min)
     call crop_mesh_primary( mesh)
-    call calc_all_secondary_mesh_data( mesh, 0._dp, -90._dp, 71._dp)
+    call calc_all_secondary_mesh_data( mesh)
 
     call test_create_graph_from_masked_mesh( test_name, mesh)
     call test_mesh_graph_mapping( test_name, mesh)

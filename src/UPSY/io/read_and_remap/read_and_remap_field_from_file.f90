@@ -15,7 +15,6 @@ module read_and_remap_field_from_file
   use lat_grid_basic, only: type_lat_grid, deallocate_lat_grid
   use lonlat_grid_basic, only: type_lonlat_grid, deallocate_lonlat_grid
   use remapping_main
-  use xy_grid_basic, only: deallocate_xy_grid
   use netcdf_basic
   use netcdf_setup_grid_mesh_from_file
   use netcdf_read_field_from_mesh_file
@@ -270,7 +269,6 @@ contains
     real(dp), dimension(:), allocatable :: d_grid_vec_partial_from_file
     real(dp), dimension(:), allocatable :: d_grid_lonlat_vec_partial_from_file
     real(dp), dimension(:), allocatable :: d_mesh_partial_from_file
-    character(len=1024), parameter      :: method_mesh2mesh = '2nd_order_conservative'
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -297,7 +295,7 @@ contains
 
       ! Set up the grid from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_xy_grid_from_file( filename, ncid, grid_from_file)
+      call setup_xy_grid_from_file( filename, ncid, mesh%projection%name(), grid_from_file)
       call close_netcdf_file( ncid)
 
       ! allocate memory for gridded data
@@ -305,15 +303,12 @@ contains
 
       ! Read gridded data
       call read_field_from_xy_file_dp_2D( filename, field_name_options, d_grid_vec_partial_from_file, &
+        mesh%projection%name(), &
         time_to_read = time_to_read, extrapolate_fillvalues = extrapolate_fillvalues)
 
       ! Remap data
       call UPSY%remapping%remap( grid_from_file, UPSY%Arakawa_grid%a(), d_grid_vec_partial_from_file, &
         mesh, UPSY%Arakawa_grid%a(), d_partial, UPSY%remapping%method%second_order_conservative())
-
-      ! Clean up after yourself
-      call deallocate_xy_grid( grid_from_file)
-      deallocate( d_grid_vec_partial_from_file)
 
     elseif (has_lonlat_grid) then
       ! Data is provided on a lon/lat-grid
@@ -341,7 +336,7 @@ contains
 
       ! Set up the mesh from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_mesh_from_file( filename, ncid, mesh_from_file)
+      call setup_mesh_from_file( filename, ncid, mesh%projection%name(), mesh_from_file)
       call close_netcdf_file( ncid)
 
       ! allocate memory for gridded data
@@ -351,7 +346,8 @@ contains
       call read_field_from_mesh_file_dp_2D( filename, field_name_options, d_mesh_partial_from_file, time_to_read = time_to_read)
 
       ! Remap data
-      call map_from_mesh_to_mesh_2D( mesh_from_file, mesh, output_dir, d_mesh_partial_from_file, d_partial, method = method_mesh2mesh)
+      call UPSY%remapping%remap( mesh_from_file, UPSY%Arakawa_grid%a(), d_mesh_partial_from_file, &
+        mesh, UPSY%Arakawa_grid%a(), d_partial, UPSY%remapping%method%second_order_conservative())
 
     else
       call crash('file "' // trim( filename) // '" does not contain a recognised x/y-grid, lon/lat-grid, or mesh!')
@@ -389,7 +385,6 @@ contains
     type(type_mesh)                     :: mesh_from_file
     real(dp), dimension(:), allocatable :: d_grid_vec_partial_from_file
     real(dp), dimension(:), allocatable :: d_mesh_partial_from_file
-    character(len=1024), parameter      :: method_mesh2mesh = '2nd_order_conservative'
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -416,7 +411,7 @@ contains
 
       ! Set up the grid from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_xy_grid_from_file( filename, ncid, grid_from_file)
+      call setup_xy_grid_from_file( filename, ncid, mesh%projection%name(), grid_from_file)
       call close_netcdf_file( ncid)
 
       ! allocate memory for gridded data
@@ -424,15 +419,12 @@ contains
 
       ! Read gridded data
       call read_field_from_xy_file_dp_2D( filename, field_name_options, d_grid_vec_partial_from_file, &
+        mesh%projection%name(), &
         time_to_read = time_to_read, extrapolate_fillvalues = extrapolate_fillvalues)
 
       ! Remap data
       call UPSY%remapping%remap( grid_from_file, UPSY%Arakawa_grid%a(), d_grid_vec_partial_from_file, &
         mesh, UPSY%Arakawa_grid%b(), d_partial, UPSY%remapping%method%second_order_conservative())
-
-      ! Clean up after yourself
-      call deallocate_xy_grid( grid_from_file)
-      deallocate( d_grid_vec_partial_from_file)
 
     elseif (has_lonlat_grid) then
       ! Data is provided on a lon/lat-grid
@@ -444,7 +436,7 @@ contains
 
       ! Set up the mesh from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_mesh_from_file( filename, ncid, mesh_from_file)
+      call setup_mesh_from_file( filename, ncid, mesh%projection%name(), mesh_from_file)
       call close_netcdf_file( ncid)
 
       ! allocate memory for gridded data
@@ -454,7 +446,8 @@ contains
       call read_field_from_mesh_file_dp_2D_b( filename, field_name_options, d_mesh_partial_from_file, time_to_read = time_to_read)
 
       ! Remap data
-      call map_from_mesh_tri_to_mesh_tri_2D( mesh_from_file, mesh, output_dir, d_mesh_partial_from_file, d_partial, method = method_mesh2mesh)
+      call UPSY%remapping%remap( mesh_from_file, UPSY%Arakawa_grid%b(), d_mesh_partial_from_file, &
+        mesh, UPSY%Arakawa_grid%b(), d_partial, UPSY%remapping%method%second_order_conservative())
 
     else
       call crash('file "' // trim( filename) // '" does not contain a recognised x/y-grid, lon/lat-grid, or mesh!')
@@ -495,7 +488,6 @@ contains
     real(dp), dimension(:,:), allocatable :: d_grid_vec_partial_from_file
     real(dp), dimension(:,:), allocatable :: d_grid_lonlat_vec_partial_from_file
     real(dp), dimension(:,:), allocatable :: d_mesh_partial_from_file
-    character(len=1024), parameter        :: method_mesh2mesh = '2nd_order_conservative'
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -523,7 +515,7 @@ contains
 
       ! Set up the grid from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_xy_grid_from_file( filename, ncid, grid_from_file)
+      call setup_xy_grid_from_file( filename, ncid, mesh%projection%name(), grid_from_file)
       call close_netcdf_file( ncid)
 
       ! allocate memory for gridded data
@@ -531,15 +523,12 @@ contains
 
       ! Read gridded data
       call read_field_from_xy_file_dp_2D_monthly( filename, field_name_options, d_grid_vec_partial_from_file, &
+        mesh%projection%name(), &
         time_to_read = time_to_read, extrapolate_fillvalues = extrapolate_fillvalues)
 
       ! Remap data
       call UPSY%remapping%remap( grid_from_file, UPSY%Arakawa_grid%a(), d_grid_vec_partial_from_file, &
         mesh, UPSY%Arakawa_grid%a(), d_partial, UPSY%remapping%method%second_order_conservative())
-
-      ! Clean up after yourself
-      call deallocate_xy_grid( grid_from_file)
-      deallocate( d_grid_vec_partial_from_file)
 
     elseif (has_lonlat_grid) then
       ! Data is provided on a lon/lat-grid
@@ -589,7 +578,7 @@ contains
 
       ! Set up the mesh from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_mesh_from_file( filename, ncid, mesh_from_file)
+      call setup_mesh_from_file( filename, ncid, mesh%projection%name(), mesh_from_file)
       call close_netcdf_file( ncid)
 
       ! allocate memory for gridded data
@@ -599,7 +588,8 @@ contains
       call read_field_from_mesh_file_dp_2D_monthly( filename, field_name_options, d_mesh_partial_from_file, time_to_read = time_to_read)
 
       ! Remap data
-      call map_from_mesh_to_mesh_3D( mesh_from_file, mesh, output_dir, d_mesh_partial_from_file, d_partial, method = method_mesh2mesh)
+      call UPSY%remapping%remap( mesh_from_file, UPSY%Arakawa_grid%a(), d_mesh_partial_from_file, &
+        mesh, UPSY%Arakawa_grid%a(), d_partial, UPSY%remapping%method%second_order_conservative())
 
     else
       call crash('file "' // trim( filename) // '" does not contain a recognised x/y-grid, lon/lat-grid, or mesh!')
@@ -643,7 +633,6 @@ contains
     real(dp), dimension(:,:), allocatable :: d_grid_vec_partial_from_file
     real(dp), dimension(:,:), allocatable :: d_grid_lonlat_vec_partial_from_file
     real(dp), dimension(:,:), allocatable :: d_mesh_partial_from_file
-    character(len=1024), parameter        :: method_mesh2mesh = '2nd_order_conservative'
     integer                               :: nzeta_loc
     real(dp), dimension(:), allocatable   :: zeta_loc
 
@@ -672,7 +661,7 @@ contains
 
       ! Set up the grid from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_xy_grid_from_file( filename, ncid, grid_from_file)
+      call setup_xy_grid_from_file( filename, ncid, mesh%projection%name(), grid_from_file)
       call setup_zeta_from_file( filename, ncid, nzeta_loc, zeta_loc)
       call close_netcdf_file( ncid)
 
@@ -681,15 +670,12 @@ contains
 
       ! Read gridded data
       call read_field_from_xy_file_dp_3D( filename, field_name_options, d_grid_vec_partial_from_file, &
+        mesh%projection%name(), &
         time_to_read = time_to_read, extrapolate_fillvalues = extrapolate_fillvalues)
 
       ! Remap data
       call UPSY%remapping%remap( grid_from_file, UPSY%Arakawa_grid%a(), d_grid_vec_partial_from_file, &
         mesh, UPSY%Arakawa_grid%a(), d_partial, UPSY%remapping%method%second_order_conservative())
-
-      ! Clean up after yourself
-      call deallocate_xy_grid( grid_from_file)
-      deallocate( d_grid_vec_partial_from_file)
 
     elseif (has_lonlat_grid) then
       ! Data is provided on a lon/lat-grid
@@ -718,7 +704,7 @@ contains
 
       ! Set up the mesh from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_mesh_from_file( filename, ncid, mesh_from_file)
+      call setup_mesh_from_file( filename, ncid, mesh%projection%name(), mesh_from_file)
       call setup_zeta_from_file( filename, ncid, nzeta_loc, zeta_loc)
       call close_netcdf_file( ncid)
 
@@ -729,7 +715,8 @@ contains
       call read_field_from_mesh_file_dp_3D( filename, field_name_options, d_mesh_partial_from_file, time_to_read = time_to_read)
 
       ! Remap data
-      call map_from_mesh_to_mesh_3D( mesh_from_file, mesh, output_dir, d_mesh_partial_from_file, d_partial, method = method_mesh2mesh)
+      call UPSY%remapping%remap( mesh_from_file, UPSY%Arakawa_grid%a(), d_mesh_partial_from_file, &
+        mesh, UPSY%Arakawa_grid%a(), d_partial, UPSY%remapping%method%second_order_conservative())
 
     else
       call crash('file "' // trim( filename) // '" does not contain a recognised x/y-grid, lon/lat-grid, or mesh!')
@@ -783,7 +770,6 @@ contains
     real(dp), dimension(:,:), allocatable :: d_grid_lonlat_vec_partial_from_file
     real(dp), dimension(:,:), allocatable :: d_mesh_partial_from_file
     real(dp), dimension(:,:), allocatable :: d_partial_raw_layers
-    character(len=1024), parameter        :: method_mesh2mesh = '2nd_order_conservative'
     integer                               :: ndepth_loc
     real(dp), dimension(:), allocatable   :: depth_loc
 
@@ -812,7 +798,7 @@ contains
 
       ! Set up the grid from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_xy_grid_from_file( filename, ncid, grid_from_file)
+      call setup_xy_grid_from_file( filename, ncid, mesh%projection%name(), grid_from_file)
       call setup_depth_from_file( filename, ncid, ndepth_loc, depth_loc)
       call close_netcdf_file( ncid)
 
@@ -821,6 +807,7 @@ contains
 
       ! Read gridded data
       call read_field_from_xy_file_dp_3D_ocean( filename, field_name_options, d_grid_vec_partial_from_file, &
+        mesh%projection%name(), &
         time_to_read = time_to_read, extrapolate_fillvalues = extrapolate_fillvalues)
 
       ! allocate memory for meshed data using all data layers
@@ -832,10 +819,6 @@ contains
 
       ! Remap data vertically
       call map_from_vertical_to_vertical_2D_ocean( mesh, depth_loc, z_ocean, d_partial_raw_layers, d_partial)
-
-      ! Clean up after yourself
-      call deallocate_xy_grid( grid_from_file)
-      deallocate( d_grid_vec_partial_from_file)
       deallocate( d_partial_raw_layers)
 
     elseif (has_lonlat_grid) then
@@ -872,7 +855,7 @@ contains
 
       ! Set up the mesh from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_mesh_from_file( filename, ncid, mesh_from_file)
+      call setup_mesh_from_file( filename, ncid, mesh%projection%name(), mesh_from_file)
       call setup_depth_from_file( filename, ncid, ndepth_loc, depth_loc)
       call close_netcdf_file( ncid)
 
@@ -886,7 +869,8 @@ contains
       allocate( d_partial_raw_layers( mesh%vi1:mesh%vi2, ndepth_loc))
 
       ! Remap data horizontally
-      call map_from_mesh_to_mesh_3D( mesh_from_file, mesh, output_dir, d_mesh_partial_from_file, d_partial_raw_layers, method = method_mesh2mesh)
+      call UPSY%remapping%remap( mesh_from_file, UPSY%Arakawa_grid%a(), d_mesh_partial_from_file, &
+        mesh, UPSY%Arakawa_grid%a(), d_partial_raw_layers, UPSY%remapping%method%second_order_conservative())
 
       ! Remap data vertically
       call map_from_vertical_to_vertical_2D_ocean( mesh, depth_loc, z_ocean, d_partial_raw_layers, d_partial)

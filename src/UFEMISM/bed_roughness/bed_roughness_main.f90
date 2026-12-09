@@ -8,6 +8,7 @@ module bed_roughness_main
   ! respective module
 
   use precisions, only: dp
+  use UPSY_main, only: UPSY
   use call_stack_and_comp_time_tracking, only: crash, init_routine, finalise_routine
   use model_configuration, only: C
   use parameters
@@ -17,7 +18,6 @@ module bed_roughness_main
   use reference_geometry_types, only: type_reference_geometry
   use netcdf_io_main
   use reallocate_mod, only: reallocate_bounds
-  use remapping_main, only: map_from_mesh_to_mesh_with_reallocation_2D
   use checksum_mod, only: checksum
 
   implicit none
@@ -94,16 +94,22 @@ contains
       ! Remap the existing bed roughness fields so they can continue to be nudged
 
       ! Bed roughness as described in different sliding laws
-      call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, bed_roughness%till_friction_angle)
-      call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, bed_roughness%alpha_sq)
-      call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, bed_roughness%beta_sq)
+      call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+        mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), bed_roughness%till_friction_angle)
+      call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+        mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), bed_roughness%alpha_sq)
+      call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+        mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), bed_roughness%beta_sq)
 
       ! Main data fields
-      call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, bed_roughness%generic_bed_roughness)
+      call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+        mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), bed_roughness%generic_bed_roughness)
 
       ! Timestepping
-      call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, bed_roughness%generic_bed_roughness_prev)
-      call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, bed_roughness%generic_bed_roughness_next)
+      call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+        mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), bed_roughness%generic_bed_roughness_prev)
+      call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+        mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), bed_roughness%generic_bed_roughness_next)
 
     else
       ! Simply re-initialise from whatever the user said

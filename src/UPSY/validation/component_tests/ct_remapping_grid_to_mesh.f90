@@ -89,11 +89,11 @@ contains
 
     ! Set up the mesh and the grid from the provided files
     call open_existing_netcdf_file_for_reading( filename_mesh, ncid)
-    call setup_mesh_from_file( filename_mesh, ncid, mesh)
+    call setup_mesh_from_file( filename_mesh, ncid, 'none', mesh)
     call close_netcdf_file( ncid)
 
     call open_existing_netcdf_file_for_reading( filename_grid, ncid)
-    call setup_xy_grid_from_file( filename_grid, ncid, grid)
+    call setup_xy_grid_from_file( filename_grid, ncid, 'none', grid)
     call close_netcdf_file( ncid)
 
     ! Calculate exact solution on the grid and the mesh
@@ -114,7 +114,7 @@ contains
     ! Write results to NetCDF
     call create_new_netcdf_file_for_writing( filename, ncid)
     call setup_mesh_in_netcdf_file( filename, ncid, mesh)
-    call setup_xy_grid_in_netcdf_file( filename, ncid, grid)
+    call setup_xy_grid_in_netcdf_file( filename, ncid, grid, do_include_lonlat = .false.)
 
     call add_field_mesh_dp_2D_notime(   filename, ncid, 'd_mesh_ex')
     call add_field_mesh_dp_2D_b_notime( filename, ncid, 'd_tri_ex' )

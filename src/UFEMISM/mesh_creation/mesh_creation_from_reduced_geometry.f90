@@ -7,13 +7,12 @@ module mesh_creation_from_reduced_geometry
   use model_configuration, only: C
   use mpi_basic, only: par
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, crash
-  use mesh_memory, only: allocate_mesh_primary
+  use mesh_memory, only: allocate_mesh_primary, broadcast_mesh_primary
   use mesh_dummy_meshes, only: initialise_dummy_mesh_5
   use mesh_refinement_basic, only: refine_mesh_uniform, refine_mesh_line, refine_mesh_polygon
   use mesh_refinement_fun, only: refine_CalvMIP_shelf_donut
   use mesh_Lloyds_algorithm, only: Lloyds_algorithm_single_iteration
   use mesh_contiguous_domains, only: enforce_contiguous_process_domains
-  use mesh_parallel_creation, only: broadcast_mesh
   use mesh_secondary, only: calc_all_secondary_mesh_data
   use mesh_disc_calc_matrix_operators_2D, only: calc_all_matrix_operators_mesh
   use mesh_creation_refine_in_ROIs, only: refine_mesh_in_regions_of_interest
@@ -28,7 +27,7 @@ contains
 
   subroutine create_mesh_from_reduced_geometry( region_name, name, poly_mult_sheet, poly_mult_shelf, &
     p_line_grounding_line, p_line_calving_front, p_line_ice_front, p_line_coastline, &
-    xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, mesh)
+    xmin, xmax, ymin, ymax, choice_projection, mesh)
     ! Create mesh from the reduced ice geometry
 
     ! In/output variables:
@@ -41,7 +40,7 @@ contains
     real(dp), dimension(:,:  ), intent(in)        :: p_line_ice_front
     real(dp), dimension(:,:  ), intent(in)        :: p_line_coastline
     real(dp),                   intent(in)        :: xmin, xmax, ymin, ymax
-    real(dp),                   intent(in)        :: lambda_M, phi_M, beta_stereo
+    character(len=*),           intent(in)        :: choice_projection
     type(type_mesh),            intent(out)       :: mesh
 
     ! Local variables:
@@ -54,7 +53,7 @@ contains
     if (mesh%do_singlecore_mesh_creation) then
       call create_mesh_from_reduced_geometry_singlecore( region_name, name, poly_mult_sheet, poly_mult_shelf, &
         p_line_grounding_line, p_line_calving_front, p_line_ice_front, p_line_coastline, &
-        xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, mesh)
+        xmin, xmax, ymin, ymax, choice_projection, mesh)
     else
       call crash('parallelised mesh creation not yet implemented')
     end if
@@ -66,7 +65,7 @@ contains
 
   subroutine create_mesh_from_reduced_geometry_singlecore( region_name, name, poly_mult_sheet, poly_mult_shelf, &
     p_line_grounding_line, p_line_calving_front, p_line_ice_front, p_line_coastline, &
-    xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, mesh)
+    xmin, xmax, ymin, ymax, choice_projection, mesh)
     ! Create mesh from the ice geometry lines
     !
     ! Single-core version; all processes generate the same mesh independently
@@ -81,7 +80,7 @@ contains
     real(dp), dimension(:,:  ), intent(in)        :: p_line_ice_front
     real(dp), dimension(:,:  ), intent(in)        :: p_line_coastline
     real(dp),                   intent(in)        :: xmin, xmax, ymin, ymax
-    real(dp),                   intent(in)        :: lambda_M, phi_M, beta_stereo
+    character(len=*),           intent(in)        :: choice_projection
     type(type_mesh),            intent(out)       :: mesh
 
     ! Local variables:
@@ -105,7 +104,7 @@ contains
     if (par%primary) then
 
       ! allocate mesh memory
-      call allocate_mesh_primary( mesh, name, 1000, 2000)
+      call allocate_mesh_primary( mesh, name, 1000, 2000, choice_projection)
 
       ! Initialise the dummy mesh
       call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
@@ -224,13 +223,13 @@ contains
     end if ! if (par%primary) then
 
     ! Broadcast the primary's mesh
-    call broadcast_mesh( mesh)
+    call broadcast_mesh_primary( mesh)
 
     ! == Calculate secondary geometry data
     ! ====================================
 
     ! Calculate all secondary geometry data
-    call calc_all_secondary_mesh_data( mesh, lambda_M, phi_M, beta_stereo)
+    call calc_all_secondary_mesh_data( mesh)
 
     ! Calculate all matrix operators
     call calc_all_matrix_operators_mesh( mesh)

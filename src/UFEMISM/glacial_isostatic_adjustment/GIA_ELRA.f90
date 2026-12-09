@@ -11,7 +11,6 @@ module GIA_ELRA
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use GIA_model_types, only: type_GIA_model, type_ELRA_model
   use region_types, only: type_model_region
-  use xy_grid_basic, only: setup_xy_grid
   use reallocate_mod, only: reallocate_bounds
   use mpi_distributed_memory_grid, only: gather_gridded_data_to_primary, distribute_gridded_data_from_primary, &
     gather_gridded_data_to_all
@@ -272,9 +271,9 @@ contains
 
     ! Read the spatially variable relaxation time on its original grid
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_xy_grid_from_file( filename, ncid, grid_from_file)
+    call setup_xy_grid_from_file( filename, ncid, grid%projection%name(), grid_from_file)
     allocate( tau_from_file( grid_from_file%n1:grid_from_file%n2), source = 0._dp)
-    call read_field_from_xy_file_dp_2D( filename, 'tau', tau_from_file)
+    call read_field_from_xy_file_dp_2D( filename, 'tau', tau_from_file, grid%projection%name())
     call close_netcdf_file( ncid)
 
     ! Remap to the GIA grid

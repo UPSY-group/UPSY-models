@@ -28,8 +28,10 @@ from upsy.remap import Remapper
 MESH_ARAKAWA_GRIDS = {'a': 'vertices', 'b': 'triangles'}
 
 # Remapping methods to test
-METHODS = ['nearest_neighbour', 'first_order_conservative', 'second_order_conservative',
-           'minval_over_cell', 'maxval_over_cell']
+METHODS = ['nearest_neighbour', 'first_order_conservative', 'second_order_conservative']
+
+# Projection relating x/y-coordinates to longitude/latitude (all test meshes and grids are of Antarctica)
+PROJECTION = 'oblique_stereographic_Antarctica'
 
 # Number of processes to calculate weights with, and maximum time per set of weights
 N_PROCS = 2
@@ -158,7 +160,7 @@ def main():
                           end='', flush=True)
                     t0 = time.time()
 
-                    map_g2m = remapper.get_map(grid, mesh, method, 'a', Arakawa_grid)
+                    map_g2m = remapper.get_map(grid, mesh, method, PROJECTION, 'a', Arakawa_grid)
                     d_mesh = map_g2m.apply(d_grid)
                     write_result(
                         Path(args.results_dir) / f'res_{grid.stem}_TO_{mesh.stem}_{mesh_location}_{method}.nc',

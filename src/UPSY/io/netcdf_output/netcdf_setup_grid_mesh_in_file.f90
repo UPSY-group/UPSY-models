@@ -7,9 +7,10 @@ module netcdf_setup_grid_mesh_in_file
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use netcdf_basic
   use netcdf_add_field_mesh
-  use netcdf, only: NF90_DOUBLE, NF90_INT, NF90_DEF_GRP
+  use netcdf, only: NF90_DOUBLE, NF90_INT, NF90_DEF_GRP, NF90_GLOBAL
   use graph_types, only: type_graph, type_graph_pair
   use ugrid_data, only: atype_ugrid_data
+  use lonlat_grid_basic, only: type_lonlat_grid
 
   implicit none
 
@@ -17,7 +18,7 @@ module netcdf_setup_grid_mesh_in_file
 
   public :: save_xy_grid_as_netcdf, save_mesh_as_netcdf, save_graph_as_netcdf, save_ugrid_as_netcdf
   public :: setup_xy_grid_in_netcdf_file, setup_mesh_in_netcdf_file, setup_graph_in_netcdf_file, &
-    setup_ugrid_in_netcdf_file, write_matrix_operators_to_netcdf_file
+    setup_ugrid_in_netcdf_file, write_matrix_operators_to_netcdf_file, setup_lonlat_grid_in_netcdf_file
 
 contains
 
@@ -185,6 +186,49 @@ contains
 
   end subroutine setup_xy_grid_in_netcdf_file
 
+  subroutine setup_lonlat_grid_in_netcdf_file( filename, ncid, lonlat_grid)
+    !< Set up a regular lon/lat-grid in an existing NetCDF file
+
+    ! In/output variables:
+    character(len=*),      intent(in) :: filename
+    integer,               intent(in) :: ncid
+    type(type_lonlat_grid),intent(in) :: lonlat_grid
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'setup_lonlat_grid_in_netcdf_file'
+    integer                     :: id_dim_lon
+    integer                     :: id_dim_lat
+    integer                     :: id_var_lon
+    integer                     :: id_var_lat
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    ! Create lon/lat dimensions
+    call create_dimension( filename, ncid, get_first_option_from_list( field_name_options_lon), lonlat_grid%nlon, id_dim_lon)
+    call create_dimension( filename, ncid, get_first_option_from_list( field_name_options_lat), lonlat_grid%nlat, id_dim_lat)
+
+    ! Create and write lon/lat variables
+
+    ! lon
+    call create_variable( filename, ncid, get_first_option_from_list( field_name_options_lon), NF90_DOUBLE, (/ id_dim_lon /), id_var_lon)
+    call add_attribute_char( filename, ncid, id_var_lon, 'long_name'    , 'Longitude')
+    call add_attribute_char( filename, ncid, id_var_lon, 'standard_name', 'longitude')
+    call add_attribute_char( filename, ncid, id_var_lon, 'units'        , 'degrees_east')
+    call write_var_primary( filename, ncid, id_var_lon, lonlat_grid%lon)
+
+    ! lat
+    call create_variable( filename, ncid, get_first_option_from_list( field_name_options_lat), NF90_DOUBLE, (/ id_dim_lat /), id_var_lat)
+    call add_attribute_char( filename, ncid, id_var_lat, 'long_name'    , 'Latitude')
+    call add_attribute_char( filename, ncid, id_var_lat, 'standard_name', 'latitude')
+    call add_attribute_char( filename, ncid, id_var_lat, 'units'        , 'degrees_north')
+    call write_var_primary( filename, ncid, id_var_lat, lonlat_grid%lat)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine setup_lonlat_grid_in_netcdf_file
+
   subroutine setup_mesh_in_netcdf_file( filename, ncid, mesh)
     !< Set up a mesh in an existing NetCDF file
 
@@ -210,9 +254,6 @@ contains
     integer :: id_var_ymin
     integer :: id_var_ymax
     integer :: id_var_tol_dist
-    integer :: id_var_lambda_M
-    integer :: id_var_phi_M
-    integer :: id_var_beta_stereo
 
     integer :: id_var_V
     integer :: id_var_nC
@@ -269,6 +310,8 @@ contains
     ! == Create mesh variables - metadata
     ! ===================================
 
+    call add_attribute_char( filename, ncid, NF90_GLOBAL, 'projection', mesh%projection%name())
+
     ! xmin
     call create_scalar_variable( filename, ncid, 'xmin', NF90_DOUBLE, id_var_xmin)
     call add_attribute_char( filename, ncid, id_var_xmin, 'long_name'  , 'Location of western domain border')
@@ -293,21 +336,6 @@ contains
     call create_scalar_variable( filename, ncid, 'tol_dist', NF90_DOUBLE, id_var_tol_dist)
     call add_attribute_char( filename, ncid, id_var_tol_dist, 'long_name'  , 'Spatial tolerance (points within this distance are assumed identical)')
     call add_attribute_char( filename, ncid, id_var_tol_dist, 'units', 'm')
-
-    ! lambda_M
-    call create_scalar_variable( filename, ncid, 'lambda_M', NF90_DOUBLE, id_var_lambda_M)
-    call add_attribute_char( filename, ncid, id_var_lambda_M, 'long_name'  , 'Longitude of the pole of the oblique stereographic projection')
-    call add_attribute_char( filename, ncid, id_var_lambda_M, 'units', 'degrees_east')
-
-    ! phi_M
-    call create_scalar_variable( filename, ncid, 'phi_M', NF90_DOUBLE, id_var_phi_M)
-    call add_attribute_char( filename, ncid, id_var_phi_M, 'long_name'  , 'Latitude of the pole of the oblique stereographic projection')
-    call add_attribute_char( filename, ncid, id_var_phi_M, 'units', 'degrees_north')
-
-    ! beta_stereo
-    call create_scalar_variable( filename, ncid, 'beta_stereo', NF90_DOUBLE, id_var_beta_stereo)
-    call add_attribute_char( filename, ncid, id_var_beta_stereo, 'long_name'  , 'Standard parallel of the oblique stereographic projection')
-    call add_attribute_char( filename, ncid, id_var_beta_stereo, 'units', 'degrees')
 
     ! == Create mesh variables - vertex data
     ! ======================================
@@ -457,9 +485,6 @@ contains
     call write_var_primary(  filename, ncid, id_var_ymin       , mesh%ymin       )
     call write_var_primary(  filename, ncid, id_var_ymax       , mesh%ymax       )
     call write_var_primary(  filename, ncid, id_var_tol_dist   , mesh%tol_dist   )
-    call write_var_primary(  filename, ncid, id_var_lambda_M   , mesh%lambda_M   )
-    call write_var_primary(  filename, ncid, id_var_phi_M      , mesh%phi_M      )
-    call write_var_primary(  filename, ncid, id_var_beta_stereo, mesh%beta_stereo)
 
     ! Vertex data
     call write_var_primary( filename, ncid, id_var_V    , mesh%V    )

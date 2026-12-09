@@ -11,15 +11,22 @@ MODULE mesh_memory
   use mesh_basic                                             , ONLY: type_mesh
   USE reallocate_mod                                         , ONLY: reallocate
   use mpi_distributed_shared_memory, only: deallocate_dist_shared
+  use mpi_f08, only: MPI_BCAST, MPI_INTEGER, MPI_DOUBLE_PRECISION, MPI_CHAR, MPI_COMM_WORLD
+  use projections_main, only: projections
 
   IMPLICIT NONE
+
+  private
+
+  public :: allocate_mesh_primary, extend_mesh_primary, crop_mesh_primary, &
+    duplicate_mesh_primary, broadcast_mesh_primary
 
 CONTAINS
 
 ! ===== Subroutines =====
 ! =======================
 
-  SUBROUTINE allocate_mesh_primary( mesh, name, nV_mem, nTri_mem)
+  SUBROUTINE allocate_mesh_primary( mesh, name, nV_mem, nTri_mem, choice_projection)
     ! Allocate memory for primary mesh data (everything thats's needed for mesh creation & refinement)
 
     IMPLICIT NONE
@@ -28,6 +35,7 @@ CONTAINS
     TYPE(type_mesh),                 INTENT(INOUT)     :: mesh
     CHARACTER(LEN=*),                INTENT(IN)        :: name
     INTEGER,                         INTENT(IN)        :: nV_mem, nTri_mem
+    character(len=*),                intent(in   )     :: choice_projection
 
     ! Local variables:
     CHARACTER(LEN=256), PARAMETER                      :: routine_name = 'allocate_mesh_primary'
@@ -38,6 +46,8 @@ CONTAINS
     mesh%name     = trim(name)
     mesh%nV_mem   = nV_mem
     mesh%nTri_mem = nTri_mem
+
+    mesh%projection = projections%create_from_str( choice_projection)
 
     ! Safety: check to make sure that no memory is allocated for this mesh yet
     IF (ALLOCATED( mesh%V                   ) .OR. &
@@ -196,12 +206,10 @@ CONTAINS
     ! Add routine to path
     call init_routine( routine_name)
 
-    call allocate_mesh_primary( mesh2, trim( mesh%name) // '_copy', mesh%nV, mesh%nTri)
+    call allocate_mesh_primary( mesh2, trim( mesh%name) // '_copy', mesh%nV, mesh%nTri, mesh%projection%name())
 
     ! Metadata
-    mesh2%lambda_M    = mesh%lambda_M
-    mesh2%phi_M       = mesh%phi_M
-    mesh2%beta_stereo = mesh%beta_stereo
+    mesh2%projection  = mesh%projection
     mesh2%xmin        = mesh%xmin
     mesh2%xmax        = mesh%xmax
     mesh2%ymin        = mesh%ymin
@@ -231,5 +239,76 @@ CONTAINS
     call finalise_routine( routine_name)
 
   end subroutine duplicate_mesh_primary
+
+  subroutine broadcast_mesh_primary( mesh)
+    !< Broadcast the (confusingly named) primary mesh data from the primary process
+
+    ! In/output variables:
+    type(type_mesh), intent(inout) :: mesh
+
+    ! Local variables:
+    character(len=*), parameter   :: routine_name = 'broadcast_mesh_primary'
+    integer                       :: nV_mem, nTri_mem, ierr, len_name
+    character(len=:), allocatable :: choice_projection
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    ! Crop primary mesh just to be sure
+    if (par%primary) call crop_mesh_primary( mesh)
+
+    ! Broadcast mesh size
+
+    if (par%primary) then
+      nV_mem   = mesh%nV_mem
+      nTri_mem = mesh%nTri_mem
+    end if
+
+    call MPI_BCAST( nV_mem          , 1                , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
+    call MPI_BCAST( nTri_mem        , 1                , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
+    call MPI_BCAST( mesh%name       , len( mesh%name)  , MPI_CHAR            , 0, MPI_COMM_WORLD, ierr)
+
+    ! Projection
+    if (par%primary) then
+      choice_projection = mesh%projection%name()
+      len_name = len_trim( choice_projection)
+    end if
+    call MPI_BCAST( len_name, 1, MPI_INTEGER, 0, MPI_COMM_WORLD, ierr)
+    if (.not. par%primary) allocate( character(len=len_name) :: choice_projection)
+    call MPI_BCAST( choice_projection, len_name, MPI_CHAR, 0, MPI_COMM_WORLD, ierr)
+
+    ! Allocate memory on non-primary processes
+    if (.not. par%primary) then
+      call allocate_mesh_primary( mesh, mesh%name, nV_mem, nTri_mem, choice_projection)
+    end if
+
+    ! Broadcast mesh data
+
+    ! Metadata
+    call MPI_BCAST( mesh%nV         , 1                , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
+    call MPI_BCAST( mesh%nTri       , 1                , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
+    call MPI_BCAST( mesh%xmin       , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
+    call MPI_BCAST( mesh%xmax       , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
+    call MPI_BCAST( mesh%ymin       , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
+    call MPI_BCAST( mesh%ymax       , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
+    call MPI_BCAST( mesh%tol_dist   , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
+
+    ! Vertex data
+    call MPI_BCAST( mesh%V(:,:)          , nV_mem   * 2          , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
+    call MPI_BCAST( mesh%nC(:  )         , nV_mem                , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
+    call MPI_BCAST( mesh%C(:,:)          , nV_mem   * mesh%nC_mem, MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
+    call MPI_BCAST( mesh%niTri(:  )      , nV_mem                , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
+    call MPI_BCAST( mesh%iTri(:,:)       , nV_mem   * mesh%nC_mem, MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
+    call MPI_BCAST( mesh%VBI(:  )        , nV_mem                , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
+
+    ! Triangle data
+    call MPI_BCAST( mesh%Tri(:,:)        , nTri_mem * 3     , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
+    call MPI_BCAST( mesh%TriC(:,:)       , nTri_mem * 3     , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
+    call MPI_BCAST( mesh%Tricc(:,:)      , nTri_mem * 2     , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine broadcast_mesh_primary
 
 END MODULE mesh_memory

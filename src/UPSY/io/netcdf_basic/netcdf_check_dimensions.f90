@@ -410,30 +410,6 @@ subroutine check_mesh_dimensions( filename, ncid)
     call crash('variable "' // trim( var_name) // '" in file "' // trim( filename) // '" is not of type NF90_FLOAT or NF90_DOUBLE!')
   if (ndims_of_var /= 0) call crash('variable "' // trim( var_name) // '" in file "' // trim( filename) // '" has {int_01} dimensions!', int_01 = ndims_of_var)
 
-  ! lambda_M
-  call inquire_var_multopt( filename, ncid, 'lambda_M', id_var, var_name = var_name, &
-    var_type = var_type, ndims_of_var = ndims_of_var)
-  if (id_var == -1) call crash('no valid lambda_M variable could be found in file "' // trim( filename) // '"!')
-  if (.not. (var_type == NF90_FLOAT .or. var_type == NF90_DOUBLE)) &
-    call crash('variable "' // trim( var_name) // '" in file "' // trim( filename) // '" is not of type NF90_FLOAT or NF90_DOUBLE!')
-  if (ndims_of_var /= 0) call crash('variable "' // trim( var_name) // '" in file "' // trim( filename) // '" has {int_01} dimensions!', int_01 = ndims_of_var)
-
-  ! phi_M
-  call inquire_var_multopt( filename, ncid, 'phi_M', id_var, var_name = var_name, &
-    var_type = var_type, ndims_of_var = ndims_of_var)
-  if (id_var == -1) call crash('no valid phi_M variable could be found in file "' // trim( filename) // '"!')
-  if (.not. (var_type == NF90_FLOAT .or. var_type == NF90_DOUBLE)) &
-    call crash('variable "' // trim( var_name) // '" in file "' // trim( filename) // '" is not of type NF90_FLOAT or NF90_DOUBLE!')
-  if (ndims_of_var /= 0) call crash('variable "' // trim( var_name) // '" in file "' // trim( filename) // '" has {int_01} dimensions!', int_01 = ndims_of_var)
-
-  ! beta_stereo
-  call inquire_var_multopt( filename, ncid, 'beta_stereo', id_var, var_name = var_name, &
-    var_type = var_type, ndims_of_var = ndims_of_var)
-  if (id_var == -1) call crash('no valid beta_stereo variable could be found in file "' // trim( filename) // '"!')
-  if (.not. (var_type == NF90_FLOAT .or. var_type == NF90_DOUBLE)) &
-    call crash('variable "' // trim( var_name) // '" in file "' // trim( filename) // '" is not of type NF90_FLOAT or NF90_DOUBLE!')
-  if (ndims_of_var /= 0) call crash('variable "' // trim( var_name) // '" in file "' // trim( filename) // '" has {int_01} dimensions!', int_01 = ndims_of_var)
-
   ! Vertex data
   ! ===========
 

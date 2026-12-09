@@ -11,7 +11,6 @@ module momentum_balance_solver_SSADIVA
   use mesh_basic, only: type_mesh
   use momentum_balance_solver_basic, only: atype_momentum_balance_solver
   use mesh_disc_apply_operators, only: map_a_b_2D, map_b_a_2D, ddx_a_b_2D, ddy_a_b_2D, ddx_b_a_2D, ddy_b_a_2D
-  use remapping_main, only: map_from_mesh_to_mesh_with_reallocation_2D
   use reallocate_mod, only: reallocate_bounds, reallocate_clean
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use mpi_f08, only: MPI_COMM_WORLD, MPI_ALLREDUCE, MPI_DOUBLE_PRECISION, MPI_IN_PLACE, MPI_SUM
@@ -317,8 +316,10 @@ contains
     call map_b_a_2D( mesh_old, self%v_vav_b , v_vav_a )
 
     ! Remap data from the vertices of the old mesh to the vertices of the new mesh
-    call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, u_vav_a , '2nd_order_conservative')
-    call map_from_mesh_to_mesh_with_reallocation_2D( mesh_old, mesh_new, C%output_dir, v_vav_a , '2nd_order_conservative')
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), u_vav_a)
+    call UPSY%remapping%remap_and_reallocate( mesh_old, UPSY%Arakawa_grid%a(), &
+      mesh_new, UPSY%Arakawa_grid%a(), UPSY%remapping%method%second_order_conservative(), v_vav_a)
 
     ! reallocate memory for the data on the triangles
     call self%remap_field( mesh_new, 'u_vav_b', self%u_vav_b)

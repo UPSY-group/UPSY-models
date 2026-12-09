@@ -11,7 +11,7 @@ module ct_create_test_meshes
   use tests_main
   use assertions_basic
   use mesh_basic, only: type_mesh
-  use xy_grid_basic, only: type_xy_grid, setup_xy_grid
+  use xy_grid_basic, only: type_xy_grid
   use mesh_memory, only: allocate_mesh_primary
   use mesh_dummy_meshes, only: initialise_dummy_mesh_5
   use mesh_refinement_basic, only: refine_mesh_uniform, refine_mesh_polygon
@@ -21,14 +21,62 @@ module ct_create_test_meshes
   use mesh_disc_calc_matrix_operators_2D, only: calc_all_matrix_operators_mesh
   use netcdf_io_main
   use basic_model_utilities, only: list_files_in_folder
+  use lonlat_grid_basic, only: type_lonlat_grid, setup_lonlat_grid
 
   implicit none
 
   private
 
-  public :: create_all_test_meshes_and_grids_Antarctica, list_test_meshes_and_grids_in_folder
+  public :: create_all_lonlat_grids, create_all_test_meshes_and_grids_Antarctica, &
+    list_test_meshes_and_grids_in_folder
 
 contains
+
+  !> Create all the test meshes and grids for the Antarctica domain
+  subroutine create_all_lonlat_grids( foldername_output)
+
+    ! In/output variables:
+    character(len=*), intent(in) :: foldername_output
+
+    ! Local variables:
+    character(len=1024), parameter      :: routine_name = 'create_all_lonlat_grids'
+    type(type_lonlat_grid), allocatable :: lonlat_grid
+    integer, dimension(5), parameter    :: ns = [45, 90, 180, 360, 720]
+    integer                             :: ni, nlon, nlat
+    character(len=1024)                 :: name
+    character(len=:), allocatable       :: filename
+    integer                             :: ncid
+
+    ! Add routine to call stack
+    call init_routine( routine_name)
+
+    do ni = 1, size( ns,1)
+
+      allocate( lonlat_grid)
+
+      nlon = ns( ni)
+      nlat = ns( ni) + 1
+
+      name = 'lonlat_grid_nlon{int_01}_nlat{int_02}'
+      name = UPSY%stru%insert_val_into_string_int( name, '{int_01}', nlon)
+      name = UPSY%stru%insert_val_into_string_int( name, '{int_02}', nlat)
+
+      call setup_lonlat_grid( name, nlon, nlat, lonlat_grid)
+
+      ! Write to NetCDF file
+      filename = trim( foldername_output)//'/'//trim( name)//'.nc'
+      call create_new_netcdf_file_for_writing( filename, ncid)
+      call setup_lonlat_grid_in_netcdf_file( filename, ncid, lonlat_grid)
+      call close_netcdf_file( ncid)
+
+      deallocate( lonlat_grid)
+
+    end do
+
+    ! Remove routine from call stack
+    call finalise_routine( routine_name)
+
+  end subroutine create_all_lonlat_grids
 
   !> Create all the test meshes and grids for the Antarctica domain
   subroutine create_all_test_meshes_and_grids_Antarctica( foldername_output)
@@ -39,22 +87,20 @@ contains
     ! Local variables:
     character(len=1024), parameter :: routine_name = 'create_all_test_meshes_Antarctica'
     character(len=1024), parameter :: domain_name = 'Ant'
-    real(dp), parameter            :: xmin                  = -3040E3_dp
-    real(dp), parameter            :: xmax                  =  3040E3_dp
-    real(dp), parameter            :: ymin                  = -3040E3_dp
-    real(dp), parameter            :: ymax                  =  3040E3_dp
-    real(dp), parameter            :: lambda_M              = 0._dp
-    real(dp), parameter            :: phi_M                 = -90._dp
-    real(dp), parameter            :: beta_stereo           = 71._dp
+    real(dp), parameter            :: xmin = -3040E3_dp
+    real(dp), parameter            :: xmax =  3040E3_dp
+    real(dp), parameter            :: ymin = -3040E3_dp
+    real(dp), parameter            :: ymax =  3040E3_dp
+    character(len=*), parameter    :: choice_projection = 'oblique_stereographic_Antarctica'
 
     ! Add routine to call stack
     call init_routine( routine_name)
 
     call create_all_test_meshes( foldername_output, &
-      domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo)
+      domain_name, xmin, xmax, ymin, ymax, choice_projection)
 
     call create_all_test_grids( foldername_output, &
-      domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo)
+      domain_name, xmin, xmax, ymin, ymax, choice_projection)
 
     ! Remove routine from call stack
     call finalise_routine( routine_name)
@@ -63,13 +109,13 @@ contains
 
   !> Create all the test meshes for any particular domain
   subroutine create_all_test_meshes( foldername_output, &
-    domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo)
+    domain_name, xmin, xmax, ymin, ymax, choice_projection)
 
     ! In/output variables:
     character(len=*), intent(in)  :: foldername_output
     character(len=*), intent(in)  :: domain_name
     real(dp),         intent(in)  :: xmin, xmax, ymin, ymax
-    real(dp),         intent(in)  :: lambda_M, phi_M, beta_stereo
+    character(len=*), intent(in)  :: choice_projection
 
     ! Local variables:
     character(len=1024), parameter    :: routine_name = 'create_all_test_meshes'
@@ -89,30 +135,30 @@ contains
     ! Create a set of test meshes with a uniform resolution
     do i = 1, size( uniform_resolutions)-2
       call create_test_mesh_uniform( foldername_output, &
-        domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+        domain_name, xmin, xmax, ymin, ymax, choice_projection, &
         uniform_resolutions( i), alpha_min, nit_Lloyds_algorithm)
     end do
 
     ! Create a set of test meshes with a resolution gradient
     orientation          = 'x'
     call create_test_mesh_gradient( foldername_output, &
-      domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+      domain_name, xmin, xmax, ymin, ymax, choice_projection, &
       res_min, res_max, alpha_min, nit_Lloyds_algorithm, orientation)
     orientation          = 'y'
     call create_test_mesh_gradient( foldername_output, &
-      domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+      domain_name, xmin, xmax, ymin, ymax, choice_projection, &
       res_min, res_max, alpha_min, nit_Lloyds_algorithm, orientation)
 
     ! Create a set of otherwise identical test meshes with increasing smoothness
     do i = 1, size( nits_Lloyds_algorithm)
       call create_test_mesh_uniform( foldername_output, &
-        domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+        domain_name, xmin, xmax, ymin, ymax, choice_projection, &
         uniform_resolution, alpha_min, nits_Lloyds_algorithm( i))
     end do
 
     ! Create a test mesh with some fun elements
     call create_test_mesh_fun( foldername_output, &
-      domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+      domain_name, xmin, xmax, ymin, ymax, choice_projection, &
       uniform_resolution / 5._dp, alpha_min, nit_Lloyds_algorithm)
 
     ! Remove routine from call stack
@@ -122,13 +168,13 @@ contains
 
   !> Create all the test grids for any particular domain
   subroutine create_all_test_grids( foldername_output, &
-    domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo)
+    domain_name, xmin, xmax, ymin, ymax, choice_projection)
 
     ! In/output variables:
     character(len=*), intent(in)    :: foldername_output
     character(len=*), intent(in)    :: domain_name
     real(dp),         intent(in)    :: xmin, xmax, ymin, ymax
-    real(dp),         intent(in)    :: lambda_M, phi_M, beta_stereo
+    character(len=*), intent(in)    :: choice_projection
 
     ! Local variables:
     character(len=1024), parameter    :: routine_name = 'create_all_test_grids'
@@ -151,8 +197,7 @@ contains
       write( resolution_str,'(es14.4)') resolution
 
       grid_name = 'grid_'//trim(domain_name)//'_'//trim(adjustl(resolution_str))//'_m'
-      call setup_xy_grid( grid_name, xmin, xmax, ymin, ymax, resolution, &
-        grid, lambda_M = lambda_M, phi_M = phi_M, beta_stereo = beta_stereo)
+      call grid%setup( grid_name, xmin, xmax, ymin, ymax, resolution, choice_projection)
 
       ! Write to NetCDF file
       filename = trim( foldername_output)//'/'//trim( grid_name)//'.nc'
@@ -161,6 +206,8 @@ contains
       call close_netcdf_file( ncid)
 
       if (par%primary) write(0,*) '    Created test grid ', UPSY%stru%colour_string( trim( grid_name), 'light blue')
+
+      call grid%deallocate()
 
     end do
 
@@ -171,14 +218,14 @@ contains
 
   !> Create a test mesh with a uniform resolution
   subroutine create_test_mesh_uniform( foldername_output, &
-    domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+    domain_name, xmin, xmax, ymin, ymax, choice_projection, &
     res_max, alpha_min, nit_Lloyds_algorithm)
 
     ! In/output variables:
     character(len=*), intent(in)    :: foldername_output
     character(len=*), intent(in)    :: domain_name
     real(dp),         intent(in)    :: xmin, xmax, ymin, ymax
-    real(dp),         intent(in)    :: lambda_M, phi_M, beta_stereo
+    character(len=*), intent(in)    :: choice_projection
     real(dp),         intent(in)    :: res_max
     real(dp),         intent(in)    :: alpha_min
     integer,          intent(in)    :: nit_Lloyds_algorithm
@@ -202,7 +249,7 @@ contains
       '_nit_Lloyd_'//trim(adjustl(nit_Lloyds_algorithm_str))
 
     ! Allocate memory
-    call allocate_mesh_primary( mesh, trim(mesh_name), 1000, 2000)
+    call allocate_mesh_primary( mesh, trim(mesh_name), 1000, 2000, choice_projection)
 
     ! Initialise the dummy mesh
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
@@ -218,7 +265,7 @@ contains
     end do
 
     ! Calculate secondary geometry data (needed in order to be able to write to NetCDF)
-    call calc_all_secondary_mesh_data( mesh, lambda_M, phi_M, beta_stereo)
+    call calc_all_secondary_mesh_data( mesh)
 
     ! Calculate all matrix operators
     call calc_all_matrix_operators_mesh( mesh)
@@ -238,14 +285,14 @@ contains
 
   !> Create a test mesh with a resolution gradient
   subroutine create_test_mesh_gradient( foldername_output, &
-    domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+    domain_name, xmin, xmax, ymin, ymax, choice_projection, &
     res_min, res_max, alpha_min, nit_Lloyds_algorithm, orientation)
 
     ! In/output variables:
     character(len=*), intent(in)    :: foldername_output
     character(len=*), intent(in)    :: domain_name
     real(dp),         intent(in)    :: xmin, xmax, ymin, ymax
-    real(dp),         intent(in)    :: lambda_M, phi_M, beta_stereo
+    character(len=*), intent(in)    :: choice_projection
     real(dp),         intent(in)    :: res_min
     real(dp),         intent(in)    :: res_max
     real(dp),         intent(in)    :: alpha_min
@@ -274,7 +321,7 @@ contains
       '-'//trim(adjustl(res_max_str))//'_m_'//orientation
 
     ! Allocate memory
-    call allocate_mesh_primary( mesh, trim(mesh_name), 1000, 2000)
+    call allocate_mesh_primary( mesh, trim(mesh_name), 1000, 2000, choice_projection)
 
     ! Initialise the dummy mesh
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
@@ -322,7 +369,7 @@ contains
     end do
 
     ! Calculate secondary geometry data (needed in order to be able to write to NetCDF)
-    call calc_all_secondary_mesh_data( mesh, lambda_M, phi_M, beta_stereo)
+    call calc_all_secondary_mesh_data( mesh)
 
     ! Calculate all matrix operators
     call calc_all_matrix_operators_mesh( mesh)
@@ -342,14 +389,14 @@ contains
 
   !> Create a test mesh with a smileyface and the UFEMISM letters
   subroutine create_test_mesh_fun( foldername_output, &
-    domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+    domain_name, xmin, xmax, ymin, ymax, choice_projection, &
     res_max, alpha_min, nit_Lloyds_algorithm)
 
     ! In/output variables:
     character(len=*), intent(in)    :: foldername_output
     character(len=*), intent(in)    :: domain_name
     real(dp),         intent(in)    :: xmin, xmax, ymin, ymax
-    real(dp),         intent(in)    :: lambda_M, phi_M, beta_stereo
+    character(len=*), intent(in)    :: choice_projection
     real(dp),         intent(in)    :: res_max
     real(dp),         intent(in)    :: alpha_min
     integer,          intent(in)    :: nit_Lloyds_algorithm
@@ -373,7 +420,7 @@ contains
       '_nit_Lloyd_'//trim(adjustl(nit_Lloyds_algorithm_str))
 
     ! Allocate memory
-    call allocate_mesh_primary( mesh, trim(mesh_name), 1000, 2000)
+    call allocate_mesh_primary( mesh, trim(mesh_name), 1000, 2000, choice_projection)
 
     ! Initialise the dummy mesh
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
@@ -393,7 +440,7 @@ contains
     end do
 
     ! Calculate secondary geometry data (needed in order to be able to write to NetCDF)
-    call calc_all_secondary_mesh_data( mesh, lambda_M, phi_M, beta_stereo)
+    call calc_all_secondary_mesh_data( mesh)
 
     ! Calculate all matrix operators
     call calc_all_matrix_operators_mesh( mesh)
@@ -412,17 +459,18 @@ contains
   end subroutine create_test_mesh_fun
 
   !> Get the list of test meshes and grids from the folder
-  subroutine list_test_meshes_and_grids_in_folder( foldername, test_grid_filenames, test_mesh_filenames)
+  subroutine list_test_meshes_and_grids_in_folder( foldername, test_xy_grid_filenames, test_lonlat_grid_filenames, test_mesh_filenames)
 
     ! In/output variables
     character(len=*),                            intent(in   ) :: foldername
-    character(len=*), dimension(:), allocatable, intent(inout) :: test_grid_filenames
+    character(len=*), dimension(:), allocatable, intent(inout) :: test_xy_grid_filenames
+    character(len=*), dimension(:), allocatable, intent(inout) :: test_lonlat_grid_filenames
     character(len=*), dimension(:), allocatable, intent(inout) :: test_mesh_filenames
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'list_test_meshes_and_grids_in_folder'
-    character(len=len( test_grid_filenames)), dimension(:), allocatable :: list_of_filenames
-    integer                     :: i, n_grids, n_meshes, i_grid, i_mesh
+    character(len=len( test_xy_grid_filenames)), dimension(:), allocatable :: list_of_filenames
+    integer                     :: i, n_xy_grids, n_lonlat_grids, n_meshes, i_xy_grid, i_lonlat_grid, i_mesh
 
     ! Add routine to call stack
     call init_routine( routine_name)
@@ -431,28 +479,38 @@ contains
     call list_files_in_folder( foldername, list_of_filenames)
 
     ! Count number of grid and mesh files
-    n_grids = 0
-    n_meshes = 0
+    n_xy_grids     = 0
+    n_lonlat_grids = 0
+    n_meshes       = 0
     do i = 1, size( list_of_filenames,1)
       if     (startswith( list_of_filenames( i), 'grid_') .and. &
               UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
-        n_grids = n_grids + 1
+        n_xy_grids = n_xy_grids + 1
+      elseif (startswith( list_of_filenames( i), 'lonlat_grid_') .and. &
+              UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
+        n_lonlat_grids = n_lonlat_grids + 1
       elseif (startswith( list_of_filenames( i), 'mesh_') .and. &
               UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
         n_meshes = n_meshes + 1
       end if
     end do
 
-    ! List grid and mesh files separately
-    allocate( test_grid_filenames( n_grids))
-    allocate( test_mesh_filenames( n_meshes))
-    i_grid = 0
-    i_mesh = 0
+    ! List x/y-grid, lon/lat-grid, and mesh files separately
+    allocate( test_xy_grid_filenames    ( n_xy_grids))
+    allocate( test_lonlat_grid_filenames( n_lonlat_grids))
+    allocate( test_mesh_filenames       ( n_meshes))
+    i_xy_grid     = 0
+    i_lonlat_grid = 0
+    i_mesh        = 0
     do i = 1, size( list_of_filenames,1)
       if     (startswith( list_of_filenames( i), 'grid_') .and. &
               UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
-        i_grid = i_grid + 1
-        test_grid_filenames( i_grid) = trim( foldername) // '/' // trim( list_of_filenames( i))
+        i_xy_grid = i_xy_grid + 1
+        test_xy_grid_filenames( i_xy_grid) = trim( foldername) // '/' // trim( list_of_filenames( i))
+      elseif (startswith( list_of_filenames( i), 'lonlat_grid_') .and. &
+              UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
+        i_lonlat_grid = i_lonlat_grid + 1
+        test_lonlat_grid_filenames( i_lonlat_grid) = trim( foldername) // '/' // trim( list_of_filenames( i))
       elseif (startswith( list_of_filenames( i), 'mesh_') .and. &
               UPSY%stru%endswith  ( list_of_filenames( i), '.nc')) then
         i_mesh = i_mesh + 1

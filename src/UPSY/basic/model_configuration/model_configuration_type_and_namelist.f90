@@ -66,6 +66,7 @@ module model_configuration_type_and_namelist
   ! =========================
 
     ! North America
+    character(len=1024) :: choice_projection_NAM_config                 = 'oblique_stereographic_NorthAmerica'
     real(dp)            :: lambda_M_NAM_config                          = 265._dp                          ! [degrees east]  [default: 265.0]   Longitude of the pole of the stereographic projection for the North America domain
     real(dp)            :: phi_M_NAM_config                             =  62._dp                          ! [degrees north] [default:  62.0]   Latitude  of the pole of the stereographic projection for the North America domain
     real(dp)            :: beta_stereo_NAM_config                       =  71._dp                          ! [degrees]       [default:  71.0]   Standard parallel     of the stereographic projection for the North America domain
@@ -75,6 +76,7 @@ module model_configuration_type_and_namelist
     real(dp)            :: ymax_NAM_config                              =  2400000._dp                     ! [m]             [default:  2400E3] Northern boundary     of the North America domain
 
     ! Eurasia
+    character(len=1024) :: choice_projection_EAS_config                 = 'oblique_stereographic_Eurasia'
     real(dp)            :: lambda_M_EAS_config                          = 40._dp                           ! [degrees east]  [default:  40.0]   Longitude of the pole of the stereographic projection for the Eurasia domain
     real(dp)            :: phi_M_EAS_config                             = 70._dp                           ! [degrees north] [default:  70.0]   Latitude  of the pole of the stereographic projection for the Eurasia domain
     real(dp)            :: beta_stereo_EAS_config                       = 71._dp                           ! [degrees]       [default:  71.0]   Standard parallel     of the stereographic projection for the Eurasia domain
@@ -84,6 +86,7 @@ module model_configuration_type_and_namelist
     real(dp)            :: ymax_EAS_config                              =  2080000._dp                     ! [m]             [default:  2080E3] Northern boundary     of the Eurasia domain
 
     ! Greenland
+    character(len=1024) :: choice_projection_GRL_config                 = 'oblique_stereographic_Greenland'
     real(dp)            :: lambda_M_GRL_config                          = -45._dp                          ! [degrees east]  [default: -45.0]   Longitude of the pole of the stereographic projection for the Greenland domain
     real(dp)            :: phi_M_GRL_config                             = 90._dp                           ! [degrees north] [default:  90.0]   Latitude  of the pole of the stereographic projection for the Greenland domain
     real(dp)            :: beta_stereo_GRL_config                       = 70._dp                           ! [degrees]       [default:  70.0]   Standard parallel     of the stereographic projection for the Greenland domain
@@ -93,6 +96,7 @@ module model_configuration_type_and_namelist
     real(dp)            :: ymax_GRL_config                              =  -570000._dp                     ! [m]             [default:  -570E3] Northern boundary     of the Greenland domain [m]
 
     ! Antarctica
+    character(len=1024) :: choice_projection_ANT_config                 = 'oblique_stereographic_Antarctica'
     real(dp)            :: lambda_M_ANT_config                          = 0._dp                            ! [degrees east]  [default:   0.0]   Longitude of the pole of the stereographic projection for the Antarctica domain
     real(dp)            :: phi_M_ANT_config                             = -90._dp                          ! [degrees north] [default: -90.0]   Latitude  of the pole of the stereographic projection for the Antarctica domain
     real(dp)            :: beta_stereo_ANT_config                       = 71._dp                           ! [degrees]       [default:  71.0]   Standard parallel     of the stereographic projection for the Antarctica domain
@@ -270,7 +274,7 @@ module model_configuration_type_and_namelist
   ! ==========================
 
     ! General
-    character(len=1024) :: choice_stress_balance_approximation_config   = 'DIVA'                           ! Choice of stress balance approximation: "none" (= no flow, though geometry can still change due to mass balance), "SIA", "SSA", "SIA/SSA", "DIVA", "BPA", "SSA_FD_SNES" (finite-difference SSA solved with PetscSNES), "SSA_FEM_PETSc" (finite-element SSA solved with PetscFE/PetscSNES)
+    character(len=1024) :: choice_stress_balance_approximation_config   = 'DIVA'                           ! Choice of stress balance approximation: "none" (= no flow, though geometry can still change due to mass balance), "SIA", "SSA", "SIA/SSA", "DIVA", "BPA", "SSA_FD_SNES" (finite-difference SSA solved with PetscSNES)
     character(len=1024) :: choice_hybrid_SIASSA_scheme_config           = 'add'                            ! Choice of scheme for combining SIA and SSA velocities in the hybrid approach
     logical             :: do_include_SSADIVA_crossterms_config         = .true.                           ! Whether or not to include the gradients of the effective viscosity (the "cross-terms") in the solution of the SSA/DIVA
 
@@ -312,15 +316,6 @@ module model_configuration_type_and_namelist
     character(len=1024) :: stress_balance_PETSc_PCtype_config           = 'bjacobi'                        ! Which preconditioner PETSc should use
     real(dp)            :: stress_balance_PETSc_rtol_config             = 1E-7_dp                          ! PETSc solver - stop criterion, relative difference (iteration stops if rtol OR abstol is reached)
     real(dp)            :: stress_balance_PETSc_abstol_config           = 1E-5_dp                          ! PETSc solver - stop criterion, absolute difference
-
-    ! SSA_FEM_PETSc solver (SNES + PetscFE) - separate from the KSP-only settings
-    ! above because it solves a non-linear system (SNES wrapping a KSP), and its
-    ! residual is non-dimensionalised (see momentum_balance_solver_SSA_FEM_PETSc.f90),
-    ! so the tolerances below apply to an O(1) dimensionless residual.
-    character(len=1024) :: SSA_FEM_PETSc_pc_type_config          = 'lu'                              ! Preconditioner for the SNES solve: "lu" (direct, MUMPS on >1 rank), "gamg" (algebraic multigrid, uses the rigid-body near-null-space), "bjacobi" (block-Jacobi/ILU)
-    real(dp)            :: SSA_FEM_PETSc_snes_rtol_config         = 1E-8_dp                          ! SNES solver - stop criterion, relative reduction of the (dimensionless) residual
-    real(dp)            :: SSA_FEM_PETSc_snes_abstol_config       = 1E-10_dp                         ! SNES solver - stop criterion, absolute (dimensionless) residual norm
-    integer             :: SSA_FEM_PETSc_snes_maxits_config       = 50                                ! Maximum number of Newton iterations per solve
 
     ! SSA_FD_SNES solver (PetscSNES + the in-house finite-difference SSA discretisation).
     ! "Tier 1" defect-correction Newton: PetscSNES wraps a KSP around the same linear
@@ -1365,6 +1360,7 @@ module model_configuration_type_and_namelist
   ! =========================
 
     ! North America
+    character(len=1024) :: choice_projection_NAM
     real(dp)            :: lambda_M_NAM
     real(dp)            :: phi_M_NAM
     real(dp)            :: beta_stereo_NAM
@@ -1374,6 +1370,7 @@ module model_configuration_type_and_namelist
     real(dp)            :: ymax_NAM
 
     ! Eurasia
+    character(len=1024) :: choice_projection_EAS
     real(dp)            :: lambda_M_EAS
     real(dp)            :: phi_M_EAS
     real(dp)            :: beta_stereo_EAS
@@ -1383,6 +1380,7 @@ module model_configuration_type_and_namelist
     real(dp)            :: ymax_EAS
 
     ! Greenland
+    character(len=1024) :: choice_projection_GRL
     real(dp)            :: lambda_M_GRL
     real(dp)            :: phi_M_GRL
     real(dp)            :: beta_stereo_GRL
@@ -1392,6 +1390,7 @@ module model_configuration_type_and_namelist
     real(dp)            :: ymax_GRL
 
     ! Antarctica
+    character(len=1024) :: choice_projection_ANT
     real(dp)            :: lambda_M_ANT
     real(dp)            :: phi_M_ANT
     real(dp)            :: beta_stereo_ANT
@@ -1611,10 +1610,6 @@ module model_configuration_type_and_namelist
     character(len=1024) :: stress_balance_PETSc_PCtype
     real(dp)            :: stress_balance_PETSc_rtol
     real(dp)            :: stress_balance_PETSc_abstol
-    character(len=1024) :: SSA_FEM_PETSc_pc_type
-    real(dp)            :: SSA_FEM_PETSc_snes_rtol
-    real(dp)            :: SSA_FEM_PETSc_snes_abstol
-    integer             :: SSA_FEM_PETSc_snes_maxits
     real(dp)            :: SSA_FD_SNES_snes_rtol
     real(dp)            :: SSA_FD_SNES_snes_abstol
     integer             :: SSA_FD_SNES_snes_maxits
@@ -2657,6 +2652,7 @@ contains
       do_EAS_config                                               , &
       do_GRL_config                                               , &
       do_ANT_config                                               , &
+      choice_projection_NAM_config                                , &
       lambda_M_NAM_config                                         , &
       phi_M_NAM_config                                            , &
       beta_stereo_NAM_config                                      , &
@@ -2664,6 +2660,7 @@ contains
       xmax_NAM_config                                             , &
       ymin_NAM_config                                             , &
       ymax_NAM_config                                             , &
+      choice_projection_EAS_config                                , &
       lambda_M_EAS_config                                         , &
       phi_M_EAS_config                                            , &
       beta_stereo_EAS_config                                      , &
@@ -2671,6 +2668,7 @@ contains
       xmax_EAS_config                                             , &
       ymin_EAS_config                                             , &
       ymax_EAS_config                                             , &
+      choice_projection_GRL_config                                , &
       lambda_M_GRL_config                                         , &
       phi_M_GRL_config                                            , &
       beta_stereo_GRL_config                                      , &
@@ -2678,6 +2676,7 @@ contains
       xmax_GRL_config                                             , &
       ymin_GRL_config                                             , &
       ymax_GRL_config                                             , &
+      choice_projection_ANT_config                                , &
       lambda_M_ANT_config                                         , &
       phi_M_ANT_config                                            , &
       beta_stereo_ANT_config                                      , &
@@ -2828,10 +2827,6 @@ contains
       stress_balance_PETSc_PCtype_config                          , &
       stress_balance_PETSc_rtol_config                            , &
       stress_balance_PETSc_abstol_config                          , &
-      SSA_FEM_PETSc_pc_type_config                                , &
-      SSA_FEM_PETSc_snes_rtol_config                              , &
-      SSA_FEM_PETSc_snes_abstol_config                            , &
-      SSA_FEM_PETSc_snes_maxits_config                            , &
       SSA_FD_SNES_snes_rtol_config                                , &
       SSA_FD_SNES_snes_abstol_config                              , &
       SSA_FD_SNES_snes_maxits_config                              , &
@@ -3573,6 +3568,7 @@ contains
     ! =========================
 
     ! North America
+    C%choice_projection_NAM                                  = choice_projection_NAM_config
     C%lambda_M_NAM                                           = lambda_M_NAM_config
     C%phi_M_NAM                                              = phi_M_NAM_config
     C%beta_stereo_NAM                                        = beta_stereo_NAM_config
@@ -3582,6 +3578,7 @@ contains
     C%ymax_NAM                                               = ymax_NAM_config
 
     ! Eurasia
+    C%choice_projection_EAS                                  = choice_projection_EAS_config
     C%lambda_M_EAS                                           = lambda_M_EAS_config
     C%phi_M_EAS                                              = phi_M_EAS_config
     C%beta_stereo_EAS                                        = beta_stereo_EAS_config
@@ -3591,6 +3588,7 @@ contains
     C%ymax_EAS                                               = ymax_EAS_config
 
     ! Greenland
+    C%choice_projection_GRL                                  = choice_projection_GRL_config
     C%lambda_M_GRL                                           = lambda_M_GRL_config
     C%phi_M_GRL                                              = phi_M_GRL_config
     C%beta_stereo_GRL                                        = beta_stereo_GRL_config
@@ -3600,6 +3598,7 @@ contains
     C%ymax_GRL                                               = ymax_GRL_config
 
     ! Antarctica
+    C%choice_projection_ANT                                  = choice_projection_ANT_config
     C%lambda_M_ANT                                           = lambda_M_ANT_config
     C%phi_M_ANT                                              = phi_M_ANT_config
     C%beta_stereo_ANT                                        = beta_stereo_ANT_config
@@ -3819,10 +3818,6 @@ contains
     C%stress_balance_PETSc_PCtype                            = stress_balance_PETSc_PCtype_config
     C%stress_balance_PETSc_rtol                              = stress_balance_PETSc_rtol_config
     C%stress_balance_PETSc_abstol                            = stress_balance_PETSc_abstol_config
-    C%SSA_FEM_PETSc_pc_type                                  = SSA_FEM_PETSc_pc_type_config
-    C%SSA_FEM_PETSc_snes_rtol                                = SSA_FEM_PETSc_snes_rtol_config
-    C%SSA_FEM_PETSc_snes_abstol                              = SSA_FEM_PETSc_snes_abstol_config
-    C%SSA_FEM_PETSc_snes_maxits                               = SSA_FEM_PETSc_snes_maxits_config
     C%SSA_FD_SNES_snes_rtol                                  = SSA_FD_SNES_snes_rtol_config
     C%SSA_FD_SNES_snes_abstol                                = SSA_FD_SNES_snes_abstol_config
     C%SSA_FD_SNES_snes_maxits                                = SSA_FD_SNES_snes_maxits_config

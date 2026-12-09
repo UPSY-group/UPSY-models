@@ -45,7 +45,7 @@ contains
     ! Source mesh
     ! ===========
 
-    call allocate_mesh_primary( mesh1, 'dummy_mesh_1', 100, 200)
+    call allocate_mesh_primary( mesh1, 'dummy_mesh_1', 100, 200, 'none')
     call initialise_dummy_mesh_5( mesh1, xmin, xmax, ymin, ymax)
 
     ! Refine the test mesh
@@ -54,13 +54,13 @@ contains
     call refine_mesh_uniform( mesh1, res_max, alpha_min)
     call Lloyds_algorithm_single_iteration( mesh1, alpha_min)
     call crop_mesh_primary( mesh1)
-    call calc_all_secondary_mesh_data( mesh1, 0._dp, -90._dp, 71._dp)
+    call calc_all_secondary_mesh_data( mesh1)
     call calc_all_matrix_operators_mesh( mesh1)
 
     ! Destination mesh
     ! ================
 
-    call allocate_mesh_primary( mesh2, 'dummy_mesh_2', 100, 200)
+    call allocate_mesh_primary( mesh2, 'dummy_mesh_2', 100, 200, 'none')
     call initialise_dummy_mesh_5( mesh2, xmin, xmax, ymin, ymax)
 
     ! Refine the test mesh
@@ -69,7 +69,7 @@ contains
     call refine_mesh_uniform( mesh2, res_max, alpha_min)
     call Lloyds_algorithm_single_iteration( mesh2, alpha_min)
     call crop_mesh_primary( mesh2)
-    call calc_all_secondary_mesh_data( mesh2, 0._dp, -90._dp, 71._dp)
+    call calc_all_secondary_mesh_data( mesh2)
     call calc_all_matrix_operators_mesh( mesh2)
 
     ! Model class tests

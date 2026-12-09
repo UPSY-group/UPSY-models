@@ -71,7 +71,7 @@ contains
     test_name = trim( test_name_parent) // '/' // trim( test_name_local)
 
     ! Allocate memory
-    call allocate_mesh_primary( mesh, trim(test_name)//'_mesh', 100, 200)
+    call allocate_mesh_primary( mesh, trim(test_name)//'_mesh', 100, 200, 'none')
 
     ! Initialise dummy mesh
     call initialise_dummy_mesh_5( mesh, -1._dp, 1._dp, -1._dp, 1._dp)
@@ -115,7 +115,7 @@ contains
     test_name = trim( test_name_parent) // '/' // trim( test_name_local)
 
     ! Allocate memory
-    call allocate_mesh_primary( mesh, trim(test_name)//'_mesh', 100, 200)
+    call allocate_mesh_primary( mesh, trim(test_name)//'_mesh', 100, 200, 'none')
 
     ! Initialise dummy mesh
     call initialise_dummy_mesh_5( mesh, -1._dp, 1._dp, -1._dp, 1._dp)
@@ -159,7 +159,7 @@ contains
     test_name = trim( test_name_parent) // '/' // trim( test_name_local)
 
     ! Allocate memory
-    call allocate_mesh_primary( mesh, trim(test_name)//'_mesh', 100, 200)
+    call allocate_mesh_primary( mesh, trim(test_name)//'_mesh', 100, 200, 'none')
 
     ! Initialise dummy mesh
     call initialise_dummy_mesh_5( mesh, -1._dp, 1._dp, -1._dp, 1._dp)
@@ -203,7 +203,7 @@ contains
     test_name = trim( test_name_parent) // '/' // trim( test_name_local)
 
     ! Allocate memory
-    call allocate_mesh_primary( mesh, trim(test_name)//'_mesh', 100, 200)
+    call allocate_mesh_primary( mesh, trim(test_name)//'_mesh', 100, 200, 'none')
 
     ! Initialise dummy mesh
     call initialise_dummy_mesh_5( mesh, -1._dp, 1._dp, -1._dp, 1._dp)

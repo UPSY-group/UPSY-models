@@ -1,5 +1,5 @@
  -= Checksum logfile =-
-  Git commit hash        : 7fef8f8d58abb3b09cb9607f60a37c3c941c44f0
+  Git commit hash        : e309bc4ea642a5263698e3fac36dc0105959a31f
   has uncommitted changes:  T
   PETSc version          : 3.25.5
   NetCDF version         : 4.10.0

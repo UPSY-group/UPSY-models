@@ -28,9 +28,6 @@ contains
     res = res .and. (grid1%xmax        - grid2%xmax       ) <= tol_dist
     res = res .and. (grid1%ymin        - grid2%ymin       ) <= tol_dist
     res = res .and. (grid1%ymax        - grid2%ymax       ) <= tol_dist
-    res = res .and. (grid1%lambda_M    - grid2%lambda_M   ) <= tol_dist
-    res = res .and. (grid1%phi_M       - grid2%phi_M      ) <= tol_dist
-    res = res .and. (grid1%beta_stereo - grid2%beta_stereo) <= tol_dist
 
     if (size(grid1%x) == size(grid2%x)) then
       res = res .and. all(abs(grid1%x - grid2%x) <= tol_dist)

@@ -193,21 +193,21 @@ contains
 
     ! Dummy meshes
     allocate( mesh)
-    call allocate_mesh_primary( mesh, 'test_mesh_dummy_5', 100, 200)
+    call allocate_mesh_primary( mesh, 'test_mesh_dummy_5', 100, 200, 'none')
     call initialise_dummy_mesh_5( mesh, 0._dp, 1._dp, 0._dp, 1._dp)
     call construct_mesh_edges( mesh)
     call ct_convert_mesh_to_dmplex_and_write_to_hdf5( foldername_output, mesh)
     deallocate( mesh)
 
     allocate( mesh)
-    call allocate_mesh_primary( mesh, 'test_mesh_dummy_9', 100, 200)
+    call allocate_mesh_primary( mesh, 'test_mesh_dummy_9', 100, 200, 'none')
     call initialise_dummy_mesh_9( mesh, 0._dp, 1._dp, 0._dp, 1._dp)
     call construct_mesh_edges( mesh)
     call ct_convert_mesh_to_dmplex_and_write_to_hdf5( foldername_output, mesh)
     deallocate( mesh)
 
     allocate( mesh)
-    call allocate_mesh_primary( mesh, 'test_mesh_dummy_16', 100, 200)
+    call allocate_mesh_primary( mesh, 'test_mesh_dummy_16', 100, 200, 'none')
     call initialise_dummy_mesh_16( mesh, 0._dp, 1._dp, 0._dp, 1._dp)
     call construct_mesh_edges( mesh)
     call ct_convert_mesh_to_dmplex_and_write_to_hdf5( foldername_output, mesh)
@@ -218,7 +218,7 @@ contains
       filename_mesh = test_mesh_filenames( i_mesh)
       allocate( mesh)
       call open_existing_netcdf_file_for_reading( filename_mesh, ncid)
-      call setup_mesh_from_file( filename_mesh, ncid, mesh)
+      call setup_mesh_from_file( filename_mesh, ncid, 'none', mesh)
       call close_netcdf_file( ncid)
       call ct_convert_mesh_to_dmplex_and_write_to_hdf5 ( foldername_output, mesh)
       deallocate( mesh)

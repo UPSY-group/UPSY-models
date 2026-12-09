@@ -14,7 +14,6 @@ module ut_ocean_extrapolation
   use mesh_memory, only: allocate_mesh_primary
   use mesh_dummy_meshes, only: initialise_dummy_mesh_5
   use mesh_secondary, only: calc_all_secondary_mesh_data
-  use xy_grid_basic, only: setup_xy_grid
   use ice_model_main, only: type_ice_model
   use ice_model_memory, only: allocate_ice_model
   use ocean_model_types, only: type_ocean_model
@@ -65,9 +64,9 @@ subroutine unit_tests_ocean_extrapolation_main( test_name_parent)
   ymin = -50e3_dp
   ymax =  50e3_dp
 
-  call allocate_mesh_primary( mesh, name, 5, 4)
+  call allocate_mesh_primary( mesh, name, 5, 4, 'none')
   call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
-  call calc_all_secondary_mesh_data( mesh, C%lambda_M_ANT, C%phi_M_ANT, C%beta_stereo_ANT)
+  call calc_all_secondary_mesh_data( mesh)
   call calc_field_to_vector_form_translation_tables( mesh)
 
   ! Set up ice and bed geometry

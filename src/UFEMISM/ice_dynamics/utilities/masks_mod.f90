@@ -6,7 +6,6 @@ module masks_mod
   use model_configuration, only: C
   use mpi_distributed_memory, only: gather_to_all
   use mesh_basic, only: type_mesh
-  use projections, only: oblique_sg_projection
   use plane_geometry, only: is_in_polygon
   use mesh_ROI_polygons
   use netcdf_io_main
@@ -288,13 +287,15 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! The two endpoints in lat,lon
-    pa_latlon = [76.74_dp, -74.79_dp]
-    pb_latlon = [82.19_dp, -60.00_dp]
+    ! The two endpoints in [lon,lat]
+    pa_latlon = [-74.79_dp, 76.74_dp]
+    pb_latlon = [-60.00_dp, 82.19_dp]
 
     ! The two endpoints in x,y
-    call oblique_sg_projection( pa_latlon(2), pa_latlon(1), mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, xa, ya)
-    call oblique_sg_projection( pb_latlon(2), pb_latlon(1), mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, xb, yb)
+    xa = mesh%projection%x( pa_latlon(1), pa_latlon(2))
+    ya = mesh%projection%y( pa_latlon(1), pa_latlon(2))
+    xb = mesh%projection%x( pb_latlon(1), pb_latlon(2))
+    yb = mesh%projection%y( pb_latlon(1), pb_latlon(2))
 
     pa = [xa,ya]
     pb = [xb,yb]

@@ -88,11 +88,11 @@ contains
 
     ! Set up the grid and the grid from the provided files
     call open_existing_netcdf_file_for_reading( filename_grid1, ncid)
-    call setup_xy_grid_from_file( filename_grid1, ncid, grid1)
+    call setup_xy_grid_from_file( filename_grid1, ncid, 'none', grid1)
     call close_netcdf_file( ncid)
 
     call open_existing_netcdf_file_for_reading( filename_grid2, ncid)
-    call setup_xy_grid_from_file( filename_grid2, ncid, grid2)
+    call setup_xy_grid_from_file( filename_grid2, ncid, 'none', grid2)
     call close_netcdf_file( ncid)
 
     ! Calculate exact solution on both grides

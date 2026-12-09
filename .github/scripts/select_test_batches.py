@@ -27,10 +27,11 @@ steps (stage: run, diff, compare), which must look like this:
       - name: ugrid (compare to reference)
         ...same as the diff step, with stage: compare
 
-i.e. the test name (= the test folder name without the test prefix) is the
-start of every step name, the id of the run step, and appears in the `if`
-conditions as shown. The script checks this, and also checks that every test
-folder has its steps (and vice versa).
+i.e. the test name (= the test folder name without its prefix, e.g.
+"component_test_") is the start of every step name, the id of the run step,
+and appears in the `if` conditions as shown. The script checks this, and also
+checks that every test folder has its steps (and vice versa), except for the
+tests listed with --not-in-ci.
 
 For every test, the runner OS is the one whose reference folder
 (reference_linux / reference_macos) was most recently changed in git.
@@ -80,7 +81,8 @@ def parse_args():
     p.add_argument('--workflow', required=True, help='Path to the workflow file, e.g. .github/workflows/UPSY_test_suite.yml')
     p.add_argument('--job', required=True, help='ID of the job in that workflow that contains the test steps')
     p.add_argument('--test-dir', required=True, help='Directory containing the test folders, e.g. automated_testing/UPSY')
-    p.add_argument('--test-prefix', required=True, help='Prefix of the test folder names, e.g. component_test_')
+    p.add_argument('--test-prefix', nargs='+', required=True, help='Prefix(es) of the test folder names, e.g. component_test_ integrated_test_')
+    p.add_argument('--not-in-ci', nargs='*', default=[], help='Names of tests that are deliberately not run in CI (so have no steps)')
     p.add_argument('--batches-per-os', type=int, required=True, help='Maximum number of batches per OS')
     p.add_argument('--per-os-items', nargs='*', default=[], help='Extra items (e.g. unit_tests) to run once on every OS that has tests')
     p.add_argument('--max-runs', type=int, default=20, help='Maximum number of past workflow runs to search for test durations')
@@ -92,7 +94,27 @@ def parse_args():
 STAGES = ('run', 'diff', 'compare')
 
 
-def read_test_steps(workflow, job, test_dir, test_prefix):
+def find_test_folders(test_dir, prefixes):
+    """Return {test name: test folder path} for all test folders in git (test name = folder name without its prefix)."""
+
+    out = git('ls-tree', '-d', '--name-only', 'HEAD', f'{test_dir}/')
+    folders = {}
+    errors = []
+    for path in out.split():
+        folder = os.path.basename(path)
+        prefix = next((p for p in prefixes if folder.startswith(p)), None)
+        if prefix is None:
+            continue
+        name = folder[len(prefix):]
+        if name in folders:
+            errors.append(f'test folders {folders[name]} and {test_dir}/{folder} have the same test name "{name}"')
+        folders[name] = f'{test_dir}/{folder}'
+    if errors:
+        sys.exit('Error:\n  ' + '\n  '.join(errors))
+    return folders
+
+
+def read_test_steps(workflow, job, folders):
     """Return {test name: test path} for all test steps in the job, checking their format."""
 
     with open(workflow) as f:
@@ -117,7 +139,10 @@ def read_test_steps(workflow, job, test_dir, test_prefix):
 
     tests = {}
     for name, steps_of_test in test_steps.items():
-        expected_path = f'{test_dir}/{test_prefix}{name}'
+        expected_path = folders.get(name)
+        if expected_path is None:
+            errors.append(f'test "{name}": no test folder found for this test name')
+            continue
         stages = [(step.get('with') or {}).get('stage') for step in steps_of_test]
         if sorted(stages) != sorted(STAGES):
             errors.append(f'test "{name}": should have exactly one step for each stage {", ".join(STAGES)}; found stages {stages}')
@@ -129,7 +154,7 @@ def read_test_steps(workflow, job, test_dir, test_prefix):
             condition = str(step.get('if', ''))
 
             if test_path != expected_path:
-                errors.append(f'step "{step_name}": test_path should be "{expected_path}" (test name = test folder name without "{test_prefix}"), found "{test_path}"')
+                errors.append(f'step "{step_name}": test_path should be "{expected_path}", found "{test_path}"')
             if stage == 'run':
                 if step.get('id') != name:
                     errors.append(f'step "{step_name}": should have "id: {name}"')
@@ -163,18 +188,17 @@ def check_per_os_items(workflow, job, items):
         sys.exit('Error: invalid steps in ' + workflow + ':\n  ' + '\n  '.join(errors))
 
 
-def check_test_folders(tests, workflow, test_dir, test_prefix):
-    """Check that every test folder in git has a step in the workflow, and vice versa."""
-
-    out = git('ls-tree', '-d', '--name-only', 'HEAD', f'{test_dir}/')
-    folders = {os.path.basename(p) for p in out.split()}
-    folder_tests = {f[len(test_prefix):] for f in folders if f.startswith(test_prefix)}
+def check_test_folders(tests, folders, not_in_ci, workflow):
+    """Check that every test folder has steps in the workflow, unless it is listed as not run in CI."""
 
     errors = []
-    for name in sorted(folder_tests - tests.keys()):
-        errors.append(f'test folder {test_dir}/{test_prefix}{name} has no step in {workflow}; please add one')
-    for name in sorted(tests.keys() - folder_tests):
-        errors.append(f'step "{name}" in {workflow} refers to a test folder that does not exist: {tests[name]}')
+    for name in sorted(folders.keys() - tests.keys() - set(not_in_ci)):
+        errors.append(f'test folder {folders[name]} has no steps in {workflow}; please add them '
+                      f'(or, if it should not run in CI, add "{name}" to --not-in-ci)')
+    for name in sorted(set(not_in_ci) - folders.keys()):
+        errors.append(f'"{name}" is listed in --not-in-ci, but there is no test folder for it')
+    for name in sorted(set(not_in_ci) & tests.keys()):
+        errors.append(f'"{name}" is listed in --not-in-ci, but also has steps in {workflow}')
     if errors:
         sys.exit('Error:\n  ' + '\n  '.join(errors))
 
@@ -226,13 +250,14 @@ def job_os(job):
     return None
 
 
-def step_item(job, step, items):
+def step_item(job, step, items, prefixes):
     """
     Name of the test/item that a step of a previous run belongs to (None if none).
 
     Current layout: a step named "<item>" or "<item> (...)", e.g. "ugrid" or "unit_tests (perf)".
     Old layout (before tests were batched), so that balancing works from the first run:
-      - one job per test, named "<test> / run", with a step "Run test" / "Run and check test";
+      - one job per test, named "<test> / run" (sometimes incl. the folder prefix), with a step
+        "Run test" / "Run and check test";
       - unit test jobs named "unit_tests / <os>-dev|perf"; the perf build is compiled only
         for the unit tests, so its compile step counts towards them as well.
     """
@@ -243,7 +268,9 @@ def step_item(job, step, items):
         return item
 
     if job_name.endswith(' / run') and name in ('Run test', 'Run and check test'):
-        return job_name[:-len(' / run')]
+        test = job_name[:-len(' / run')]
+        prefix = next((p for p in prefixes if test.startswith(p)), '')
+        return test[len(prefix):]
 
     if job_name.startswith('unit_tests / '):
         if name in ('Run unit tests', 'Check unit tests') or (name.startswith('Compile') and job_name.endswith('-perf')):
@@ -252,7 +279,7 @@ def step_item(job, step, items):
     return None
 
 
-def find_durations(workflow, needed, max_runs):
+def find_durations(workflow, needed, max_runs, prefixes):
     """
     Look up the duration (seconds) of the tests in recent completed runs of this workflow.
     needed: set of (os, item name) to look for. Returns {(os, item name): seconds},
@@ -278,7 +305,7 @@ def find_durations(workflow, needed, max_runs):
                 jobs = api_get(f'{api}/runs/{run["id"]}/jobs?per_page=100&page={page}')['jobs']
                 for job in jobs:
                     for step in job.get('steps') or []:
-                        item = step_item(job, step, items)
+                        item = step_item(job, step, items, prefixes)
                         if item is None:
                             continue
                         key = (job_os(job), item)
@@ -315,8 +342,9 @@ def balance(durations, n_batches):
 def main():
     args = parse_args()
 
-    tests = read_test_steps(args.workflow, args.job, args.test_dir, args.test_prefix)
-    check_test_folders(tests, args.workflow, args.test_dir, args.test_prefix)
+    folders = find_test_folders(args.test_dir, args.test_prefix)
+    tests = read_test_steps(args.workflow, args.job, folders)
+    check_test_folders(tests, folders, args.not_in_ci, args.workflow)
     check_per_os_items(args.workflow, args.job, args.per_os_items)
     overlap = set(args.per_os_items) & tests.keys()
     if overlap:
@@ -328,7 +356,7 @@ def main():
     items_per_os = {os_name: [name for name in tests if test_os[name] == os_name] + args.per_os_items for os_name in OSES}
 
     needed = {(os_name, name) for os_name, names in items_per_os.items() for name in names}
-    known = find_durations(args.workflow, needed, args.max_runs)
+    known = find_durations(args.workflow, needed, args.max_runs, args.test_prefix)
 
     all_known = list(known.values())
     matrix = []

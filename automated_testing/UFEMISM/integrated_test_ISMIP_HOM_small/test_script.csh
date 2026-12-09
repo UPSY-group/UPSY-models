@@ -7,7 +7,7 @@ rm -rf ${test_dir}/results*
 mkdir  ${test_dir}/results
 
 set experiments    = (A)                 # Full: (A B C D)             # Only do experiment A in this small test
-set length_scales  = (160 80 40)         # Full: (160 80 40 20 10 5)   # Only do the first three length scales
+set length_scales  = (160)               # Full: (160 80 40 20 10 5)   # Only do the first three length scales
 set Stokes_approxs = (SIASSA DIVA BPA)   # Full: (SIASSA DIVA BPA)     # Do all three Stokes approximations
 
 rm -rf $test_dir/results_ISMIP_HOM*

@@ -56,7 +56,7 @@ contains
     ! Source mesh
     ! ===========
 
-    call allocate_mesh_primary( mesh_src, 'dummy_mesh_1', 100, 200)
+    call allocate_mesh_primary( mesh_src, 'dummy_mesh_1', 100, 200, 'none')
     call initialise_dummy_mesh_5( mesh_src, xmin, xmax, ymin, ymax)
 
     ! Refine the test mesh
@@ -65,13 +65,13 @@ contains
     call refine_mesh_uniform( mesh_src, res_max, alpha_min)
     call Lloyds_algorithm_single_iteration( mesh_src, alpha_min)
     call crop_mesh_primary( mesh_src)
-    call calc_all_secondary_mesh_data( mesh_src, 0._dp, -90._dp, 71._dp)
+    call calc_all_secondary_mesh_data( mesh_src)
     call calc_all_matrix_operators_mesh( mesh_src)
 
     ! Destination mesh
     ! ================
 
-    call allocate_mesh_primary( mesh_dst, 'dummy_mesh_2', 100, 200)
+    call allocate_mesh_primary( mesh_dst, 'dummy_mesh_2', 100, 200, 'none')
     call initialise_dummy_mesh_5( mesh_dst, xmin, xmax, ymin, ymax)
 
     ! Refine the test mesh
@@ -80,7 +80,7 @@ contains
     call refine_mesh_uniform( mesh_dst, res_max, alpha_min)
     call Lloyds_algorithm_single_iteration( mesh_dst, alpha_min)
     call crop_mesh_primary( mesh_dst)
-    call calc_all_secondary_mesh_data( mesh_dst, 0._dp, -90._dp, 71._dp)
+    call calc_all_secondary_mesh_data( mesh_dst)
     call calc_all_matrix_operators_mesh( mesh_dst)
 
     ! Remapping tests

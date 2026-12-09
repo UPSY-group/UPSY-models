@@ -10,12 +10,16 @@ across sessions.
 
 Weights files are identified by a hash of the variables that define the
 source and destination grids (not by their filenames), plus the Arakawa
-grids and the remapping method.
+grids, the projection, and the remapping method.
 
 Usage:
 
     from upsy.remap import remap
-    d_mesh = remap(d_grid, 'grid.nc', 'mesh.nc', 'first_order_conservative')
+    d_mesh = remap(d_grid, 'grid.nc', 'mesh.nc', 'first_order_conservative',
+                   'oblique_stereographic_Antarctica')
+
+The projection (one of PROJECTIONS) relates x/y-coordinates to longitude and
+latitude; it is passed on to UPSY_calculate_remapping_weights.
 
 Data on x/y- and lon/lat-grids is passed with the grid in the last two axes,
 ordered (y, x) or (lat, lon) as it is read from a NetCDF file by netCDF4 or
@@ -49,6 +53,10 @@ METHODS = ('nearest_neighbour', 'linear', 'first_order_conservative', 'second_or
 # cell; the destination value is the minimum/maximum over those source cells
 REDUCTION_METHODS = {'minval_over_cell': np.minimum, 'maxval_over_cell': np.maximum}
 ARAKAWA_GRIDS = ('a', 'b', 'c', 'cx', 'cy')
+
+# Same options as in src/UPSY/basic/projections/projections_main.f90
+PROJECTIONS = ('none', 'oblique_stereographic_NorthAmerica', 'oblique_stereographic_Eurasia',
+               'oblique_stereographic_Greenland', 'oblique_stereographic_Antarctica')
 
 EXECUTABLE_NAME = 'UPSY_calculate_remapping_weights'
 
@@ -152,19 +160,21 @@ class Map:
     For minval_over_cell/maxval_over_cell, d_dst(i) is instead the minimum/maximum
     of d_src(j) over all j for which M(i,j) is non-zero."""
 
-    def __init__(self, M, grid_src, Arakawa_grid_src, grid_dst, Arakawa_grid_dst, method, attrs=None):
+    def __init__(self, M, grid_src, Arakawa_grid_src, grid_dst, Arakawa_grid_dst, method, projection,
+                 attrs=None):
         self.M                = M
         self.grid_src         = grid_src
         self.Arakawa_grid_src = Arakawa_grid_src
         self.grid_dst         = grid_dst
         self.Arakawa_grid_dst = Arakawa_grid_dst
         self.method           = method
+        self.projection       = projection
         self.attrs            = attrs or {}  # Global attributes of the weights file (program info etc.)
         self.empty_rows       = np.diff(M.indptr) == 0  # Destination cells without any source contributions
 
     def __repr__(self):
         return (f'Map({self.grid_src.kind} ({self.Arakawa_grid_src}) -> '
-                f'{self.grid_dst.kind} ({self.Arakawa_grid_dst}), {self.method}, '
+                f'{self.grid_dst.kind} ({self.Arakawa_grid_dst}), {self.method}, {self.projection}, '
                 f'{self.M.shape[0]}x{self.M.shape[1]}, nnz={self.M.nnz})')
 
     def apply(self, d_src):
@@ -246,18 +256,20 @@ class Remapper:
         self.timeout     = timeout
         self.atlas       = {}
 
-    def remap(self, d_src, filename_grid_src, filename_grid_dst, method,
+    def remap(self, d_src, filename_grid_src, filename_grid_dst, method, projection,
               Arakawa_grid_src='a', Arakawa_grid_dst='a'):
         """Remap data from the grid/mesh in one NetCDF file to that in another."""
-        return self.get_map(filename_grid_src, filename_grid_dst, method,
+        return self.get_map(filename_grid_src, filename_grid_dst, method, projection,
                             Arakawa_grid_src, Arakawa_grid_dst).apply(d_src)
 
-    def get_map(self, filename_grid_src, filename_grid_dst, method,
+    def get_map(self, filename_grid_src, filename_grid_dst, method, projection,
                 Arakawa_grid_src='a', Arakawa_grid_dst='a', recalculate=False):
         """Get a map from memory, from the weights directory, or by calculating it (in that order)."""
 
         if method not in METHODS:
             raise ValueError(f"unknown remapping method '{method}'; should be one of {METHODS}")
+        if projection not in PROJECTIONS:
+            raise ValueError(f"unknown projection '{projection}'; should be one of {PROJECTIONS}")
         for Arakawa_grid in (Arakawa_grid_src, Arakawa_grid_dst):
             if Arakawa_grid not in ARAKAWA_GRIDS:
                 raise ValueError(f"unknown Arakawa grid '{Arakawa_grid}'; should be one of {ARAKAWA_GRIDS}")
@@ -267,19 +279,21 @@ class Remapper:
         n_src = grid_src.n(Arakawa_grid_src)
         n_dst = grid_dst.n(Arakawa_grid_dst)
 
-        key = (grid_src.kind, grid_src.hash, Arakawa_grid_src, grid_dst.kind, grid_dst.hash, Arakawa_grid_dst, method)
+        key = (grid_src.kind, grid_src.hash, Arakawa_grid_src, grid_dst.kind, grid_dst.hash, Arakawa_grid_dst,
+               projection, method)
 
         if not recalculate and key in self.atlas:
             return self.atlas[key]
 
         filename_weights = self.weights_dir / (
             f'{grid_src.kind}_{grid_src.hash}_{Arakawa_grid_src}__'
-            f'{grid_dst.kind}_{grid_dst.hash}_{Arakawa_grid_dst}__{method}.nc')
+            f'{grid_dst.kind}_{grid_dst.hash}_{Arakawa_grid_dst}__{projection}__{method}.nc')
 
         M = None
         if not recalculate and filename_weights.exists():
             try:
-                M, attrs = read_weights_file(filename_weights, Arakawa_grid_src, Arakawa_grid_dst, method, n_src, n_dst)
+                M, attrs = read_weights_file(filename_weights, Arakawa_grid_src, Arakawa_grid_dst, method,
+                                             projection, n_src, n_dst)
                 if self.verbose:
                     print(f'Read remapping weights from {filename_weights}')
             except (OSError, KeyError, ValueError) as e:
@@ -287,14 +301,15 @@ class Remapper:
 
         if M is None:
             self._calculate_weights(filename_grid_src, Arakawa_grid_src,
-                                    filename_grid_dst, Arakawa_grid_dst, method, filename_weights)
-            M, attrs = read_weights_file(filename_weights, Arakawa_grid_src, Arakawa_grid_dst, method, n_src, n_dst)
+                                    filename_grid_dst, Arakawa_grid_dst, projection, method, filename_weights)
+            M, attrs = read_weights_file(filename_weights, Arakawa_grid_src, Arakawa_grid_dst, method,
+                                         projection, n_src, n_dst)
 
-        self.atlas[key] = Map(M, grid_src, Arakawa_grid_src, grid_dst, Arakawa_grid_dst, method, attrs)
+        self.atlas[key] = Map(M, grid_src, Arakawa_grid_src, grid_dst, Arakawa_grid_dst, method, projection, attrs)
         return self.atlas[key]
 
     def _calculate_weights(self, filename_grid_src, Arakawa_grid_src,
-                           filename_grid_dst, Arakawa_grid_dst, method, filename_weights):
+                           filename_grid_dst, Arakawa_grid_dst, projection, method, filename_weights):
         """Run UPSY_calculate_remapping_weights, writing to a temporary file that is
         then moved into place, so that no incomplete weights files are left behind."""
 
@@ -303,7 +318,7 @@ class Remapper:
         cmd = [self.mpiexec, '-n', str(self.n_procs), self._find_executable(),
                os.path.abspath(filename_grid_src), Arakawa_grid_src,
                os.path.abspath(filename_grid_dst), Arakawa_grid_dst,
-               method, str(filename_tmp)]
+               projection, method, str(filename_tmp)]
         if self.verbose:
             print('Calculating remapping weights: ' + ' '.join(cmd))
 
@@ -336,16 +351,20 @@ class Remapper:
             f'$UPSY_CALCULATE_REMAPPING_WEIGHTS, or add it to the PATH')
 
 
-def read_weights_file(filename, Arakawa_grid_src, Arakawa_grid_dst, method, n_src, n_dst):
+def read_weights_file(filename, Arakawa_grid_src, Arakawa_grid_dst, method, projection, n_src, n_dst):
     """Read a weights file written by UPSY_calculate_remapping_weights as a scipy CSR matrix,
-    checking that it matches what was asked for. Also returns the file's global attributes."""
+    checking that it matches what was asked for. Also returns the file's global attributes.
+    (The projection is only checked if the file has a 'projection' attribute.)"""
 
     with netCDF4.Dataset(filename) as ds:
         ds.set_auto_mask(False)
 
         for attr, expected in [('Arakawa_grid_src', Arakawa_grid_src),
                                ('Arakawa_grid_dst', Arakawa_grid_dst),
-                               ('method', method)]:
+                               ('method', method),
+                               ('projection', projection)]:
+            if attr == 'projection' and attr not in ds.ncattrs():
+                continue
             if ds.getncattr(attr) != expected:
                 raise ValueError(f"{attr} = '{ds.getncattr(attr)}', expected '{expected}'")
 
@@ -380,16 +399,16 @@ def get_remapper():
     return _default_remapper
 
 
-def remap(d_src, filename_grid_src, filename_grid_dst, method,
+def remap(d_src, filename_grid_src, filename_grid_dst, method, projection,
           Arakawa_grid_src='a', Arakawa_grid_dst='a'):
     """Remap data from the grid/mesh in one NetCDF file to that in another,
     using (and caching) remapping weights as needed. See the module docstring."""
-    return get_remapper().remap(d_src, filename_grid_src, filename_grid_dst, method,
+    return get_remapper().remap(d_src, filename_grid_src, filename_grid_dst, method, projection,
                                 Arakawa_grid_src, Arakawa_grid_dst)
 
 
-def get_map(filename_grid_src, filename_grid_dst, method,
+def get_map(filename_grid_src, filename_grid_dst, method, projection,
             Arakawa_grid_src='a', Arakawa_grid_dst='a', recalculate=False):
     """Get a Map object (from memory, from the weights directory, or newly calculated)."""
-    return get_remapper().get_map(filename_grid_src, filename_grid_dst, method,
+    return get_remapper().get_map(filename_grid_src, filename_grid_dst, method, projection,
                                   Arakawa_grid_src, Arakawa_grid_dst, recalculate)

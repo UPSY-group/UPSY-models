@@ -55,10 +55,10 @@ contains
     alpha_min = 25._dp * pi / 180._dp
     res_max = 50e3_dp
 
-    call allocate_mesh_primary( mesh, name, 100, 200)
+    call allocate_mesh_primary( mesh, name, 100, 200, 'none')
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
     call refine_mesh_uniform( mesh, res_max, alpha_min)
-    call calc_all_secondary_mesh_data( mesh, 0._dp, -90._dp, 71._dp)
+    call calc_all_secondary_mesh_data( mesh)
 
     call unit_tests_netcdf_mesh_int_2D       ( test_name, mesh)
     call unit_tests_netcdf_mesh_int_2D_b     ( test_name, mesh)
@@ -115,7 +115,7 @@ contains
 
     ! Read from file
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_mesh_from_file( filename, ncid, mesh_from_file)
+    call setup_mesh_from_file( filename, ncid, 'none', mesh_from_file)
     call close_netcdf_file( ncid)
 
     allocate( d_from_file( mesh_from_file%vi1:mesh_from_file%vi2))
@@ -169,7 +169,7 @@ contains
 
     ! Read from file
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_mesh_from_file( filename, ncid, mesh_from_file)
+    call setup_mesh_from_file( filename, ncid, 'none', mesh_from_file)
     call close_netcdf_file( ncid)
 
     allocate( d_from_file( mesh_from_file%ti1:mesh_from_file%ti2))
@@ -223,7 +223,7 @@ contains
 
     ! Read from file
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_mesh_from_file( filename, ncid, mesh_from_file)
+    call setup_mesh_from_file( filename, ncid, 'none', mesh_from_file)
     call close_netcdf_file( ncid)
 
     allocate( d_from_file( mesh_from_file%vi1:mesh_from_file%vi2))
@@ -277,7 +277,7 @@ contains
 
     ! Read from file
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_mesh_from_file( filename, ncid, mesh_from_file)
+    call setup_mesh_from_file( filename, ncid, 'none', mesh_from_file)
     call close_netcdf_file( ncid)
 
     allocate( d_from_file( mesh_from_file%ti1:mesh_from_file%ti2))
@@ -334,7 +334,7 @@ contains
 
     ! Read from file
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_mesh_from_file( filename, ncid, mesh_from_file)
+    call setup_mesh_from_file( filename, ncid, 'none', mesh_from_file)
     call close_netcdf_file( ncid)
 
     allocate( d_from_file( mesh_from_file%vi1:mesh_from_file%vi2,12))
@@ -391,7 +391,7 @@ contains
 
     ! Read from file
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_mesh_from_file( filename, ncid, mesh_from_file)
+    call setup_mesh_from_file( filename, ncid, 'none', mesh_from_file)
     call close_netcdf_file( ncid)
 
     allocate( d_from_file( mesh_from_file%vi1:mesh_from_file%vi2,mesh_from_file%nz))
@@ -448,7 +448,7 @@ contains
 
     ! Read from file
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_mesh_from_file( filename, ncid, mesh_from_file)
+    call setup_mesh_from_file( filename, ncid, 'none', mesh_from_file)
     call close_netcdf_file( ncid)
 
     allocate( d_from_file( mesh_from_file%ti1:mesh_from_file%ti2,mesh_from_file%nz))
@@ -515,7 +515,7 @@ contains
 
     ! Read from file
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_mesh_from_file( filename, ncid, mesh_from_file)
+    call setup_mesh_from_file( filename, ncid, 'none', mesh_from_file)
     call close_netcdf_file( ncid)
 
     allocate( d_from_file( mesh_from_file%vi1:mesh_from_file%vi2,nz_ocean))

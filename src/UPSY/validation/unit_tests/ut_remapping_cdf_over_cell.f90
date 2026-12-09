@@ -66,18 +66,18 @@ contains
     test_name = trim( test_name_parent) // '/' // trim( test_name_local)
 
     ! Mesh
-    call allocate_mesh_primary( mesh, 'dummy_mesh_cdf_over_cell', 100, 200)
+    call allocate_mesh_primary( mesh, 'dummy_mesh_cdf_over_cell', 100, 200, 'none')
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
     alpha_min = 25._dp * pi / 180._dp
     res_max   = pi / 18._dp
     call refine_mesh_uniform( mesh, res_max, alpha_min)
     call Lloyds_algorithm_single_iteration( mesh, alpha_min)
     call crop_mesh_primary( mesh)
-    call calc_all_secondary_mesh_data( mesh, 0._dp, -90._dp, 71._dp)
+    call calc_all_secondary_mesh_data( mesh)
     call calc_all_matrix_operators_mesh( mesh)
 
     ! Grid, much finer than the mesh
-    call grid%setup( 'grid_cdf_over_cell', xmin, xmax, ymin, ymax, dx, mesh%lambda_M, mesh%phi_M, mesh%beta_stereo)
+    call grid%setup( 'grid_cdf_over_cell', xmin, xmax, ymin, ymax, dx, 'none')
 
     ! Source field f(x,y) = x
     allocate( d_grid( grid%n1: grid%n2))

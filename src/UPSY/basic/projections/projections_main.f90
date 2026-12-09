@@ -3,111 +3,72 @@ module projections_main
   use precisions, only: dp
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use crash_mod, only: crash
+  use parameters, only: earth_radius
   use projections_basic, only: atype_projection
-  use projections_oblique_stereographic, only: type_projection_oblique_stereographic
+  use projection_none, only: type_projection_none
+  use projection_oblique_stereographic, only: &
+    type_projection_oblique_stereographic_NorthAmerica, &
+    type_projection_oblique_stereographic_Eurasia, &
+    type_projection_oblique_stereographic_Greenland, &
+    type_projection_oblique_stereographic_Antarctica
 
   implicit none
 
   private
 
-  public :: atype_projection, projection_choice, create_projection, type_projections
+  public :: atype_projection, type_projections_factory, projections
 
-  type type_projection_choice_factory
+  type type_projections_factory
     contains
-      procedure :: create_from_string => create_projection_choice_from_string
-      procedure :: oblique_stereographic => projection_choice_factory_oblique_stereographic
-  end type type_projection_choice_factory
+      procedure, nopass, public :: create_from_str
+      procedure, nopass, public :: none                               => projections_factory_none
+      procedure, nopass, public :: oblique_stereographic_NorthAmerica => projections_factory_oblique_stereographic_NorthAmerica
+      procedure, nopass, public :: oblique_stereographic_Eurasia      => projections_factory_oblique_stereographic_Eurasia
+      procedure, nopass, public :: oblique_stereographic_Greenland    => projections_factory_oblique_stereographic_Greenland
+      procedure, nopass, public :: oblique_stereographic_Antarctica   => projections_factory_oblique_stereographic_Antarctica
+  end type type_projections_factory
 
-  type type_projection_choice
-      integer, private :: g
-    contains
-      procedure, private :: eq => test_projection_choice_equality
-      generic :: operator(==) => eq
-      procedure, public :: str => projection_choice_str
-  end type type_projection_choice
-
-  type :: type_projections
-      type(type_projection_choice_factory) :: projection_choice
-    contains
-      procedure, nopass, public :: create_projection
-  end type type_projections
-
-  type(type_projection_choice_factory) :: projection_choice
+  type(type_projections_factory) :: projections
 
 contains
 
-  subroutine create_projection( projection, choice_projection, &
-    earth_radius, &
-    oblique_stereographic_lambda_M_deg, &
-    oblique_stereographic_phi_M_deg, &
-    oblique_stereographic_beta_stereo_deg)
-
-    ! In/output variables:
-    class(atype_projection), allocatable, intent(inout) :: projection
-    type(type_projection_choice),         intent(in   ) :: choice_projection
-    real(dp),                             intent(in   ) :: earth_radius
-    real(dp), optional,                   intent(in   ) :: oblique_stereographic_lambda_M_deg
-    real(dp), optional,                   intent(in   ) :: oblique_stereographic_phi_M_deg
-    real(dp), optional,                   intent(in   ) :: oblique_stereographic_beta_stereo_deg
-
-    ! Local variables:
-    character(len=*), parameter :: routine_name = 'create_projection'
-
-    ! Add routine to call stack
-    call init_routine( routine_name)
-
-    if (choice_projection == projection_choice%oblique_stereographic()) then
-      allocate( type_projection_oblique_stereographic :: projection)
-      select type(proj => projection)
-      class is (type_projection_oblique_stereographic)
-        call proj%create( &
-          oblique_stereographic_lambda_M_deg, &
-          oblique_stereographic_phi_M_deg, &
-          oblique_stereographic_beta_stereo_deg, &
-          earth_radius)
-      end select
-    else
-      call crash('invalid choice_projection "' // trim( choice_projection%str()) // '"')
-    end if
-
-    ! Remove routine from call stack
-    call finalise_routine( routine_name)
-
-  end subroutine create_projection
-
-  function create_projection_choice_from_string( self, str) result( res)
-    class(type_projection_choice_factory), intent(in) :: self
-    character(len=*),                      intent(in) :: str
-    type(type_projection_choice)                      :: res
-    select case (str)
+  function create_from_str( choice_projection) result( res)
+    character(len=*),         intent(in) :: choice_projection
+    class(atype_projection), allocatable :: res
+    select case (choice_projection)
     case default
-      call crash("invalid projection choice '" // trim( str) // "'")
-    case ('oblique_stereographic')
-      res = self%oblique_stereographic()
+      call crash('invalid choice_projection "' // trim( choice_projection) // '"')
+    case ('none')
+      res = projections_factory_none()
+    case ('oblique_stereographic_NorthAmerica')
+      res = projections_factory_oblique_stereographic_NorthAmerica()
+    case ('oblique_stereographic_Eurasia')
+      res = projections_factory_oblique_stereographic_Eurasia()
+    case ('oblique_stereographic_Greenland')
+      res = projections_factory_oblique_stereographic_Greenland()
+    case ('oblique_stereographic_Antarctica')
+      res = projections_factory_oblique_stereographic_Antarctica()
     end select
-  end function create_projection_choice_from_string
+  end function create_from_str
 
-  function projection_choice_factory_oblique_stereographic( self) result( res)
-    class(type_projection_choice_factory), intent(in) :: self
-    type(type_projection_choice)                      :: res
-    res%g = 1
-  end function projection_choice_factory_oblique_stereographic
+  function projections_factory_none() result( res)
+    type(type_projection_none) :: res
+  end function projections_factory_none
 
-  pure function test_projection_choice_equality( self, other) result( res)
-    class(type_projection_choice), intent(in) :: self
-    class(type_projection_choice), intent(in) :: other
-    logical                                   :: res
-    res = self%g == other%g
-  end function test_projection_choice_equality
+  function projections_factory_oblique_stereographic_NorthAmerica() result( res)
+    type(type_projection_oblique_stereographic_NorthAmerica) :: res
+  end function projections_factory_oblique_stereographic_NorthAmerica
 
-  function projection_choice_str( self) result( str)
-    class(type_projection_choice), intent(in) :: self
-    character(len=:), allocatable             :: str
-    if (self == projection_choice%oblique_stereographic()) then
-      str = 'oblique_stereographic'
-    else
-      call crash('invalid projection choice in projection_choice_str')
-    end if
-  end function projection_choice_str
+  function projections_factory_oblique_stereographic_Eurasia() result( res)
+    type(type_projection_oblique_stereographic_Eurasia) :: res
+  end function projections_factory_oblique_stereographic_Eurasia
+
+  function projections_factory_oblique_stereographic_Greenland() result( res)
+    type(type_projection_oblique_stereographic_Greenland) :: res
+  end function projections_factory_oblique_stereographic_Greenland
+
+  function projections_factory_oblique_stereographic_Antarctica() result( res)
+    type(type_projection_oblique_stereographic_Antarctica) :: res
+  end function projections_factory_oblique_stereographic_Antarctica
 
 end module projections_main

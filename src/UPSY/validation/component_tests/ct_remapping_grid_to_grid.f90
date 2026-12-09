@@ -73,9 +73,6 @@ contains
     real(dp), dimension(:), allocatable   :: d_grid1_ex_tot, d_grid2_cons_tot
     character(len=1024)                   :: filename
     integer                               :: nerr
-    real(dp), parameter                   :: lambda_M = 0._dp
-    real(dp), parameter                   :: phi_M = -90._dp
-    real(dp), parameter                   :: beta_stereo = 71._dp
 
     ! Add routine to call stack
     call init_routine( routine_name)
@@ -91,11 +88,11 @@ contains
 
     ! Set up the grid and the grid from the provided files
     call open_existing_netcdf_file_for_reading( filename_grid1, ncid)
-    call setup_xy_grid_from_file( filename_grid1, ncid, lambda_M, phi_M, beta_stereo, grid1)
+    call setup_xy_grid_from_file( filename_grid1, ncid, 'none', grid1)
     call close_netcdf_file( ncid)
 
     call open_existing_netcdf_file_for_reading( filename_grid2, ncid)
-    call setup_xy_grid_from_file( filename_grid2, ncid, lambda_M, phi_M, beta_stereo, grid2)
+    call setup_xy_grid_from_file( filename_grid2, ncid, 'none', grid2)
     call close_netcdf_file( ncid)
 
     ! Calculate exact solution on both grides

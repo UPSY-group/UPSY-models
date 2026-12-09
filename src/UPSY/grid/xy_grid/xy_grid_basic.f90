@@ -9,11 +9,11 @@ module xy_grid_basic
   use parameters
   use reallocate_mod, only: reallocate
   use interpolation, only: linint_points
-  use projections, only: inverse_oblique_sg_projection
   use mpi_distributed_memory, only: partition_list
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use mpi_f08, only: MPI_ALLREDUCE, MPI_INTEGER, MPI_MIN, MPI_MAX
   use parallel_array_info_type, only: type_par_arr_info
+  use projections_main, only: atype_projection, projections
 
   implicit none
 
@@ -40,10 +40,8 @@ module xy_grid_basic
     real(dp)                                :: tol_dist     ! [m]       Horizontal distance tolerance; points closer together than this are assumed to be identical (typically set to a billionth of linear domain size)
     integer,  dimension(:,:  ), allocatable :: ij2n, n2ij   !           Conversion table for grid-form vs. vector-form data
 
-    ! Lon/lat-coordinates
-    real(dp)                                :: lambda_M
-    real(dp)                                :: phi_M
-    real(dp)                                :: beta_stereo
+    ! Projection
+    class(atype_projection), allocatable    :: projection                    !           Projection relating [x,y] to [lon,lat]
     real(dp), dimension(:,:  ), allocatable :: lon, lat
 
     ! Parallelisation
@@ -64,7 +62,7 @@ module xy_grid_basic
 
 contains
 
-  subroutine setup_xy_grid( self, name, xmin, xmax, ymin, ymax, dx, lambda_M, phi_M, beta_stereo)
+  subroutine setup_xy_grid( self, name, xmin, xmax, ymin, ymax, dx, choice_projection)
     !< Set up a square grid that covers the specified domain
 
     ! In/output variables:
@@ -72,7 +70,7 @@ contains
     character(len=*),    intent(in   ) :: name
     real(dp),            intent(in   ) :: xmin, xmax, ymin, ymax        ! [m] Domain
     real(dp),            intent(in   ) :: dx                            ! [m] Resolution
-    real(dp),            intent(in   ) :: lambda_M, phi_M, beta_stereo
+    character(len=*),    intent(in   ) :: choice_projection
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'setup_xy_grid'
@@ -85,6 +83,7 @@ contains
 
     self%name = name
     self%dx = dx
+    self%projection = projections%create_from_str( choice_projection)
 
     ! Determine how many grid points are needed to fully cover the domain
 
@@ -117,7 +116,7 @@ contains
     end do
 
     ! Calculate secondary grid geometry data
-    call self%calc_secondary_data( lambda_M, phi_M, beta_stereo)
+    call self%calc_secondary_data()
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -147,12 +146,11 @@ contains
 
   end subroutine deallocate_xy_grid
 
-  subroutine calc_secondary_xy_grid_data( self, lambda_M, phi_M, beta_stereo)
+  subroutine calc_secondary_xy_grid_data( self)
     !< Calculate secondary geometry data for a square grid
 
     ! In/output variables:
     class(type_xy_grid), intent(inout) :: self
-    real(dp),            intent(in   ) :: lambda_M, phi_M, beta_stereo
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'calc_secondary_xy_grid_data'
@@ -189,19 +187,13 @@ contains
     call self%calc_field_to_vector_form_translation_tables()
     call self%setup_parallelisation()
 
-    ! Projection
-    self%lambda_M    = lambda_M
-    self%phi_M       = phi_M
-    self%beta_stereo = beta_stereo
-
-    ! Calculate lon/lat-coordinates for each grid point using the provided oblique stereographic projection parameters
+    ! Calculate lon/lat-coordinates
     allocate( self%lon( self%nx, self%ny))
     allocate( self%lat( self%nx, self%ny))
     do i = 1, self%nx
     do j = 1, self%ny
-      call inverse_oblique_sg_projection( self%x( i), self%y( j), &
-        self%lambda_M, self%phi_M, self%beta_stereo, &
-        self%lon( i,j), self%lat( i,j))
+      self%lon( i,j) = self%projection%lon( self%x( i), self%y( j))
+      self%lat( i,j) = self%projection%lat( self%x( i), self%y( j))
     end do
     end do
 

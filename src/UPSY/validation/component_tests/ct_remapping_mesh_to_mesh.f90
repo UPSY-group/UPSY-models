@@ -95,11 +95,11 @@ contains
 
     ! Set up the mesh and the grid from the provided files
     call open_existing_netcdf_file_for_reading( filename_mesh1, ncid)
-    call setup_mesh_from_file( filename_mesh1, ncid, mesh1)
+    call setup_mesh_from_file( filename_mesh1, ncid, 'none', mesh1)
     call close_netcdf_file( ncid)
 
     call open_existing_netcdf_file_for_reading( filename_mesh2, ncid)
-    call setup_mesh_from_file( filename_mesh2, ncid, mesh2)
+    call setup_mesh_from_file( filename_mesh2, ncid, 'none', mesh2)
     call close_netcdf_file( ncid)
 
     ! Calculate exact solution on both meshes

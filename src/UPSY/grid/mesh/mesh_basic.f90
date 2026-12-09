@@ -10,6 +10,7 @@ module mesh_basic
   use basic_grid_mod, only: atype_grid
   use mpi_basic, only: par
   use mpi_distributed_memory, only: partition_list
+  use projections_main, only: atype_projection
 
   implicit none
 
@@ -29,9 +30,7 @@ module mesh_basic
   ! Basic meta properties
   ! =====================
 
-    real(dp)                                :: lambda_M                      ! [degrees] Oblique stereographic projection parameters
-    real(dp)                                :: phi_M                         ! [degrees]
-    real(dp)                                :: beta_stereo                   ! [degrees]
+    class(atype_projection), allocatable    :: projection                    !           Projection relating [x,y] to [lon,lat]
     real(dp)                                :: xmin                          ! [m]       x and y range of the square covered by the mesh
     real(dp)                                :: xmax                          ! [m]
     real(dp)                                :: ymin                          ! [m]

@@ -84,7 +84,7 @@ contains
     ! Add test name to list
     test_name = trim( test_name_parent) // '/' // trim( test_name_local)
 
-    call allocate_mesh_primary( mesh, 'test_mesh', 100, 200)
+    call allocate_mesh_primary( mesh, 'test_mesh', 100, 200, 'none')
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
 
     ! Refine the test mesh
@@ -172,7 +172,7 @@ contains
     ! Add test name to list
     test_name = trim( test_name_parent) // '/' // trim( test_name_local)
 
-    call allocate_mesh_primary( mesh, 'test_mesh', 100, 200)
+    call allocate_mesh_primary( mesh, 'test_mesh', 100, 200, 'none')
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
 
     ! Refine the test mesh
@@ -259,7 +259,7 @@ contains
     ! Add test name to list
     test_name = trim( test_name_parent) // '/' // trim( test_name_local)
 
-    call allocate_mesh_primary( mesh, 'test_mesh', 100, 200)
+    call allocate_mesh_primary( mesh, 'test_mesh', 100, 200, 'none')
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
 
     ! Refine the test mesh

@@ -87,22 +87,20 @@ contains
     ! Local variables:
     character(len=1024), parameter :: routine_name = 'create_all_test_meshes_Antarctica'
     character(len=1024), parameter :: domain_name = 'Ant'
-    real(dp), parameter            :: xmin                  = -3040E3_dp
-    real(dp), parameter            :: xmax                  =  3040E3_dp
-    real(dp), parameter            :: ymin                  = -3040E3_dp
-    real(dp), parameter            :: ymax                  =  3040E3_dp
-    real(dp), parameter            :: lambda_M              = 0._dp
-    real(dp), parameter            :: phi_M                 = -90._dp
-    real(dp), parameter            :: beta_stereo           = 71._dp
+    real(dp), parameter            :: xmin = -3040E3_dp
+    real(dp), parameter            :: xmax =  3040E3_dp
+    real(dp), parameter            :: ymin = -3040E3_dp
+    real(dp), parameter            :: ymax =  3040E3_dp
+    character(len=*), parameter    :: choice_projection = 'oblique_stereographic_Antarctica'
 
     ! Add routine to call stack
     call init_routine( routine_name)
 
     call create_all_test_meshes( foldername_output, &
-      domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo)
+      domain_name, xmin, xmax, ymin, ymax, choice_projection)
 
     call create_all_test_grids( foldername_output, &
-      domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo)
+      domain_name, xmin, xmax, ymin, ymax, choice_projection)
 
     ! Remove routine from call stack
     call finalise_routine( routine_name)
@@ -111,13 +109,13 @@ contains
 
   !> Create all the test meshes for any particular domain
   subroutine create_all_test_meshes( foldername_output, &
-    domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo)
+    domain_name, xmin, xmax, ymin, ymax, choice_projection)
 
     ! In/output variables:
     character(len=*), intent(in)  :: foldername_output
     character(len=*), intent(in)  :: domain_name
     real(dp),         intent(in)  :: xmin, xmax, ymin, ymax
-    real(dp),         intent(in)  :: lambda_M, phi_M, beta_stereo
+    character(len=*), intent(in)  :: choice_projection
 
     ! Local variables:
     character(len=1024), parameter    :: routine_name = 'create_all_test_meshes'
@@ -137,30 +135,30 @@ contains
     ! Create a set of test meshes with a uniform resolution
     do i = 1, size( uniform_resolutions)-2
       call create_test_mesh_uniform( foldername_output, &
-        domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+        domain_name, xmin, xmax, ymin, ymax, choice_projection, &
         uniform_resolutions( i), alpha_min, nit_Lloyds_algorithm)
     end do
 
     ! Create a set of test meshes with a resolution gradient
     orientation          = 'x'
     call create_test_mesh_gradient( foldername_output, &
-      domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+      domain_name, xmin, xmax, ymin, ymax, choice_projection, &
       res_min, res_max, alpha_min, nit_Lloyds_algorithm, orientation)
     orientation          = 'y'
     call create_test_mesh_gradient( foldername_output, &
-      domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+      domain_name, xmin, xmax, ymin, ymax, choice_projection, &
       res_min, res_max, alpha_min, nit_Lloyds_algorithm, orientation)
 
     ! Create a set of otherwise identical test meshes with increasing smoothness
     do i = 1, size( nits_Lloyds_algorithm)
       call create_test_mesh_uniform( foldername_output, &
-        domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+        domain_name, xmin, xmax, ymin, ymax, choice_projection, &
         uniform_resolution, alpha_min, nits_Lloyds_algorithm( i))
     end do
 
     ! Create a test mesh with some fun elements
     call create_test_mesh_fun( foldername_output, &
-      domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+      domain_name, xmin, xmax, ymin, ymax, choice_projection, &
       uniform_resolution / 5._dp, alpha_min, nit_Lloyds_algorithm)
 
     ! Remove routine from call stack
@@ -170,13 +168,13 @@ contains
 
   !> Create all the test grids for any particular domain
   subroutine create_all_test_grids( foldername_output, &
-    domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo)
+    domain_name, xmin, xmax, ymin, ymax, choice_projection)
 
     ! In/output variables:
     character(len=*), intent(in)    :: foldername_output
     character(len=*), intent(in)    :: domain_name
     real(dp),         intent(in)    :: xmin, xmax, ymin, ymax
-    real(dp),         intent(in)    :: lambda_M, phi_M, beta_stereo
+    character(len=*), intent(in)    :: choice_projection
 
     ! Local variables:
     character(len=1024), parameter    :: routine_name = 'create_all_test_grids'
@@ -199,8 +197,7 @@ contains
       write( resolution_str,'(es14.4)') resolution
 
       grid_name = 'grid_'//trim(domain_name)//'_'//trim(adjustl(resolution_str))//'_m'
-      call grid%setup( grid_name, xmin, xmax, ymin, ymax, resolution, &
-        lambda_M, phi_M, beta_stereo)
+      call grid%setup( grid_name, xmin, xmax, ymin, ymax, resolution, choice_projection)
 
       ! Write to NetCDF file
       filename = trim( foldername_output)//'/'//trim( grid_name)//'.nc'
@@ -221,14 +218,14 @@ contains
 
   !> Create a test mesh with a uniform resolution
   subroutine create_test_mesh_uniform( foldername_output, &
-    domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+    domain_name, xmin, xmax, ymin, ymax, choice_projection, &
     res_max, alpha_min, nit_Lloyds_algorithm)
 
     ! In/output variables:
     character(len=*), intent(in)    :: foldername_output
     character(len=*), intent(in)    :: domain_name
     real(dp),         intent(in)    :: xmin, xmax, ymin, ymax
-    real(dp),         intent(in)    :: lambda_M, phi_M, beta_stereo
+    character(len=*), intent(in)    :: choice_projection
     real(dp),         intent(in)    :: res_max
     real(dp),         intent(in)    :: alpha_min
     integer,          intent(in)    :: nit_Lloyds_algorithm
@@ -252,7 +249,7 @@ contains
       '_nit_Lloyd_'//trim(adjustl(nit_Lloyds_algorithm_str))
 
     ! Allocate memory
-    call allocate_mesh_primary( mesh, trim(mesh_name), 1000, 2000)
+    call allocate_mesh_primary( mesh, trim(mesh_name), 1000, 2000, choice_projection)
 
     ! Initialise the dummy mesh
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
@@ -268,7 +265,7 @@ contains
     end do
 
     ! Calculate secondary geometry data (needed in order to be able to write to NetCDF)
-    call calc_all_secondary_mesh_data( mesh, lambda_M, phi_M, beta_stereo)
+    call calc_all_secondary_mesh_data( mesh)
 
     ! Calculate all matrix operators
     call calc_all_matrix_operators_mesh( mesh)
@@ -288,14 +285,14 @@ contains
 
   !> Create a test mesh with a resolution gradient
   subroutine create_test_mesh_gradient( foldername_output, &
-    domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+    domain_name, xmin, xmax, ymin, ymax, choice_projection, &
     res_min, res_max, alpha_min, nit_Lloyds_algorithm, orientation)
 
     ! In/output variables:
     character(len=*), intent(in)    :: foldername_output
     character(len=*), intent(in)    :: domain_name
     real(dp),         intent(in)    :: xmin, xmax, ymin, ymax
-    real(dp),         intent(in)    :: lambda_M, phi_M, beta_stereo
+    character(len=*), intent(in)    :: choice_projection
     real(dp),         intent(in)    :: res_min
     real(dp),         intent(in)    :: res_max
     real(dp),         intent(in)    :: alpha_min
@@ -324,7 +321,7 @@ contains
       '-'//trim(adjustl(res_max_str))//'_m_'//orientation
 
     ! Allocate memory
-    call allocate_mesh_primary( mesh, trim(mesh_name), 1000, 2000)
+    call allocate_mesh_primary( mesh, trim(mesh_name), 1000, 2000, choice_projection)
 
     ! Initialise the dummy mesh
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
@@ -372,7 +369,7 @@ contains
     end do
 
     ! Calculate secondary geometry data (needed in order to be able to write to NetCDF)
-    call calc_all_secondary_mesh_data( mesh, lambda_M, phi_M, beta_stereo)
+    call calc_all_secondary_mesh_data( mesh)
 
     ! Calculate all matrix operators
     call calc_all_matrix_operators_mesh( mesh)
@@ -392,14 +389,14 @@ contains
 
   !> Create a test mesh with a smileyface and the UFEMISM letters
   subroutine create_test_mesh_fun( foldername_output, &
-    domain_name, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+    domain_name, xmin, xmax, ymin, ymax, choice_projection, &
     res_max, alpha_min, nit_Lloyds_algorithm)
 
     ! In/output variables:
     character(len=*), intent(in)    :: foldername_output
     character(len=*), intent(in)    :: domain_name
     real(dp),         intent(in)    :: xmin, xmax, ymin, ymax
-    real(dp),         intent(in)    :: lambda_M, phi_M, beta_stereo
+    character(len=*), intent(in)    :: choice_projection
     real(dp),         intent(in)    :: res_max
     real(dp),         intent(in)    :: alpha_min
     integer,          intent(in)    :: nit_Lloyds_algorithm
@@ -423,7 +420,7 @@ contains
       '_nit_Lloyd_'//trim(adjustl(nit_Lloyds_algorithm_str))
 
     ! Allocate memory
-    call allocate_mesh_primary( mesh, trim(mesh_name), 1000, 2000)
+    call allocate_mesh_primary( mesh, trim(mesh_name), 1000, 2000, choice_projection)
 
     ! Initialise the dummy mesh
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
@@ -443,7 +440,7 @@ contains
     end do
 
     ! Calculate secondary geometry data (needed in order to be able to write to NetCDF)
-    call calc_all_secondary_mesh_data( mesh, lambda_M, phi_M, beta_stereo)
+    call calc_all_secondary_mesh_data( mesh)
 
     ! Calculate all matrix operators
     call calc_all_matrix_operators_mesh( mesh)

@@ -26,6 +26,9 @@ from upsy.remap import Remapper
 # Remapping methods to test
 METHODS = ['nearest_neighbour', 'first_order_conservative', 'second_order_conservative']
 
+# Projection relating x/y-coordinates to longitude/latitude (all test meshes and grids are of Antarctica)
+PROJECTION = 'oblique_stereographic_Antarctica'
+
 # Number of processes to calculate weights with, and maximum time per set of weights
 N_PROCS = 2
 TIMEOUT = 600
@@ -127,7 +130,7 @@ def main():
                       end='', flush=True)
                 t0 = time.time()
 
-                map_g2g = remapper.get_map(grid_src, grid_dst, method, 'a', 'a')
+                map_g2g = remapper.get_map(grid_src, grid_dst, method, PROJECTION, 'a', 'a')
                 d_grid_dst = map_g2g.apply(d_grid_src)
                 write_result(
                     Path(args.results_dir) / f'res_{grid_src.stem}_TO_{grid_dst.stem}_{method}.nc',

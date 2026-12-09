@@ -12,6 +12,7 @@ MODULE mesh_memory
   USE reallocate_mod                                         , ONLY: reallocate
   use mpi_distributed_shared_memory, only: deallocate_dist_shared
   use mpi_f08, only: MPI_BCAST, MPI_INTEGER, MPI_DOUBLE_PRECISION, MPI_CHAR, MPI_COMM_WORLD
+  use projections_main, only: projections
 
   IMPLICIT NONE
 
@@ -25,7 +26,7 @@ CONTAINS
 ! ===== Subroutines =====
 ! =======================
 
-  SUBROUTINE allocate_mesh_primary( mesh, name, nV_mem, nTri_mem)
+  SUBROUTINE allocate_mesh_primary( mesh, name, nV_mem, nTri_mem, choice_projection)
     ! Allocate memory for primary mesh data (everything thats's needed for mesh creation & refinement)
 
     IMPLICIT NONE
@@ -34,6 +35,7 @@ CONTAINS
     TYPE(type_mesh),                 INTENT(INOUT)     :: mesh
     CHARACTER(LEN=*),                INTENT(IN)        :: name
     INTEGER,                         INTENT(IN)        :: nV_mem, nTri_mem
+    character(len=*),                intent(in   )     :: choice_projection
 
     ! Local variables:
     CHARACTER(LEN=256), PARAMETER                      :: routine_name = 'allocate_mesh_primary'
@@ -44,6 +46,8 @@ CONTAINS
     mesh%name     = trim(name)
     mesh%nV_mem   = nV_mem
     mesh%nTri_mem = nTri_mem
+
+    mesh%projection = projections%create_from_str( choice_projection)
 
     ! Safety: check to make sure that no memory is allocated for this mesh yet
     IF (ALLOCATED( mesh%V                   ) .OR. &
@@ -202,12 +206,10 @@ CONTAINS
     ! Add routine to path
     call init_routine( routine_name)
 
-    call allocate_mesh_primary( mesh2, trim( mesh%name) // '_copy', mesh%nV, mesh%nTri)
+    call allocate_mesh_primary( mesh2, trim( mesh%name) // '_copy', mesh%nV, mesh%nTri, mesh%projection%name())
 
     ! Metadata
-    mesh2%lambda_M    = mesh%lambda_M
-    mesh2%phi_M       = mesh%phi_M
-    mesh2%beta_stereo = mesh%beta_stereo
+    mesh2%projection  = mesh%projection
     mesh2%xmin        = mesh%xmin
     mesh2%xmax        = mesh%xmax
     mesh2%ymin        = mesh%ymin
@@ -245,8 +247,9 @@ CONTAINS
     type(type_mesh), intent(inout) :: mesh
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'broadcast_mesh_primary'
-    integer                     :: nV_mem, nTri_mem, ierr
+    character(len=*), parameter   :: routine_name = 'broadcast_mesh_primary'
+    integer                       :: nV_mem, nTri_mem, ierr, len_name
+    character(len=:), allocatable :: choice_projection
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -265,9 +268,18 @@ CONTAINS
     call MPI_BCAST( nTri_mem        , 1                , MPI_INTEGER         , 0, MPI_COMM_WORLD, ierr)
     call MPI_BCAST( mesh%name       , len( mesh%name)  , MPI_CHAR            , 0, MPI_COMM_WORLD, ierr)
 
+    ! Projection
+    if (par%primary) then
+      choice_projection = mesh%projection%name()
+      len_name = len_trim( choice_projection)
+    end if
+    call MPI_BCAST( len_name, 1, MPI_INTEGER, 0, MPI_COMM_WORLD, ierr)
+    if (.not. par%primary) allocate( character(len=len_name) :: choice_projection)
+    call MPI_BCAST( choice_projection, len_name, MPI_CHAR, 0, MPI_COMM_WORLD, ierr)
+
     ! Allocate memory on non-primary processes
     if (.not. par%primary) then
-      call allocate_mesh_primary( mesh, mesh%name, nV_mem, nTri_mem)
+      call allocate_mesh_primary( mesh, mesh%name, nV_mem, nTri_mem, choice_projection)
     end if
 
     ! Broadcast mesh data
@@ -280,9 +292,6 @@ CONTAINS
     call MPI_BCAST( mesh%ymin       , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
     call MPI_BCAST( mesh%ymax       , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
     call MPI_BCAST( mesh%tol_dist   , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%lambda_M   , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%phi_M      , 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
-    call MPI_BCAST( mesh%beta_stereo, 1                , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
 
     ! Vertex data
     call MPI_BCAST( mesh%V(:,:)          , nV_mem   * 2          , MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)

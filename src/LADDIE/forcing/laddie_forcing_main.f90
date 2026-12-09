@@ -52,7 +52,7 @@ contains
     type(type_ocean_model)         :: ocean
     integer                        :: vi
     character(len=256), parameter  :: mesh_name = 'mesh'
-    real(dp)                       :: lambda_M, phi_M, beta_stereo
+    character(len=:), allocatable  :: choice_projection
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -64,21 +64,13 @@ contains
     case default
       call crash('unknown model region ' // trim( region_name))
     case ('NAM')
-      lambda_M    = C%lambda_M_NAM
-      phi_M       = C%phi_M_NAM
-      beta_stereo = C%beta_stereo_NAM
+      choice_projection = C%choice_projection_NAM
     case ('EAS')
-      lambda_M    = C%lambda_M_EAS
-      phi_M       = C%phi_M_EAS
-      beta_stereo = C%beta_stereo_EAS
+      choice_projection = C%choice_projection_EAS
     case ('GRL')
-      lambda_M    = C%lambda_M_GRL
-      phi_M       = C%phi_M_GRL
-      beta_stereo = C%beta_stereo_GRL
+      choice_projection = C%choice_projection_GRL
     case ('ANT')
-      lambda_M    = C%lambda_M_ANT
-      phi_M       = C%phi_M_ANT
-      beta_stereo = C%beta_stereo_ANT
+      choice_projection = C%choice_projection_ANT
     end select
 
     ! Clean up memory if necessary
@@ -88,7 +80,7 @@ contains
     if (allocated( refgeo%SL_grid_raw)) deallocate( refgeo%SL_grid_raw)
 
     call initialise_reference_geometry_raw_from_file( 'ANT', 'refgeo', refgeo, C%filename_refgeo_PD_ANT, C%timeframe_refgeo_PD_ANT, &
-      lambda_M, phi_M, beta_stereo)
+      choice_projection)
 
     ! Setup mesh
     ! ==========
@@ -189,24 +181,23 @@ contains
     ! Determine coriolis parameter
     ! ============================
 
-    call calculate_coriolis_parameter( mesh, forcing, C%lambda_M_ANT, C%phi_M_ANT, C%beta_stereo_ANT)
+    call calculate_coriolis_parameter( mesh, forcing)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine initialise_forcing
 
-  subroutine calculate_coriolis_parameter( mesh, forcing, lambda_M, phi_M, beta_stereo)
+  subroutine calculate_coriolis_parameter( mesh, forcing)
     ! Set up all forcing
 
     ! In/output variables
     type(type_mesh)          , intent(in   ) :: mesh
     type(type_laddie_forcing), intent(inout) :: forcing
-    real(dp)                 , intent(in   ) :: lambda_M, phi_M, beta_stereo
 
     ! Local variables:
     character(len=1024), parameter :: routine_name = 'calculate_coriolis_parameter'
-    real(dp)                       :: lon_b, lat_b
+    real(dp)                       :: lat_b
     integer                        :: ti
 
     ! Add routine to path
@@ -219,7 +210,7 @@ contains
         forcing%f_coriolis( mesh%ti1:mesh%ti2) = C%uniform_laddie_coriolis_parameter
       case ('realistic')
         do ti = mesh%ti1, mesh%ti2
-          call inverse_oblique_sg_projection( mesh%Tricc( ti,1), mesh%Tricc( ti,2), lambda_M, phi_M, beta_stereo, lon_b, lat_b)
+          lat_b = mesh%projection%lat( mesh%Tricc( ti,1), mesh%Tricc( ti,2))
           forcing%f_coriolis( ti) = 2.0_dp * earth_rotation_rate * sin(2.0_dp * pi * lat_b / 360.0_dp)
         end do
 
@@ -272,7 +263,6 @@ contains
     ! Local variables:
     character(len=1024), parameter :: routine_name = 'setup_initial_mesh_from_file'
     real(dp)                       :: xmin, xmax, ymin, ymax
-    real(dp)                       :: lambda_M, phi_M, beta_stereo
     character(len=256)             :: filename_initial_mesh
     integer                        :: ncid
 
@@ -284,9 +274,6 @@ contains
     xmax        = C%xmax_ANT
     ymin        = C%ymin_ANT
     ymax        = C%ymax_ANT
-    lambda_M    = C%lambda_M_ANT
-    phi_M       = C%phi_M_ANT
-    beta_stereo = C%beta_stereo_ANT
 
     ! Determine filename
     filename_initial_mesh = C%filename_initial_mesh_ANT
@@ -307,7 +294,7 @@ contains
 
     ! Read the mesh from the NetCDF file
     call open_existing_netcdf_file_for_reading( filename_initial_mesh, ncid)
-    call setup_mesh_from_file( filename_initial_mesh, ncid, mesh)
+    call setup_mesh_from_file( filename_initial_mesh, ncid, 'oblique_stereographic_Antarctica', mesh)
     call close_netcdf_file( ncid)
 
     ! Give the mesh a nice name
@@ -318,10 +305,6 @@ contains
     if (mesh%xmax        /= xmax       ) CALL crash('expected xmax        = {dp_01}, found {dp_02}', dp_01 = xmax       , dp_02 = mesh%xmax       )
     if (mesh%ymin        /= ymin       ) CALL crash('expected ymin        = {dp_01}, found {dp_02}', dp_01 = ymin       , dp_02 = mesh%ymin       )
     if (mesh%ymax        /= ymax       ) CALL crash('expected ymax        = {dp_01}, found {dp_02}', dp_01 = ymax       , dp_02 = mesh%ymax       )
-    if (mesh%lambda_M    /= lambda_M   ) CALL crash('expected lambda_M    = {dp_01}, found {dp_02}', dp_01 = lambda_M   , dp_02 = mesh%lambda_M   )
-    if (mesh%phi_M       /= phi_M      ) CALL crash('expected phi_M       = {dp_01}, found {dp_02}', dp_01 = phi_M      , dp_02 = mesh%phi_M      )
-    if (mesh%beta_stereo /= beta_stereo) CALL crash('expected beta_stereo = {dp_01}, found {dp_02}', dp_01 = beta_stereo, dp_02 = mesh%beta_stereo)
-
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -359,7 +342,8 @@ contains
         refgeo%Hb_grid_raw, &
         refgeo%Hs_grid_raw, &
         refgeo%SL_grid_raw, &
-        C%xmin_ANT, C%xmax_ANT, C%ymin_ANT, C%ymax_ANT, C%lambda_M_ANT, C%phi_M_ANT, C%beta_stereo_ANT, &
+        C%xmin_ANT, C%xmax_ANT, C%ymin_ANT, C%ymax_ANT, &
+        'oblique_stereographic_Antarctica', &
         mesh)
 
     elseif (allocated( refgeo%mesh_raw%V)) then
@@ -375,7 +359,8 @@ contains
         refgeo%Hb_mesh_raw, &
         refgeo%Hs_mesh_raw, &
         refgeo%SL_mesh_raw, &
-        C%xmin_ANT, C%xmax_ANT, C%ymin_ANT, C%ymax_ANT, C%lambda_M_ANT, C%phi_M_ANT, C%beta_stereo_ANT, &
+        C%xmin_ANT, C%xmax_ANT, C%ymin_ANT, C%ymax_ANT, &
+        'oblique_stereographic_Antarctica', &
         mesh)
 
     else

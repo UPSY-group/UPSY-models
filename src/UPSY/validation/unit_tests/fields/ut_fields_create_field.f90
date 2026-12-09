@@ -44,9 +44,6 @@ contains
     real(dp), parameter            :: ymin = -1._dp
     real(dp), parameter            :: ymax =  1._dp
     real(dp), parameter            :: dx   =  0.1_dp
-    real(dp), parameter            :: lambda_M    = 0._dp
-    real(dp), parameter            :: phi_M       = -90._dp
-    real(dp), parameter            :: beta_stereo = 71._dp
     type(type_mesh)                :: mesh
 
     ! Add routine to call stack
@@ -55,9 +52,9 @@ contains
     ! Add test name to list
     test_name = trim( test_name_parent) // '/' // trim( test_name_local)
 
-    call grid%setup( 'dummy_grid', xmin, xmax, ymin, ymax, dx, lambda_M, phi_M, beta_stereo)
+    call grid%setup( 'dummy_grid', xmin, xmax, ymin, ymax, dx, 'none')
 
-    call allocate_mesh_primary( mesh, 'dummy_mesh', 100, 200)
+    call allocate_mesh_primary( mesh, 'dummy_mesh', 100, 200, 'none')
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
 
     ! Refine the test mesh
@@ -65,7 +62,7 @@ contains
     res_max = pi / 23.2_dp
     call refine_mesh_uniform( mesh, res_max, alpha_min)
     call crop_mesh_primary( mesh)
-    call calc_all_secondary_mesh_data( mesh, 0._dp, -90._dp, 71._dp)
+    call calc_all_secondary_mesh_data( mesh)
 
     call test_create_field_grid_logical  ( test_name, grid)
     call test_create_field_grid_int      ( test_name, grid)

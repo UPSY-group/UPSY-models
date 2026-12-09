@@ -7,7 +7,7 @@ module netcdf_setup_grid_mesh_in_file
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use netcdf_basic
   use netcdf_add_field_mesh
-  use netcdf, only: NF90_DOUBLE, NF90_INT, NF90_DEF_GRP
+  use netcdf, only: NF90_DOUBLE, NF90_INT, NF90_DEF_GRP, NF90_GLOBAL
   use graph_types, only: type_graph, type_graph_pair
   use ugrid_data, only: atype_ugrid_data
   use lonlat_grid_basic, only: type_lonlat_grid
@@ -254,9 +254,6 @@ contains
     integer :: id_var_ymin
     integer :: id_var_ymax
     integer :: id_var_tol_dist
-    integer :: id_var_lambda_M
-    integer :: id_var_phi_M
-    integer :: id_var_beta_stereo
 
     integer :: id_var_V
     integer :: id_var_nC
@@ -313,6 +310,8 @@ contains
     ! == Create mesh variables - metadata
     ! ===================================
 
+    call add_attribute_char( filename, ncid, NF90_GLOBAL, 'projection', mesh%projection%name())
+
     ! xmin
     call create_scalar_variable( filename, ncid, 'xmin', NF90_DOUBLE, id_var_xmin)
     call add_attribute_char( filename, ncid, id_var_xmin, 'long_name'  , 'Location of western domain border')
@@ -337,21 +336,6 @@ contains
     call create_scalar_variable( filename, ncid, 'tol_dist', NF90_DOUBLE, id_var_tol_dist)
     call add_attribute_char( filename, ncid, id_var_tol_dist, 'long_name'  , 'Spatial tolerance (points within this distance are assumed identical)')
     call add_attribute_char( filename, ncid, id_var_tol_dist, 'units', 'm')
-
-    ! lambda_M
-    call create_scalar_variable( filename, ncid, 'lambda_M', NF90_DOUBLE, id_var_lambda_M)
-    call add_attribute_char( filename, ncid, id_var_lambda_M, 'long_name'  , 'Longitude of the pole of the oblique stereographic projection')
-    call add_attribute_char( filename, ncid, id_var_lambda_M, 'units', 'degrees_east')
-
-    ! phi_M
-    call create_scalar_variable( filename, ncid, 'phi_M', NF90_DOUBLE, id_var_phi_M)
-    call add_attribute_char( filename, ncid, id_var_phi_M, 'long_name'  , 'Latitude of the pole of the oblique stereographic projection')
-    call add_attribute_char( filename, ncid, id_var_phi_M, 'units', 'degrees_north')
-
-    ! beta_stereo
-    call create_scalar_variable( filename, ncid, 'beta_stereo', NF90_DOUBLE, id_var_beta_stereo)
-    call add_attribute_char( filename, ncid, id_var_beta_stereo, 'long_name'  , 'Standard parallel of the oblique stereographic projection')
-    call add_attribute_char( filename, ncid, id_var_beta_stereo, 'units', 'degrees')
 
     ! == Create mesh variables - vertex data
     ! ======================================
@@ -501,9 +485,6 @@ contains
     call write_var_primary(  filename, ncid, id_var_ymin       , mesh%ymin       )
     call write_var_primary(  filename, ncid, id_var_ymax       , mesh%ymax       )
     call write_var_primary(  filename, ncid, id_var_tol_dist   , mesh%tol_dist   )
-    call write_var_primary(  filename, ncid, id_var_lambda_M   , mesh%lambda_M   )
-    call write_var_primary(  filename, ncid, id_var_phi_M      , mesh%phi_M      )
-    call write_var_primary(  filename, ncid, id_var_beta_stereo, mesh%beta_stereo)
 
     ! Vertex data
     call write_var_primary( filename, ncid, id_var_V    , mesh%V    )

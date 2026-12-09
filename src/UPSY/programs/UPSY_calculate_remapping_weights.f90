@@ -3,13 +3,14 @@ program UPSY_calculate_remapping_weights
   ! A program for calculating remapping weights between two
   ! meshes/grids. Call syntax:
   !
-  ! mpiexec -n [n_cores] UPSY_calculate_remapping_weights [filename_grid_src] [Arakawa_grid_src] [filename_grid_dst] [Arakawa_grid_dst] [method] [filename_output]
+  ! mpiexec -n [n_cores] UPSY_calculate_remapping_weights [filename_grid_src] [Arakawa_grid_src] [filename_grid_dst] [Arakawa_grid_dst] [projection] [method] [filename_output]
   !
   ! n_cores          : number of CPU cores you want to run on
   ! filename_grid_src: path/to/source/grid_or_mesh.nc
   ! Arakawa_grid_src : Arakawa grid of source data (a, b, c, cx, cy)
   ! filename_grid_dst: path/to/destination/grid_or_mesh.nc
   ! Arakawa_grid_dst : Arakawa grid of destination data (a, b, c, cx, cy)
+  ! projection       : oblique_stereographic_Antarctica, oblique_stereographic_Greenland, etc.
   ! method           : nearest_neighbour, linear, first_order_conservative, second_order_conservative
   ! filename_output  : path/to/output/file/containing/remapping_weights.nc
 
@@ -39,6 +40,7 @@ program UPSY_calculate_remapping_weights
   integer             :: ierr
   character(len=1024) :: filename_grid_src, Arakawa_grid_src_str
   character(len=1024) :: filename_grid_dst, Arakawa_grid_dst_str
+  character(len=1024) :: choice_projection
   character(len=1024) :: remapping_method_str
   character(len=1024) :: filename_output
   logical             :: file_exists
@@ -58,11 +60,11 @@ program UPSY_calculate_remapping_weights
 
   ! Get the input arguments
   call get_input_arguments( filename_grid_src, Arakawa_grid_src_str, &
-    filename_grid_dst, Arakawa_grid_dst_str, remapping_method_str, filename_output)
+    filename_grid_dst, Arakawa_grid_dst_str, choice_projection, remapping_method_str, filename_output)
 
   ! Find out what kind of grids we're remapping between
-  call read_grid( filename_grid_src, grid_src)
-  call read_grid( filename_grid_dst, grid_dst)
+  call read_grid( filename_grid_src, choice_projection, grid_src)
+  call read_grid( filename_grid_dst, choice_projection, grid_dst)
 
   ! Create the remapping object
   call map%create( &
@@ -79,13 +81,14 @@ program UPSY_calculate_remapping_weights
 contains
 
   subroutine get_input_arguments( filename_grid_src, Arakawa_grid_src_str, &
-    filename_grid_dst, Arakawa_grid_dst_str, remapping_method_str, filename_output)
+    filename_grid_dst, Arakawa_grid_dst_str, choice_projection, remapping_method_str, filename_output)
 
     ! In/output variables:
     character(len=*), intent(out) :: filename_grid_src
     character(len=*), intent(out) :: Arakawa_grid_src_str
     character(len=*), intent(out) :: filename_grid_dst
     character(len=*), intent(out) :: Arakawa_grid_dst_str
+    character(len=*), intent(out) :: choice_projection
     character(len=*), intent(out) :: remapping_method_str
     character(len=*), intent(out) :: filename_output
 
@@ -101,8 +104,9 @@ contains
     call getarg( 2, Arakawa_grid_src_str)
     call getarg( 3, filename_grid_dst   )
     call getarg( 4, Arakawa_grid_dst_str)
-    call getarg( 5, remapping_method_str)
-    call getarg( 6, filename_output     )
+    call getarg( 5, choice_projection   )
+    call getarg( 6, remapping_method_str)
+    call getarg( 7, filename_output     )
 
     if (par%primary) then
       write(0,*) UPSY%stru%colour_string( trim( program_name) // ': calculating remapping weights.', 'green')
@@ -110,6 +114,7 @@ contains
       write(0,*) '  Source      Arakawa grid: ', UPSY%stru%colour_string( trim( Arakawa_grid_src_str), 'light blue')
       write(0,*) '  Destination mesh grid   : ', UPSY%stru%colour_string( trim( filename_grid_dst   ), 'light blue')
       write(0,*) '  Destination Arakawa grid: ', UPSY%stru%colour_string( trim( Arakawa_grid_dst_str), 'light blue')
+      write(0,*) '  Projection              : ', UPSY%stru%colour_string( trim( choice_projection   ), 'light blue')
       write(0,*) '  Method                  : ', UPSY%stru%colour_string( trim( remapping_method_str), 'light blue')
       write(0,*) '  Output file             : ', UPSY%stru%colour_string( trim( filename_output     ), 'light blue')
     end if
@@ -135,15 +140,16 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    if (iargc() /= 6) then
+    if (iargc() /= 7) then
       if (par%primary) then
         write(0,*) UPSY%stru%colour_string( trim( program_name) // 'Error: invalid call syntax for ' // trim( program_name) // '. Should be:', 'yellow')
-        write(0,*) UPSY%stru%colour_string( '  mpiexec -n [n_cores] UPSY_calculate_remapping_weights [filename_grid_src] [Arakawa_grid_src] [filename_grid_dst] [Arakawa_grid_dst] [method] [filename_output]', 'yellow')
+        write(0,*) UPSY%stru%colour_string( '  mpiexec -n [n_cores] UPSY_calculate_remapping_weights [filename_grid_src] [Arakawa_grid_src] [filename_grid_dst] [Arakawa_grid_dst] [projection] [method] [filename_output]', 'yellow')
         write(0,*) UPSY%stru%colour_string( '    n_cores          : number of CPU cores you want to run on', 'yellow')
         write(0,*) UPSY%stru%colour_string( '    filename_grid_src: path/to/source/grid_or_mesh.nc', 'yellow')
         write(0,*) UPSY%stru%colour_string( '    Arakawa_grid_src : Arakawa grid of source data (a, b, c, cx, cy)', 'yellow')
         write(0,*) UPSY%stru%colour_string( '    filename_grid_dst: path/to/destination/grid_or_mesh.nc', 'yellow')
         write(0,*) UPSY%stru%colour_string( '    Arakawa_grid_dst : Arakawa grid of destination data (a, b, c, cx, cy)', 'yellow')
+        write(0,*) UPSY%stru%colour_string( '    projection       : oblique_stereographic_Antarctica, oblique_stereographic_Greenland, etc.', 'yellow')
         write(0,*) UPSY%stru%colour_string( '    method           : nearest_neighbour, linear, first_order_conservative, second_order_conservative', 'yellow')
         write(0,*) UPSY%stru%colour_string( '    filename_output  : path/to/output/file/containing/remapping_weights.nc', 'yellow')
       end if
@@ -156,21 +162,17 @@ contains
 
   end subroutine safety_check_input_arguments
 
-  subroutine read_grid( filename, grid)
+  subroutine read_grid( filename, choice_projection, grid)
 
     ! In/output variables:
     character(len=*),               intent(in   ) :: filename
+    character(len=*),               intent(in   ) :: choice_projection
     class(atype_grid), allocatable, intent(inout) :: grid
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'read_grid'
     logical                     :: has_xy_grid, has_lonlat_grid, has_mesh
     integer                     :: ncid
-
-    ! DENK DROM
-    real(dp), parameter :: lambda_M = 0._dp
-    real(dp), parameter :: phi_M = 0._dp
-    real(dp), parameter :: beta_stereo = 0._dp
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -191,8 +193,7 @@ contains
       allocate( type_xy_grid :: grid)
       select type(xy_grid => grid)
       class is (type_xy_grid)
-        call crash('need to fix projection in UPSY remapping program!')
-        call setup_xy_grid_from_file( filename, ncid, lambda_M, phi_M, beta_stereo, xy_grid)
+        call setup_xy_grid_from_file( filename, ncid, choice_projection, xy_grid)
       end select
     elseif (has_lonlat_grid) then
       allocate( type_lonlat_grid :: grid)
@@ -204,7 +205,7 @@ contains
       allocate( type_mesh :: grid)
       select type(mesh => grid)
       class is (type_mesh)
-        call setup_mesh_from_file( filename, ncid, mesh)
+        call setup_mesh_from_file( filename, ncid, choice_projection, mesh)
       end select
     else
       call crash('could not find a valid grid in file ' // trim( filename))

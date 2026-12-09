@@ -368,7 +368,7 @@ contains
 
     ! Set up the grid from the file
     call open_existing_netcdf_file_for_reading( filename, ncid)
-    call setup_xy_grid_from_file( filename, ncid, mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, snapshot_nudge2D%grid_ref)
+    call setup_xy_grid_from_file( filename, ncid, mesh%projection%name(), snapshot_nudge2D%grid_ref)
     call setup_depth_from_file( filename, ncid, snapshot_nudge2D%ndepth_ref, snapshot_nudge2D%depth_ref)
     call close_netcdf_file( ncid)
 
@@ -381,9 +381,9 @@ contains
 
     ! Read gridded 3-D ocean snapshot data
     call read_field_from_xy_file_dp_3D_ocean( filename, field_name_options_T_ocean, snapshot_nudge2D%T_ref_grid, &
-      mesh%lambda_M, mesh%phi_M, mesh%beta_stereo)
+      mesh%projection%name())
     call read_field_from_xy_file_dp_3D_ocean( filename, field_name_options_S_ocean, snapshot_nudge2D%S_ref_grid, &
-      mesh%lambda_M, mesh%phi_M, mesh%beta_stereo)
+      mesh%projection%name())
 
     ! Allocate memory for 3-D ocean snapshot data on the mesh, but with the original vertical layers
     allocate( T_ref_partial_raw_layers( mesh%vi1:mesh%vi2, snapshot_nudge2D%ndepth_ref))

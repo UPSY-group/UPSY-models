@@ -76,7 +76,7 @@ contains
     particles%t_add_new_particles = C%start_time_of_run
     grid_name = 'particle_creation_grid'
     call particles%grid_new_particles%setup( grid_name, mesh%xmin, mesh%xmax, mesh%ymin, mesh%ymax, C%tractrackpart_dx_new_particles, &
-      mesh%lambda_M, mesh%phi_M, mesh%beta_stereo)
+      mesh%projection%name())
 
     ! Raw particle data output file
     if (C%tractrackpart_write_raw_output) then

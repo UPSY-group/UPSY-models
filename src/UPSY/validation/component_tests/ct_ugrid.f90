@@ -133,7 +133,7 @@ contains
 
     ! Convert lon/lat-grid to ugrid and save to NetCDF
     call ugrid%build_from_grid( lonlat_grid, UPSY%Arakawa_grid%a(), &
-      choice_projection = 'none', &
+      choice_projection = 'oblique_stereographic_Antarctica', &
       xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax)
 
     filename = trim( output_dir) // '/ugrid_' // lonlat_grid_raw_name( 1:len_trim( lonlat_grid_raw_name)-3) // '.nc'

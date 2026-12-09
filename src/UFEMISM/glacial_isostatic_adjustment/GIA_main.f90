@@ -124,7 +124,7 @@ contains
     ! Create the square grid for the GIA model
     grid_name = 'square_grid_GIA_' // region_name
     call GIA%grid%setup( grid_name, mesh%xmin, mesh%xmax, mesh%ymin, mesh%ymax, C%dx_GIA, &
-       mesh%lambda_M, mesh%phi_M, mesh%beta_stereo)
+       mesh%projection%name())
 
     ! Allocate memory for main variables
 

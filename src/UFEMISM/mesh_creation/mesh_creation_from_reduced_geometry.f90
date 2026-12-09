@@ -27,7 +27,7 @@ contains
 
   subroutine create_mesh_from_reduced_geometry( region_name, name, poly_mult_sheet, poly_mult_shelf, &
     p_line_grounding_line, p_line_calving_front, p_line_ice_front, p_line_coastline, &
-    xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, mesh)
+    xmin, xmax, ymin, ymax, choice_projection, mesh)
     ! Create mesh from the reduced ice geometry
 
     ! In/output variables:
@@ -40,7 +40,7 @@ contains
     real(dp), dimension(:,:  ), intent(in)        :: p_line_ice_front
     real(dp), dimension(:,:  ), intent(in)        :: p_line_coastline
     real(dp),                   intent(in)        :: xmin, xmax, ymin, ymax
-    real(dp),                   intent(in)        :: lambda_M, phi_M, beta_stereo
+    character(len=*),           intent(in)        :: choice_projection
     type(type_mesh),            intent(out)       :: mesh
 
     ! Local variables:
@@ -53,7 +53,7 @@ contains
     if (mesh%do_singlecore_mesh_creation) then
       call create_mesh_from_reduced_geometry_singlecore( region_name, name, poly_mult_sheet, poly_mult_shelf, &
         p_line_grounding_line, p_line_calving_front, p_line_ice_front, p_line_coastline, &
-        xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, mesh)
+        xmin, xmax, ymin, ymax, choice_projection, mesh)
     else
       call crash('parallelised mesh creation not yet implemented')
     end if
@@ -65,7 +65,7 @@ contains
 
   subroutine create_mesh_from_reduced_geometry_singlecore( region_name, name, poly_mult_sheet, poly_mult_shelf, &
     p_line_grounding_line, p_line_calving_front, p_line_ice_front, p_line_coastline, &
-    xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, mesh)
+    xmin, xmax, ymin, ymax, choice_projection, mesh)
     ! Create mesh from the ice geometry lines
     !
     ! Single-core version; all processes generate the same mesh independently
@@ -80,7 +80,7 @@ contains
     real(dp), dimension(:,:  ), intent(in)        :: p_line_ice_front
     real(dp), dimension(:,:  ), intent(in)        :: p_line_coastline
     real(dp),                   intent(in)        :: xmin, xmax, ymin, ymax
-    real(dp),                   intent(in)        :: lambda_M, phi_M, beta_stereo
+    character(len=*),           intent(in)        :: choice_projection
     type(type_mesh),            intent(out)       :: mesh
 
     ! Local variables:
@@ -104,7 +104,7 @@ contains
     if (par%primary) then
 
       ! allocate mesh memory
-      call allocate_mesh_primary( mesh, name, 1000, 2000)
+      call allocate_mesh_primary( mesh, name, 1000, 2000, choice_projection)
 
       ! Initialise the dummy mesh
       call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
@@ -229,7 +229,7 @@ contains
     ! ====================================
 
     ! Calculate all secondary geometry data
-    call calc_all_secondary_mesh_data( mesh, lambda_M, phi_M, beta_stereo)
+    call calc_all_secondary_mesh_data( mesh)
 
     ! Calculate all matrix operators
     call calc_all_matrix_operators_mesh( mesh)

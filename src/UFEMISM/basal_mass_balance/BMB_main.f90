@@ -913,7 +913,6 @@ CONTAINS
 
     ! Local variables:
     character(len=1024), parameter :: routine_name = 'update_laddie_forcing'
-    real(dp)                       :: lambda_M, phi_M, beta_stereo
     integer                        :: vi
 
     ! Add routine to path
@@ -950,29 +949,7 @@ CONTAINS
       end do
     end if
 
-    ! Determine which BMB model to run for this region
-    select case (region_name)
-      case default
-        call crash('unknown region_name "' // region_name // '"')
-      case ('NAM')
-        lambda_M    = C%lambda_M_NAM
-        phi_M       = C%phi_M_NAM
-        beta_stereo = C%beta_stereo_NAM
-      case ('EAS')
-        lambda_M    = C%lambda_M_EAS
-        phi_M       = C%phi_M_EAS
-        beta_stereo = C%beta_stereo_EAS
-      case ('GRL')
-        lambda_M    = C%lambda_M_GRL
-        phi_M       = C%phi_M_GRL
-        beta_stereo = C%beta_stereo_GRL
-      case ('ANT')
-        lambda_M    = C%lambda_M_ANT
-        phi_M       = C%phi_M_ANT
-        beta_stereo = C%beta_stereo_ANT
-    end select
-
-    call calculate_coriolis_parameter( mesh, forcing, lambda_M, phi_M, beta_stereo)
+    call calculate_coriolis_parameter( mesh, forcing)
 
     call checksum( mesh%pai_V  , forcing%Hi                , 'forcing%Hi'                )
     call checksum( mesh%pai_V  , forcing%Hs                , 'forcing%Hs'                )

@@ -85,10 +85,10 @@ contains
     ! Add test name to list
     test_name = trim( test_name_parent) // '/' // trim( test_name_local)
 
-    call allocate_mesh_primary( mesh_nV5    , 'mesh_nV5'    , 100, 200)
-    call allocate_mesh_primary( mesh_nV9    , 'mesh_nV9'    , 100, 200)
-    call allocate_mesh_primary( mesh_nV16   , 'mesh_nV16'   , 100, 200)
-    call allocate_mesh_primary( mesh_refined, 'mesh_refined', 100, 200)
+    call allocate_mesh_primary( mesh_nV5    , 'mesh_nV5'    , 100, 200, 'none')
+    call allocate_mesh_primary( mesh_nV9    , 'mesh_nV9'    , 100, 200, 'none')
+    call allocate_mesh_primary( mesh_nV16   , 'mesh_nV16'   , 100, 200, 'none')
+    call allocate_mesh_primary( mesh_refined, 'mesh_refined', 100, 200, 'none')
 
     call initialise_dummy_mesh_5 ( mesh_nV5    , xmin, xmax, ymin, ymax)
     call initialise_dummy_mesh_9 ( mesh_nV9    , xmin, xmax, ymin, ymax)
@@ -105,10 +105,10 @@ contains
     call crop_mesh_primary( mesh_nV16)
     call crop_mesh_primary( mesh_refined)
 
-    call calc_all_secondary_mesh_data( mesh_nV5    , 0._dp, -90._dp, 71._dp)
-    call calc_all_secondary_mesh_data( mesh_nV9    , 0._dp, -90._dp, 71._dp)
-    call calc_all_secondary_mesh_data( mesh_nV16   , 0._dp, -90._dp, 71._dp)
-    call calc_all_secondary_mesh_data( mesh_refined, 0._dp, -90._dp, 71._dp)
+    call calc_all_secondary_mesh_data( mesh_nV5)
+    call calc_all_secondary_mesh_data( mesh_nV9)
+    call calc_all_secondary_mesh_data( mesh_nV16)
+    call calc_all_secondary_mesh_data( mesh_refined)
 
     call calc_field_to_vector_form_translation_tables( mesh_nV5)
     call calc_field_to_vector_form_translation_tables( mesh_nV9)

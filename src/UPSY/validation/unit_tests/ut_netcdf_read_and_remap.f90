@@ -59,10 +59,10 @@ contains
     alpha_min = 25._dp * pi / 180._dp
     res_max = 50e3_dp
 
-    call allocate_mesh_primary( mesh, name, 100, 200)
+    call allocate_mesh_primary( mesh, name, 100, 200, 'none')
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
     call refine_mesh_uniform( mesh, res_max, alpha_min)
-    call calc_all_secondary_mesh_data( mesh, 0._dp, -90._dp, 71._dp)
+    call calc_all_secondary_mesh_data( mesh)
     call calc_all_matrix_operators_mesh( mesh)
 
     call create_dummy_input_file_xy_grid( mesh, list_of_filenames)
@@ -171,7 +171,7 @@ contains
     ymin = mesh_mod%ymin
     ymax = mesh_mod%ymax
     dx = (xmax - xmin) / 50._dp
-    call grid%setup( name, xmin, xmax, ymin, ymax, dx, mesh_mod%lambda_M, mesh_mod%phi_M, mesh_mod%beta_stereo)
+    call grid%setup( name, xmin, xmax, ymin, ymax, dx, 'none')
 
     ! Create test data
     allocate( d( grid%n1: grid%n2))
@@ -227,10 +227,10 @@ contains
     alpha_min = 25._dp * pi / 180._dp
     res_max = 60e3_dp
 
-    call allocate_mesh_primary( mesh, name, 100, 200)
+    call allocate_mesh_primary( mesh, name, 100, 200, 'none')
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
     call refine_mesh_uniform( mesh, res_max, alpha_min)
-    call calc_all_secondary_mesh_data( mesh, 0._dp, -90._dp, 71._dp)
+    call calc_all_secondary_mesh_data( mesh)
 
     ! Create test data
     allocate( d( mesh%vi1:mesh%vi2))

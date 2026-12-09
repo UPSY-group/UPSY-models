@@ -16,6 +16,7 @@ module netcdf_setup_grid_mesh_from_file
   use netcdf_basic
   use tests_main
   use netcdf, only: NF90_FLOAT, NF90_DOUBLE, NF90_INT64
+  use projections_main, only: projections
 
   implicit none
 
@@ -26,15 +27,13 @@ module netcdf_setup_grid_mesh_from_file
 
 contains
 
-  subroutine setup_xy_grid_from_file( filename, ncid, lambda_M, phi_M, beta_stereo, grid)
+  subroutine setup_xy_grid_from_file( filename, ncid, choice_projection, grid)
     !< Set up an x/y-grid from a NetCDF file
 
     ! In/output variables:
     character(len=*),   intent(in   ) :: filename
     integer,            intent(in   ) :: ncid
-    real(dp),           intent(in   ) :: lambda_M
-    real(dp),           intent(in   ) :: phi_M
-    real(dp),           intent(in   ) :: beta_stereo
+    character(len=*),   intent(in   ) :: choice_projection
     type(type_xy_grid), intent(  out) :: grid
 
     ! Local variables:
@@ -50,6 +49,7 @@ contains
 
     ! Give the grid a nice name
     grid%name = 'xy_grid_from_file_"' // trim( filename) // '"'
+    grid%projection = projections%create_from_str( choice_projection)
 
     ! Check grid dimensions and variables for validity
     call check_x( filename, ncid)
@@ -95,7 +95,7 @@ contains
     call MPI_BCAST( grid%y(:), grid%ny, MPI_DOUBLE_PRECISION, 0, MPI_COMM_WORLD, ierr)
 
     ! Calculate secondary grid geometry data
-    call grid%calc_secondary_data( lambda_M, phi_M, beta_stereo)
+    call grid%calc_secondary_data()
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -164,12 +164,13 @@ contains
 
   end subroutine setup_lonlat_grid_from_file
 
-  subroutine setup_mesh_from_file( filename, ncid, mesh)
+  subroutine setup_mesh_from_file( filename, ncid, choice_projection, mesh)
     !< Set up a mesh from a NetCDF file
 
     ! In/output variables:
     character(len=*), intent(in   ) :: filename
     integer,          intent(in   ) :: ncid
+    character(len=*), intent(in   ) :: choice_projection
     type(type_mesh),  intent(inout) :: mesh
 
     ! Local variables:
@@ -177,7 +178,7 @@ contains
     character(len=1024)            :: name
     integer                        :: id_dim_vi, id_dim_ti, id_dim_ci, id_dim_two, id_dim_three
     integer                        :: nV_mem, nTri_mem, n_two, n_three
-    integer                        :: id_var_xmin, id_var_xmax, id_var_ymin, id_var_ymax, id_var_tol_dist, id_var_lambda_M, id_var_phi_M, id_var_beta_stereo
+    integer                        :: id_var_xmin, id_var_xmax, id_var_ymin, id_var_ymax, id_var_tol_dist
     integer                        :: id_var_V, id_var_nC, id_var_C, id_var_niTri, id_var_iTri, id_var_VBI
     integer                        :: id_var_Tri, id_var_Tricc, id_var_TriC
 
@@ -198,7 +199,7 @@ contains
 
     ! allocate memory for the mesh
     if (par%primary) then
-      call allocate_mesh_primary( mesh, name, nV_mem, nTri_mem)
+      call allocate_mesh_primary( mesh, name, nV_mem, nTri_mem, choice_projection)
       mesh%nV   = mesh%nV_mem
       mesh%nTri = mesh%nTri_mem
     end if
@@ -212,9 +213,6 @@ contains
     call inquire_var_multopt( filename, ncid, 'ymin'                           , id_var_ymin          )
     call inquire_var_multopt( filename, ncid, 'ymax'                           , id_var_ymax          )
     call inquire_var_multopt( filename, ncid, 'tol_dist'                       , id_var_tol_dist      )
-    call inquire_var_multopt( filename, ncid, 'lambda_M'                       , id_var_lambda_M      )
-    call inquire_var_multopt( filename, ncid, 'phi_M'                          , id_var_phi_M         )
-    call inquire_var_multopt( filename, ncid, 'beta_stereo'                    , id_var_beta_stereo   )
 
     ! Vertex data
     call inquire_var_multopt( filename, ncid, field_name_options_V             , id_var_V             )
@@ -238,9 +236,6 @@ contains
     call read_var_primary(  filename, ncid, id_var_ymin          , mesh%ymin          )
     call read_var_primary(  filename, ncid, id_var_ymax          , mesh%ymax          )
     call read_var_primary(  filename, ncid, id_var_tol_dist      , mesh%tol_dist      )
-    call read_var_primary(  filename, ncid, id_var_lambda_M      , mesh%lambda_M      )
-    call read_var_primary(  filename, ncid, id_var_phi_M         , mesh%phi_M         )
-    call read_var_primary(  filename, ncid, id_var_beta_stereo   , mesh%beta_stereo   )
 
     ! Vertex data
     call read_var_primary( filename, ncid, id_var_V             , mesh%V             )
@@ -262,7 +257,7 @@ contains
     if (.not. mesh%is_self_consistent()) call crash('invalid mesh in file ' // trim( filename))
 
     ! Calculate secondary mesh data
-    call calc_all_secondary_mesh_data( mesh, mesh%lambda_M, mesh%phi_M, mesh%beta_stereo)
+    call calc_all_secondary_mesh_data( mesh)
 
     ! Calculate all matrix operators
     call calc_all_matrix_operators_mesh( mesh)

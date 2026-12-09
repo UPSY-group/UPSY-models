@@ -162,7 +162,7 @@ module TIPMIP_forcing_field_types
       ! Read the grid from the first listed input file
       filename = trim(self%foldername) // '/' // trim(self%filenames(1))
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_xy_grid_from_file( filename, ncid, mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, self%grid_raw)
+      call setup_xy_grid_from_file( filename, ncid, mesh%projection%name(), self%grid_raw)
       call close_netcdf_file( ncid)
 
       ! Calculate the remapping operator

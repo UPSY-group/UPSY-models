@@ -76,9 +76,6 @@ contains
     integer                       :: ncid
     type(type_ugrid)              :: ugrid_a
     character(len=:), allocatable :: filename_a
-    real(dp), parameter           :: lambda_M = 0._dp
-    real(dp), parameter           :: phi_M = -90._dp
-    real(dp), parameter           :: beta_stereo = 71._dp
 
     ! Add routine to call stack
     call init_routine( routine_name)
@@ -90,7 +87,7 @@ contains
 
     ! Set up the x/y-grid from the file
     call open_existing_netcdf_file_for_reading( trim( test_xy_grid_filename), ncid)
-    call setup_xy_grid_from_file( test_xy_grid_filename, ncid, lambda_M, phi_M, beta_stereo, xy_grid)
+    call setup_xy_grid_from_file( test_xy_grid_filename, ncid, 'none', xy_grid)
     call close_netcdf_file( ncid)
 
     ! Convert x/y-grid to ugrid and save to NetCDF
@@ -116,9 +113,6 @@ contains
     integer                       :: ncid
     type(type_ugrid)              :: ugrid
     character(len=:), allocatable :: filename
-    real(dp), parameter           :: lambda_M    = 0._dp
-    real(dp), parameter           :: phi_M       = -90._dp
-    real(dp), parameter           :: beta_stereo = 71._dp
     real(dp), parameter           :: xmin        = -3040e3_dp
     real(dp), parameter           :: xmax        =  3040e3_dp
     real(dp), parameter           :: ymin        = -3040e3_dp
@@ -139,7 +133,7 @@ contains
 
     ! Convert lon/lat-grid to ugrid and save to NetCDF
     call ugrid%build_from_grid( lonlat_grid, UPSY%Arakawa_grid%a(), &
-      lambda_M = lambda_M, phi_M = phi_M, beta_stereo = beta_stereo, &
+      choice_projection = 'none', &
       xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax)
 
     filename = trim( output_dir) // '/ugrid_' // lonlat_grid_raw_name( 1:len_trim( lonlat_grid_raw_name)-3) // '.nc'
@@ -174,7 +168,7 @@ contains
 
     ! Set up the mesh from the file (includes calculating secondary geometry data and matrix operators)
     call open_existing_netcdf_file_for_reading( trim( test_mesh_filename), ncid)
-    call setup_mesh_from_file( test_mesh_filename, ncid, mesh)
+    call setup_mesh_from_file( test_mesh_filename, ncid, 'none', mesh)
     call close_netcdf_file( ncid)
 
     ! Check mesh self-consistency

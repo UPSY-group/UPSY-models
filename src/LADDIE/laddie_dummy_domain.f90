@@ -102,9 +102,9 @@ contains
     ymin = -50e3_dp
     ymax =  50e3_dp
 
-    call allocate_mesh_primary( mesh, name, 16, 18)
+    call allocate_mesh_primary( mesh, name, 16, 18, 'oblique_stereographic_Antarctica')
     call initialise_dummy_mesh_16( mesh, xmin, xmax, ymin, ymax)
-    call calc_all_secondary_mesh_data( mesh, C%lambda_M_ANT, C%phi_M_ANT, C%beta_stereo_ANT)
+    call calc_all_secondary_mesh_data( mesh)
     call calc_all_matrix_operators_mesh( mesh)
 
     ! Set up ice and bed geometry

@@ -29,17 +29,13 @@ CONTAINS
 ! ===== Subroutines =====
 ! =======================
 
-  SUBROUTINE calc_all_secondary_mesh_data( mesh, lambda_M, phi_M, beta_stereo, &
-    mask_active_a_tot, mask_active_b_tot)
+  SUBROUTINE calc_all_secondary_mesh_data( mesh, mask_active_a_tot, mask_active_b_tot)
     ! Calculate all secondary mesh data
 
     IMPLICIT NONE
 
     ! In/output variables:
     TYPE(type_mesh),                         INTENT(INOUT) :: mesh
-    REAL(dp),                                INTENT(IN   ) :: lambda_M     ! [degrees east]  Longitude of the pole of the oblique stereographic projection
-    REAL(dp),                                INTENT(IN   ) :: phi_M        ! [degrees north] Latitude  of the pole of the oblique stereographic projection
-    REAL(dp),                                INTENT(IN   ) :: beta_stereo  ! [degrees]       Standard parallel     of the oblique stereographic projection
     logical, dimension(mesh%nV),   optional, intent(in   ) :: mask_active_a_tot
     logical, dimension(mesh%nTri), optional, intent(in   ) :: mask_active_b_tot
 
@@ -61,7 +57,7 @@ CONTAINS
     CALL calc_triangle_areas(                   mesh)
     CALL calc_mesh_resolution(                  mesh)
     CALL calc_triangle_geometric_centres(       mesh)
-    CALL calc_lonlat(                           mesh, lambda_M, phi_M, beta_stereo)
+    CALL calc_lonlat(                           mesh)
     CALL initialise_scaled_vertical_coordinate( mesh)
     CALL setup_mesh_parallelisation(            mesh, mask_active_a_tot, mask_active_b_tot)
 
@@ -497,27 +493,17 @@ CONTAINS
 
   END SUBROUTINE calc_triangle_geometric_centres
 
-  SUBROUTINE calc_lonlat( mesh, lambda_M, phi_M, beta_stereo)
-   ! Use the inverse stereographic projection for the mesh model region to calculate
-   ! lon/lat-coordinates for all the vertices
+  subroutine calc_lonlat( mesh)
 
-    IMPLICIT NONE
+    ! In/output variables:
+    type(type_mesh), intent(inout) :: mesh
 
-    TYPE(type_mesh),               INTENT(INOUT)       :: mesh
-    REAL(dp),                      INTENT(IN)          :: lambda_M     ! [degrees east]  Longitude of the pole of the oblique stereographic projection
-    REAL(dp),                      INTENT(IN)          :: phi_M        ! [degrees north] Latitude  of the pole of the oblique stereographic projection
-    REAL(dp),                      INTENT(IN)          :: beta_stereo  ! [degrees]       Standard parallel     of the oblique stereographic projection
-
-    INTEGER                                            :: vi
-    CHARACTER(LEN=256), PARAMETER                      :: routine_name = 'calc_lonlat'
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'calc_lonlat'
+    integer                     :: vi
 
     ! Add routine to path
-    CALL init_routine( routine_name)
-
-    ! Metadata
-    mesh%lambda_M    = lambda_M
-    mesh%phi_M       = phi_M
-    mesh%beta_stereo = beta_stereo
+    call init_routine( routine_name)
 
     if (associated( mesh%lon)) call deallocate_dist_shared( mesh%lon, mesh%wlon)
     if (associated( mesh%lat)) call deallocate_dist_shared( mesh%lat, mesh%wlat)
@@ -525,17 +511,16 @@ CONTAINS
     call allocate_dist_shared( mesh%lat, mesh%wlat, [1, mesh%nV])
 
     if (par%node_primary) then
-
-    DO vi = 1, mesh%nV
-      CALL inverse_oblique_sg_projection( mesh%V( vi,1), mesh%V( vi,2), lambda_M, phi_M, beta_stereo, mesh%lon( vi), mesh%lat( vi))
-    END DO
-
+      do vi = 1, mesh%nV
+        mesh%lon( vi) = mesh%projection%lon( mesh%V( vi,1), mesh%V( vi,2))
+        mesh%lat( vi) = mesh%projection%lat( mesh%V( vi,1), mesh%V( vi,2))
+      end do
     end if
     call sync
 
     ! Finalise routine path
-    CALL finalise_routine( routine_name, n_extra_MPI_windows_expected = 2)
+    call finalise_routine( routine_name, n_extra_MPI_windows_expected = 2)
 
-  END SUBROUTINE calc_lonlat
+  end subroutine calc_lonlat
 
 END MODULE mesh_secondary

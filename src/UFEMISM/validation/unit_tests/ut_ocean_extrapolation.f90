@@ -64,9 +64,9 @@ subroutine unit_tests_ocean_extrapolation_main( test_name_parent)
   ymin = -50e3_dp
   ymax =  50e3_dp
 
-  call allocate_mesh_primary( mesh, name, 5, 4)
+  call allocate_mesh_primary( mesh, name, 5, 4, 'none')
   call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
-  call calc_all_secondary_mesh_data( mesh, C%lambda_M_ANT, C%phi_M_ANT, C%beta_stereo_ANT)
+  call calc_all_secondary_mesh_data( mesh)
   call calc_field_to_vector_form_translation_tables( mesh)
 
   ! Set up ice and bed geometry

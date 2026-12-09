@@ -481,8 +481,7 @@ contains
 
     ! Read the grid from the first listed input file
     call open_existing_netcdf_file_for_reading( self%filename, ncid)
-    call setup_xy_grid_from_file( self%filename, ncid, &
-      self%mesh%lambda_M, self%mesh%phi_M, self%mesh%beta_stereo, self%grid_raw)
+    call setup_xy_grid_from_file( self%filename, ncid, self%mesh%projection%name(), self%grid_raw)
     call close_netcdf_file( ncid)
 
     ! Calculate the remapping operator

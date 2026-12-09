@@ -74,14 +74,14 @@ contains
 
     ! Set up the mesh from the file (includes calculating secondary geometry data and matrix operators)
     call open_existing_netcdf_file_for_reading( trim(test_mesh_filename), ncid)
-    call setup_mesh_from_file( test_mesh_filename, ncid, mesh)
+    call setup_mesh_from_file( test_mesh_filename, ncid, 'none', mesh)
     call close_netcdf_file( ncid)
 
     ! Check mesh self-consistency
     call assert( mesh%is_self_consistent(), 'mesh is not self-consistent')
 
     call initialise_reference_geometry_raw_idealised( 'ANT', 'refgeo_for_bedrock_CDF', refgeo, &
-      'sinsin', dx_grid)
+      'sinsin', dx_grid, 'none')
     call allocate_ice_model( mesh, ice, 'ANT')
 
     C%choice_subgrid_grounded_fraction = 'bedrock_CDF'

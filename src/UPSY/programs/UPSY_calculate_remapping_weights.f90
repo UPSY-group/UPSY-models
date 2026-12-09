@@ -167,11 +167,6 @@ contains
     logical                     :: has_xy_grid, has_lonlat_grid, has_mesh
     integer                     :: ncid
 
-    ! DENK DROM
-    real(dp), parameter :: lambda_M = 0._dp
-    real(dp), parameter :: phi_M = 0._dp
-    real(dp), parameter :: beta_stereo = 0._dp
-
     ! Add routine to path
     call init_routine( routine_name)
 
@@ -186,13 +181,13 @@ contains
     if (has_lonlat_grid .and. has_mesh       ) call crash('file ' // trim( filename) // ' contains both a lon/lat-grid and a mesh')
 
     ! Read the grid from the file
+    call crash('need to fix projection in UPSY remapping program!')
     call open_existing_netcdf_file_for_reading( filename, ncid)
     if (has_xy_grid) then
       allocate( type_xy_grid :: grid)
       select type(xy_grid => grid)
       class is (type_xy_grid)
-        call crash('need to fix projection in UPSY remapping program!')
-        call setup_xy_grid_from_file( filename, ncid, lambda_M, phi_M, beta_stereo, xy_grid)
+        ! call setup_xy_grid_from_file( filename, ncid, choice_projection, xy_grid)
       end select
     elseif (has_lonlat_grid) then
       allocate( type_lonlat_grid :: grid)
@@ -204,7 +199,7 @@ contains
       allocate( type_mesh :: grid)
       select type(mesh => grid)
       class is (type_mesh)
-        call setup_mesh_from_file( filename, ncid, mesh)
+        ! call setup_mesh_from_file( filename, ncid, choice_projection, mesh)
       end select
     else
       call crash('could not find a valid grid in file ' // trim( filename))

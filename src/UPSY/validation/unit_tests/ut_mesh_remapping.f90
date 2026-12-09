@@ -81,9 +81,6 @@ contains
     real(dp)                       :: xmin, xmax, ymin, ymax, dx
     character(len=1024)            :: name
     type(type_xy_grid)             :: grid
-    real(dp), parameter            :: lambda_M    = 0._dp
-    real(dp), parameter            :: phi_M       = -90._dp
-    real(dp), parameter            :: beta_stereo = 71._dp
 
     ! Add routine to call stack
     call init_routine( routine_name)
@@ -98,7 +95,7 @@ contains
     ymin = 0._dp
     ymax = 10._dp * pi
     dx   = pi
-    call grid%setup( name, xmin, xmax, ymin, ymax, dx, lambda_M, phi_M, beta_stereo)
+    call grid%setup( name, xmin, xmax, ymin, ymax, dx, 'none')
 
     call test_trace_line_grid_start( test_name, grid)
     call test_trace_line_grid_a    ( test_name, grid)
@@ -141,10 +138,10 @@ contains
     alpha_min = 25._dp * pi / 180._dp
     res_max = pi / 20._dp
 
-    call allocate_mesh_primary( mesh, name, 100, 200)
+    call allocate_mesh_primary( mesh, name, 100, 200, 'none')
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
     call refine_mesh_uniform( mesh, res_max, alpha_min)
-    call calc_all_secondary_mesh_data( mesh, 0._dp, -90._dp, 71._dp)
+    call calc_all_secondary_mesh_data( mesh)
 
     ! Run unit tests on this mesh
     call test_trace_line_tri_start( test_name, mesh)
@@ -187,10 +184,10 @@ contains
     alpha_min = 25._dp * pi / 180._dp
     res_max = pi / 20._dp
 
-    call allocate_mesh_primary( mesh, name, 100, 200)
+    call allocate_mesh_primary( mesh, name, 100, 200, 'none')
     call initialise_dummy_mesh_5( mesh, xmin, xmax, ymin, ymax)
     call refine_mesh_uniform( mesh, res_max, alpha_min)
-    call calc_all_secondary_mesh_data( mesh, 0._dp, -90._dp, 71._dp)
+    call calc_all_secondary_mesh_data( mesh)
 
     ! Run unit tests on this mesh
     call test_trace_line_Vor_start( test_name, mesh)

@@ -295,7 +295,7 @@ contains
 
       ! Set up the grid from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_xy_grid_from_file( filename, ncid, mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, grid_from_file)
+      call setup_xy_grid_from_file( filename, ncid, mesh%projection%name(), grid_from_file)
       call close_netcdf_file( ncid)
 
       ! allocate memory for gridded data
@@ -303,7 +303,7 @@ contains
 
       ! Read gridded data
       call read_field_from_xy_file_dp_2D( filename, field_name_options, d_grid_vec_partial_from_file, &
-        mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, &
+        mesh%projection%name(), &
         time_to_read = time_to_read, extrapolate_fillvalues = extrapolate_fillvalues)
 
       ! Remap data
@@ -336,7 +336,7 @@ contains
 
       ! Set up the mesh from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_mesh_from_file( filename, ncid, mesh_from_file)
+      call setup_mesh_from_file( filename, ncid, mesh%projection%name(), mesh_from_file)
       call close_netcdf_file( ncid)
 
       ! allocate memory for gridded data
@@ -411,7 +411,7 @@ contains
 
       ! Set up the grid from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_xy_grid_from_file( filename, ncid, mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, grid_from_file)
+      call setup_xy_grid_from_file( filename, ncid, mesh%projection%name(), grid_from_file)
       call close_netcdf_file( ncid)
 
       ! allocate memory for gridded data
@@ -419,7 +419,7 @@ contains
 
       ! Read gridded data
       call read_field_from_xy_file_dp_2D( filename, field_name_options, d_grid_vec_partial_from_file, &
-        mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, &
+        mesh%projection%name(), &
         time_to_read = time_to_read, extrapolate_fillvalues = extrapolate_fillvalues)
 
       ! Remap data
@@ -436,7 +436,7 @@ contains
 
       ! Set up the mesh from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_mesh_from_file( filename, ncid, mesh_from_file)
+      call setup_mesh_from_file( filename, ncid, mesh%projection%name(), mesh_from_file)
       call close_netcdf_file( ncid)
 
       ! allocate memory for gridded data
@@ -515,7 +515,7 @@ contains
 
       ! Set up the grid from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_xy_grid_from_file( filename, ncid, mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, grid_from_file)
+      call setup_xy_grid_from_file( filename, ncid, mesh%projection%name(), grid_from_file)
       call close_netcdf_file( ncid)
 
       ! allocate memory for gridded data
@@ -523,7 +523,7 @@ contains
 
       ! Read gridded data
       call read_field_from_xy_file_dp_2D_monthly( filename, field_name_options, d_grid_vec_partial_from_file, &
-        mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, &
+        mesh%projection%name(), &
         time_to_read = time_to_read, extrapolate_fillvalues = extrapolate_fillvalues)
 
       ! Remap data
@@ -578,7 +578,7 @@ contains
 
       ! Set up the mesh from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_mesh_from_file( filename, ncid, mesh_from_file)
+      call setup_mesh_from_file( filename, ncid, mesh%projection%name(), mesh_from_file)
       call close_netcdf_file( ncid)
 
       ! allocate memory for gridded data
@@ -661,7 +661,7 @@ contains
 
       ! Set up the grid from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_xy_grid_from_file( filename, ncid, mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, grid_from_file)
+      call setup_xy_grid_from_file( filename, ncid, mesh%projection%name(), grid_from_file)
       call setup_zeta_from_file( filename, ncid, nzeta_loc, zeta_loc)
       call close_netcdf_file( ncid)
 
@@ -670,7 +670,7 @@ contains
 
       ! Read gridded data
       call read_field_from_xy_file_dp_3D( filename, field_name_options, d_grid_vec_partial_from_file, &
-        mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, &
+        mesh%projection%name(), &
         time_to_read = time_to_read, extrapolate_fillvalues = extrapolate_fillvalues)
 
       ! Remap data
@@ -704,7 +704,7 @@ contains
 
       ! Set up the mesh from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_mesh_from_file( filename, ncid, mesh_from_file)
+      call setup_mesh_from_file( filename, ncid, mesh%projection%name(), mesh_from_file)
       call setup_zeta_from_file( filename, ncid, nzeta_loc, zeta_loc)
       call close_netcdf_file( ncid)
 
@@ -798,7 +798,7 @@ contains
 
       ! Set up the grid from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_xy_grid_from_file( filename, ncid, mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, grid_from_file)
+      call setup_xy_grid_from_file( filename, ncid, mesh%projection%name(), grid_from_file)
       call setup_depth_from_file( filename, ncid, ndepth_loc, depth_loc)
       call close_netcdf_file( ncid)
 
@@ -807,7 +807,7 @@ contains
 
       ! Read gridded data
       call read_field_from_xy_file_dp_3D_ocean( filename, field_name_options, d_grid_vec_partial_from_file, &
-        mesh%lambda_M, mesh%phi_M, mesh%beta_stereo, &
+        mesh%projection%name(), &
         time_to_read = time_to_read, extrapolate_fillvalues = extrapolate_fillvalues)
 
       ! allocate memory for meshed data using all data layers
@@ -855,7 +855,7 @@ contains
 
       ! Set up the mesh from the file
       call open_existing_netcdf_file_for_reading( filename, ncid)
-      call setup_mesh_from_file( filename, ncid, mesh_from_file)
+      call setup_mesh_from_file( filename, ncid, mesh%projection%name(), mesh_from_file)
       call setup_depth_from_file( filename, ncid, ndepth_loc, depth_loc)
       call close_netcdf_file( ncid)
 

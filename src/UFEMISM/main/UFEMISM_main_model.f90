@@ -457,6 +457,7 @@ CONTAINS
     REAL(dp)                                                           :: dx_grid_smooth, dx_grid_output
     TYPE(type_global_forcing)                                          :: regional_forcing
     INTEGER                                                            :: i
+    character(len=:), allocatable                                      :: choice_projection
 
     ! Add routine to path
     CALL init_routine( routine_name)
@@ -471,12 +472,16 @@ CONTAINS
     region%name = region_name
     IF     (region%name == 'NAM') THEN
       region%long_name = 'North America'
+      choice_projection = C%choice_projection_NAM
     ELSEIF (region%name == 'EAS') THEN
       region%long_name = 'Eurasia'
+      choice_projection = C%choice_projection_EAS
     ELSEIF (region%name == 'GRL') THEN
       region%long_name = 'Greenland'
+      choice_projection = C%choice_projection_GRL
     ELSEIF (region%name == 'ANT') THEN
       region%long_name = 'Antarctica'
+      choice_projection = C%choice_projection_ANT
     ELSE
       CALL crash('unknown region "' // TRIM( region%name) // '"')
     END IF
@@ -497,7 +502,7 @@ CONTAINS
     ! ========================
 
     ! Set up the first model mesh
-    CALL setup_first_mesh( region)
+    CALL setup_first_mesh( region, choice_projection)
 
     ! Remap reference geometries from their raw input grids to the model mesh
     CALL initialise_reference_geometries_on_model_mesh( region%name, region%mesh, region%refgeo_init, region%refgeo_PD, region%refgeo_GIAeq)
@@ -521,7 +526,7 @@ CONTAINS
     ! Create the square smooth grid
     grid_name = 'square_grid_smooth_' // region%name
     call region%grid_smooth%setup( grid_name, region%mesh%xmin, region%mesh%xmax, region%mesh%ymin, region%mesh%ymax, dx_grid_smooth, &
-       region%mesh%lambda_M, region%mesh%phi_M, region%mesh%beta_stereo)
+       choice_projection)
 
     ! Set up a regional frocing data type so the regional models can run asynchronously
     regional_forcing = forcing
@@ -668,7 +673,7 @@ CONTAINS
     ! Create the square output grid
     grid_name = 'square_grid_output_' // region%name
     call region%output_grid%setup( grid_name, region%mesh%xmin, region%mesh%xmax, region%mesh%ymin, region%mesh%ymax, dx_grid_output, &
-       region%mesh%lambda_M, region%mesh%phi_M, region%mesh%beta_stereo)
+      choice_projection)
 
     ! Create the main regional output files
     CALL create_main_regional_output_file_mesh( region)
@@ -676,7 +681,7 @@ CONTAINS
     CALL create_ISMIP_regional_output_files( region)
 
     ! Create the main regional output files for the regions of interest
-    CALL setup_ROI_grids_and_output_files( region)
+    CALL setup_ROI_grids_and_output_files( region, choice_projection)
 
     ! Create the restart files for all the model components
     CALL create_restart_files_ice_model   ( region%mesh, region%ice, region%ice%momentum_balance_solver)
@@ -728,13 +733,14 @@ CONTAINS
 
   END SUBROUTINE initialise_model_region
 
-  SUBROUTINE setup_first_mesh( region)
+  SUBROUTINE setup_first_mesh( region, choice_projection)
     ! Set up the first model mesh
 
     IMPLICIT NONE
 
     ! In/output variables:
-    TYPE(type_model_region),                             INTENT(INOUT) :: region
+    TYPE(type_model_region), INTENT(INOUT) :: region
+    character(len=*),        intent(in   ) :: choice_projection
 
     ! Local variables:
     CHARACTER(LEN=256), PARAMETER                                      :: routine_name = 'setup_first_mesh'
@@ -769,10 +775,10 @@ CONTAINS
     ! Calculate a new mesh based on the initial ice-sheet geometry, or read an existing mesh from a file
     IF     (choice_initial_mesh == 'calc_from_initial_geometry') THEN
       region%time_mesh_was_created = C%start_time_of_run
-      CALL setup_first_mesh_from_initial_geometry( mesh_name, region)
+      CALL setup_first_mesh_from_initial_geometry( mesh_name, region, choice_projection)
     ELSEIF (choice_initial_mesh == 'read_from_file') THEN
       region%time_mesh_was_created = C%start_time_of_run - 2._dp * C%dt_mesh_update_min ! So that we allow a mesh update right at the start
-      CALL setup_first_mesh_from_file( mesh_name, region)
+      CALL setup_first_mesh_from_file( mesh_name, region, choice_projection)
     ELSE
       CALL crash('unknown choice_initial_mesh "' // TRIM( choice_initial_mesh) // '"!')
     END IF
@@ -785,19 +791,19 @@ CONTAINS
 
   END SUBROUTINE setup_first_mesh
 
-  SUBROUTINE setup_first_mesh_from_initial_geometry( mesh_name, region)
+  SUBROUTINE setup_first_mesh_from_initial_geometry( mesh_name, region, choice_projection)
     ! Set up the first model mesh based on the initial ice-sheet geometry
 
     IMPLICIT NONE
 
     ! In/output variables:
-    CHARACTER(LEN=256),                                  INTENT(IN)    :: mesh_name
-    TYPE(type_model_region),                             INTENT(INOUT) :: region
+    CHARACTER(LEN=256),      INTENT(IN)    :: mesh_name
+    TYPE(type_model_region), INTENT(INOUT) :: region
+    character(len=*),        intent(in   ) :: choice_projection
 
     ! Local variables:
     CHARACTER(LEN=256), PARAMETER                                      :: routine_name = 'setup_first_mesh_from_initial_geometry'
     REAL(dp)                                                           :: xmin, xmax, ymin, ymax
-    REAL(dp)                                                           :: lambda_M, phi_M, beta_stereo
 
     ! Add routine to path
     CALL init_routine( routine_name)
@@ -811,33 +817,21 @@ CONTAINS
       xmax        = C%xmax_NAM
       ymin        = C%ymin_NAM
       ymax        = C%ymax_NAM
-      lambda_M    = C%lambda_M_NAM
-      phi_M       = C%phi_M_NAM
-      beta_stereo = C%beta_stereo_NAM
     ELSEIF (region%name == 'EAS') THEN
       xmin        = C%xmin_EAS
       xmax        = C%xmax_EAS
       ymin        = C%ymin_EAS
       ymax        = C%ymax_EAS
-      lambda_M    = C%lambda_M_EAS
-      phi_M       = C%phi_M_EAS
-      beta_stereo = C%beta_stereo_EAS
     ELSEIF (region%name == 'GRL') THEN
       xmin        = C%xmin_GRL
       xmax        = C%xmax_GRL
       ymin        = C%ymin_GRL
       ymax        = C%ymax_GRL
-      lambda_M    = C%lambda_M_GRL
-      phi_M       = C%phi_M_GRL
-      beta_stereo = C%beta_stereo_GRL
     ELSEIF (region%name == 'ANT') THEN
       xmin        = C%xmin_ANT
       xmax        = C%xmax_ANT
       ymin        = C%ymin_ANT
       ymax        = C%ymax_ANT
-      lambda_M    = C%lambda_M_ANT
-      phi_M       = C%phi_M_ANT
-      beta_stereo = C%beta_stereo_ANT
     ELSE
       CALL crash('unknown region name "' // TRIM( region%name) // '"!')
     END IF
@@ -856,7 +850,7 @@ CONTAINS
         region%refgeo_init%Hb_grid_raw, &
         region%refgeo_init%Hs_grid_raw, &
         region%refgeo_init%SL_grid_raw, &
-        xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+        xmin, xmax, ymin, ymax, choice_projection, &
         region%mesh)
 
     ELSEIF (ALLOCATED( region%refgeo_init%mesh_raw%V)) THEN
@@ -872,7 +866,7 @@ CONTAINS
         region%refgeo_init%Hb_mesh_raw, &
         region%refgeo_init%Hs_mesh_raw, &
         region%refgeo_init%SL_mesh_raw, &
-        xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+        xmin, xmax, ymin, ymax, choice_projection, &
         region%mesh)
 
     ELSE
@@ -884,19 +878,19 @@ CONTAINS
 
   END SUBROUTINE setup_first_mesh_from_initial_geometry
 
-  SUBROUTINE setup_first_mesh_from_file( mesh_name, region)
+  SUBROUTINE setup_first_mesh_from_file( mesh_name, region, choice_projection)
     ! Set up the first model mesh from an external NetCDF file
 
     IMPLICIT NONE
 
     ! In/output variables:
-    CHARACTER(LEN=256),                                  INTENT(IN)    :: mesh_name
-    TYPE(type_model_region),                             INTENT(INOUT) :: region
+    CHARACTER(LEN=256),      INTENT(IN)    :: mesh_name
+    TYPE(type_model_region), INTENT(INOUT) :: region
+    character(len=*),        intent(in   ) :: choice_projection
 
     ! Local variables:
     CHARACTER(LEN=256), PARAMETER                                      :: routine_name = 'setup_first_mesh'
     REAL(dp)                                                           :: xmin, xmax, ymin, ymax
-    REAL(dp)                                                           :: lambda_M, phi_M, beta_stereo
     CHARACTER(LEN=256)                                                 :: filename_initial_mesh
     INTEGER                                                            :: ncid
 
@@ -909,33 +903,21 @@ CONTAINS
       xmax        = C%xmax_NAM
       ymin        = C%ymin_NAM
       ymax        = C%ymax_NAM
-      lambda_M    = C%lambda_M_NAM
-      phi_M       = C%phi_M_NAM
-      beta_stereo = C%beta_stereo_NAM
     ELSEIF (region%name == 'EAS') THEN
       xmin        = C%xmin_EAS
       xmax        = C%xmax_EAS
       ymin        = C%ymin_EAS
       ymax        = C%ymax_EAS
-      lambda_M    = C%lambda_M_EAS
-      phi_M       = C%phi_M_EAS
-      beta_stereo = C%beta_stereo_EAS
     ELSEIF (region%name == 'GRL') THEN
       xmin        = C%xmin_GRL
       xmax        = C%xmax_GRL
       ymin        = C%ymin_GRL
       ymax        = C%ymax_GRL
-      lambda_M    = C%lambda_M_GRL
-      phi_M       = C%phi_M_GRL
-      beta_stereo = C%beta_stereo_GRL
     ELSEIF (region%name == 'ANT') THEN
       xmin        = C%xmin_ANT
       xmax        = C%xmax_ANT
       ymin        = C%ymin_ANT
       ymax        = C%ymax_ANT
-      lambda_M    = C%lambda_M_ANT
-      phi_M       = C%phi_M_ANT
-      beta_stereo = C%beta_stereo_ANT
     ELSE
       CALL crash('unknown region name "' // TRIM( region%name) // '"!')
     END IF
@@ -970,7 +952,7 @@ CONTAINS
 
     ! Read the mesh from the NetCDF file
     CALL open_existing_netcdf_file_for_reading( filename_initial_mesh, ncid)
-    CALL setup_mesh_from_file(                  filename_initial_mesh, ncid, region%mesh)
+    CALL setup_mesh_from_file(                  filename_initial_mesh, ncid, choice_projection, region%mesh)
     CALL close_netcdf_file(                                            ncid)
 
     ! Give the mesh a nice name
@@ -981,23 +963,21 @@ CONTAINS
     IF (region%mesh%xmax        /= xmax       ) CALL crash('expected xmax        = {dp_01}, found {dp_02}', dp_01 = xmax       , dp_02 = region%mesh%xmax       )
     IF (region%mesh%ymin        /= ymin       ) CALL crash('expected ymin        = {dp_01}, found {dp_02}', dp_01 = ymin       , dp_02 = region%mesh%ymin       )
     IF (region%mesh%ymax        /= ymax       ) CALL crash('expected ymax        = {dp_01}, found {dp_02}', dp_01 = ymax       , dp_02 = region%mesh%ymax       )
-    IF (region%mesh%lambda_M    /= lambda_M   ) CALL crash('expected lambda_M    = {dp_01}, found {dp_02}', dp_01 = lambda_M   , dp_02 = region%mesh%lambda_M   )
-    IF (region%mesh%phi_M       /= phi_M      ) CALL crash('expected phi_M       = {dp_01}, found {dp_02}', dp_01 = phi_M      , dp_02 = region%mesh%phi_M      )
-    IF (region%mesh%beta_stereo /= beta_stereo) CALL crash('expected beta_stereo = {dp_01}, found {dp_02}', dp_01 = beta_stereo, dp_02 = region%mesh%beta_stereo)
 
     ! Finalise routine path
     CALL finalise_routine( routine_name)
 
   END SUBROUTINE setup_first_mesh_from_file
 
-  SUBROUTINE setup_ROI_grids_and_output_files( region)
+  SUBROUTINE setup_ROI_grids_and_output_files( region, choice_projection)
     ! Set up the (high-resolution) square grids and output files
     ! for this model region's Regions of Interest
 
     IMPLICIT NONE
 
     ! In/output variables:
-    TYPE(type_model_region),        INTENT(INOUT) :: region
+    TYPE(type_model_region), INTENT(INOUT) :: region
+    character(len=*),        intent(in   ) :: choice_projection
 
     ! Local variables:
     CHARACTER(LEN=256), PARAMETER                 :: routine_name = 'setup_ROI_grids_and_output_files'
@@ -1186,7 +1166,7 @@ CONTAINS
       ! Set up a square grid for this region of interest
       grid_name = 'square_grid_output_' // region%name // '_ROI_' // TRIM( name_ROI)
       call region%output_grids_ROI( region%nROI)%setup( grid_name, xmin, xmax, ymin, ymax, dx_ROI, &
-        region%mesh%lambda_M, region%mesh%phi_M, region%mesh%beta_stereo)
+        choice_projection)
 
       ! Create an output file for this region of interest
       region%output_filenames_grid_ROI( region%nROI) = TRIM( C%output_dir) // 'main_output_' // region%name // '_grid_ROI_' // TRIM( name_ROI) // '.nc'
@@ -1226,7 +1206,6 @@ CONTAINS
     ! Local variables:
     CHARACTER(LEN=256), PARAMETER                                      :: routine_name = 'update_mesh'
     REAL(dp)                                                           :: xmin, xmax, ymin, ymax
-    REAL(dp)                                                           :: lambda_M, phi_M, beta_stereo
     INTEGER                                                            :: n_old, stat, n_new
     character(len=:), allocatable                                      :: n_new_str
     CHARACTER(LEN=256)                                                 :: new_mesh_name
@@ -1251,33 +1230,21 @@ CONTAINS
       xmax        = C%xmax_NAM
       ymin        = C%ymin_NAM
       ymax        = C%ymax_NAM
-      lambda_M    = C%lambda_M_NAM
-      phi_M       = C%phi_M_NAM
-      beta_stereo = C%beta_stereo_NAM
     ELSEIF (region%name == 'EAS') THEN
       xmin        = C%xmin_EAS
       xmax        = C%xmax_EAS
       ymin        = C%ymin_EAS
       ymax        = C%ymax_EAS
-      lambda_M    = C%lambda_M_EAS
-      phi_M       = C%phi_M_EAS
-      beta_stereo = C%beta_stereo_EAS
     ELSEIF (region%name == 'GRL') THEN
       xmin        = C%xmin_GRL
       xmax        = C%xmax_GRL
       ymin        = C%ymin_GRL
       ymax        = C%ymax_GRL
-      lambda_M    = C%lambda_M_GRL
-      phi_M       = C%phi_M_GRL
-      beta_stereo = C%beta_stereo_GRL
     ELSEIF (region%name == 'ANT') THEN
       xmin        = C%xmin_ANT
       xmax        = C%xmax_ANT
       ymin        = C%ymin_ANT
       ymax        = C%ymax_ANT
-      lambda_M    = C%lambda_M_ANT
-      phi_M       = C%phi_M_ANT
-      beta_stereo = C%beta_stereo_ANT
     ELSE
       CALL crash('unknown region name "' // TRIM( region%name) // '"!')
     END IF
@@ -1297,7 +1264,7 @@ CONTAINS
       region%ice%geom%Hb( region%mesh%vi1:region%mesh%vi2), &
       region%ice%geom%Hs( region%mesh%vi1:region%mesh%vi2), &
       region%ice%geom%SL( region%mesh%vi1:region%mesh%vi2), &
-      xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, &
+      xmin, xmax, ymin, ymax, region%mesh%projection%name(), &
       mesh_new)
 
     ! Write the mesh creation success message to the terminal

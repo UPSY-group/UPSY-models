@@ -66,6 +66,7 @@ module model_configuration_type_and_namelist
   ! =========================
 
     ! North America
+    character(len=1024) :: choice_projection_NAM_config                 = 'oblique_stereographic_NorthAmerica'
     real(dp)            :: lambda_M_NAM_config                          = 265._dp                          ! [degrees east]  [default: 265.0]   Longitude of the pole of the stereographic projection for the North America domain
     real(dp)            :: phi_M_NAM_config                             =  62._dp                          ! [degrees north] [default:  62.0]   Latitude  of the pole of the stereographic projection for the North America domain
     real(dp)            :: beta_stereo_NAM_config                       =  71._dp                          ! [degrees]       [default:  71.0]   Standard parallel     of the stereographic projection for the North America domain
@@ -75,6 +76,7 @@ module model_configuration_type_and_namelist
     real(dp)            :: ymax_NAM_config                              =  2400000._dp                     ! [m]             [default:  2400E3] Northern boundary     of the North America domain
 
     ! Eurasia
+    character(len=1024) :: choice_projection_EAS_config                 = 'oblique_stereographic_Eurasia'
     real(dp)            :: lambda_M_EAS_config                          = 40._dp                           ! [degrees east]  [default:  40.0]   Longitude of the pole of the stereographic projection for the Eurasia domain
     real(dp)            :: phi_M_EAS_config                             = 70._dp                           ! [degrees north] [default:  70.0]   Latitude  of the pole of the stereographic projection for the Eurasia domain
     real(dp)            :: beta_stereo_EAS_config                       = 71._dp                           ! [degrees]       [default:  71.0]   Standard parallel     of the stereographic projection for the Eurasia domain
@@ -84,6 +86,7 @@ module model_configuration_type_and_namelist
     real(dp)            :: ymax_EAS_config                              =  2080000._dp                     ! [m]             [default:  2080E3] Northern boundary     of the Eurasia domain
 
     ! Greenland
+    character(len=1024) :: choice_projection_GRL_config                 = 'oblique_stereographic_Greenland'
     real(dp)            :: lambda_M_GRL_config                          = -45._dp                          ! [degrees east]  [default: -45.0]   Longitude of the pole of the stereographic projection for the Greenland domain
     real(dp)            :: phi_M_GRL_config                             = 90._dp                           ! [degrees north] [default:  90.0]   Latitude  of the pole of the stereographic projection for the Greenland domain
     real(dp)            :: beta_stereo_GRL_config                       = 70._dp                           ! [degrees]       [default:  70.0]   Standard parallel     of the stereographic projection for the Greenland domain
@@ -93,6 +96,7 @@ module model_configuration_type_and_namelist
     real(dp)            :: ymax_GRL_config                              =  -570000._dp                     ! [m]             [default:  -570E3] Northern boundary     of the Greenland domain [m]
 
     ! Antarctica
+    character(len=1024) :: choice_projection_ANT_config                 = 'oblique_stereographic_Antarctica'
     real(dp)            :: lambda_M_ANT_config                          = 0._dp                            ! [degrees east]  [default:   0.0]   Longitude of the pole of the stereographic projection for the Antarctica domain
     real(dp)            :: phi_M_ANT_config                             = -90._dp                          ! [degrees north] [default: -90.0]   Latitude  of the pole of the stereographic projection for the Antarctica domain
     real(dp)            :: beta_stereo_ANT_config                       = 71._dp                           ! [degrees]       [default:  71.0]   Standard parallel     of the stereographic projection for the Antarctica domain
@@ -1356,6 +1360,7 @@ module model_configuration_type_and_namelist
   ! =========================
 
     ! North America
+    character(len=1024) :: choice_projection_NAM
     real(dp)            :: lambda_M_NAM
     real(dp)            :: phi_M_NAM
     real(dp)            :: beta_stereo_NAM
@@ -1365,6 +1370,7 @@ module model_configuration_type_and_namelist
     real(dp)            :: ymax_NAM
 
     ! Eurasia
+    character(len=1024) :: choice_projection_EAS
     real(dp)            :: lambda_M_EAS
     real(dp)            :: phi_M_EAS
     real(dp)            :: beta_stereo_EAS
@@ -1374,6 +1380,7 @@ module model_configuration_type_and_namelist
     real(dp)            :: ymax_EAS
 
     ! Greenland
+    character(len=1024) :: choice_projection_GRL
     real(dp)            :: lambda_M_GRL
     real(dp)            :: phi_M_GRL
     real(dp)            :: beta_stereo_GRL
@@ -1383,6 +1390,7 @@ module model_configuration_type_and_namelist
     real(dp)            :: ymax_GRL
 
     ! Antarctica
+    character(len=1024) :: choice_projection_ANT
     real(dp)            :: lambda_M_ANT
     real(dp)            :: phi_M_ANT
     real(dp)            :: beta_stereo_ANT
@@ -2644,6 +2652,7 @@ contains
       do_EAS_config                                               , &
       do_GRL_config                                               , &
       do_ANT_config                                               , &
+      choice_projection_NAM_config                                , &
       lambda_M_NAM_config                                         , &
       phi_M_NAM_config                                            , &
       beta_stereo_NAM_config                                      , &
@@ -2651,6 +2660,7 @@ contains
       xmax_NAM_config                                             , &
       ymin_NAM_config                                             , &
       ymax_NAM_config                                             , &
+      choice_projection_EAS_config                                , &
       lambda_M_EAS_config                                         , &
       phi_M_EAS_config                                            , &
       beta_stereo_EAS_config                                      , &
@@ -2658,6 +2668,7 @@ contains
       xmax_EAS_config                                             , &
       ymin_EAS_config                                             , &
       ymax_EAS_config                                             , &
+      choice_projection_GRL_config                                , &
       lambda_M_GRL_config                                         , &
       phi_M_GRL_config                                            , &
       beta_stereo_GRL_config                                      , &
@@ -2665,6 +2676,7 @@ contains
       xmax_GRL_config                                             , &
       ymin_GRL_config                                             , &
       ymax_GRL_config                                             , &
+      choice_projection_ANT_config                                , &
       lambda_M_ANT_config                                         , &
       phi_M_ANT_config                                            , &
       beta_stereo_ANT_config                                      , &
@@ -3556,6 +3568,7 @@ contains
     ! =========================
 
     ! North America
+    C%choice_projection_NAM                                  = choice_projection_NAM_config
     C%lambda_M_NAM                                           = lambda_M_NAM_config
     C%phi_M_NAM                                              = phi_M_NAM_config
     C%beta_stereo_NAM                                        = beta_stereo_NAM_config
@@ -3565,6 +3578,7 @@ contains
     C%ymax_NAM                                               = ymax_NAM_config
 
     ! Eurasia
+    C%choice_projection_EAS                                  = choice_projection_EAS_config
     C%lambda_M_EAS                                           = lambda_M_EAS_config
     C%phi_M_EAS                                              = phi_M_EAS_config
     C%beta_stereo_EAS                                        = beta_stereo_EAS_config
@@ -3574,6 +3588,7 @@ contains
     C%ymax_EAS                                               = ymax_EAS_config
 
     ! Greenland
+    C%choice_projection_GRL                                  = choice_projection_GRL_config
     C%lambda_M_GRL                                           = lambda_M_GRL_config
     C%phi_M_GRL                                              = phi_M_GRL_config
     C%beta_stereo_GRL                                        = beta_stereo_GRL_config
@@ -3583,6 +3598,7 @@ contains
     C%ymax_GRL                                               = ymax_GRL_config
 
     ! Antarctica
+    C%choice_projection_ANT                                  = choice_projection_ANT_config
     C%lambda_M_ANT                                           = lambda_M_ANT_config
     C%phi_M_ANT                                              = phi_M_ANT_config
     C%beta_stereo_ANT                                        = beta_stereo_ANT_config

@@ -20,7 +20,7 @@ module mesh_creation_main
 contains
 
   subroutine create_mesh_from_gridded_geometry( region_name, name, &
-    grid, Hi, Hb, Hs, SL, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, mesh)
+    grid, Hi, Hb, Hs, SL, xmin, xmax, ymin, ymax, choice_projection, mesh)
     !, Create a mesh from an ice geometry defined on a grid
 
     ! In/output variables:
@@ -29,7 +29,7 @@ contains
     type(type_xy_grid),         intent(in   ) :: grid
     real(dp), dimension(:    ), intent(in   ) :: Hi, Hb, Hs, SL
     real(dp),                   intent(in   ) :: xmin, xmax, ymin, ymax
-    real(dp),                   intent(in   ) :: lambda_M, phi_M, beta_stereo
+    character(len=*),           intent(in   ) :: choice_projection
     type(type_mesh),            intent(  out) :: mesh
 
     ! Local variables:
@@ -51,14 +51,15 @@ contains
     ! Create a mesh from the reduced ice geometry
     call create_mesh_from_reduced_geometry( region_name, name, poly_mult_sheet, poly_mult_shelf, &
       p_line_grounding_line, p_line_calving_front, p_line_ice_front, p_line_coastline, &
-      xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, mesh)
+      xmin, xmax, ymin, ymax, choice_projection, mesh)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine create_mesh_from_gridded_geometry
 
-  subroutine create_mesh_from_meshed_geometry( region_name, name, mesh_src, Hi, Hb, Hs, SL, xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, mesh)
+  subroutine create_mesh_from_meshed_geometry( region_name, name, mesh_src, Hi, Hb, Hs, SL, &
+    xmin, xmax, ymin, ymax, choice_projection, mesh)
     !< Create a mesh from an ice geometry defined on a mesh
 
     ! In/output variables:
@@ -67,7 +68,7 @@ contains
     type(type_mesh),            intent(in   ) :: mesh_src
     real(dp), dimension(:    ), intent(in   ) :: Hi, Hb, Hs, SL
     real(dp),                   intent(in   ) :: xmin, xmax, ymin, ymax
-    real(dp),                   intent(in   ) :: lambda_M, phi_M, beta_stereo
+    character(len=*),           intent(in   ) :: choice_projection
     type(type_mesh),            intent(  out) :: mesh
 
     ! Local variables:
@@ -89,7 +90,7 @@ contains
     ! Create a mesh from the reduced ice geometry
     call create_mesh_from_reduced_geometry( region_name, name, poly_mult_sheet, poly_mult_shelf, &
       p_line_grounding_line, p_line_calving_front, p_line_ice_front, p_line_coastline, &
-      xmin, xmax, ymin, ymax, lambda_M, phi_M, beta_stereo, mesh)
+      xmin, xmax, ymin, ymax, choice_projection, mesh)
 
     ! Finalise routine path
     call finalise_routine( routine_name, n_extra_MPI_windows_expected = 88)

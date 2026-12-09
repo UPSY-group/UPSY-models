@@ -1,21 +1,22 @@
 submodule( ugrid_basic) build_from_lonlat_grid_mod
 
+use projections_main, only: projections, atype_projection
+
 contains
 
   subroutine build_from_lonlat_grid( ugrid, lonlat_grid, lonlat_grid_Arakawa_grid, &
-    lambda_M, phi_M, beta_stereo, xmin, xmax, ymin, ymax)
+    choice_projection, xmin, xmax, ymin, ymax)
 
     ! In/output variables:
-    type(type_ugrid),        intent(inout) :: ugrid
-    type(type_lonlat_grid),  intent(in   ) :: lonlat_grid
-    type(type_Arakawa_grid), intent(in   ) :: lonlat_grid_Arakawa_grid
-    real(dp), optional,      intent(in   ) :: lambda_M
-    real(dp), optional,      intent(in   ) :: phi_M
-    real(dp), optional,      intent(in   ) :: beta_stereo
-    real(dp), optional,      intent(in   ) :: xmin, xmax, ymin, ymax
+    type(type_ugrid),           intent(inout) :: ugrid
+    type(type_lonlat_grid),     intent(in   ) :: lonlat_grid
+    type(type_Arakawa_grid),    intent(in   ) :: lonlat_grid_Arakawa_grid
+    character(len=*), optional, intent(in   ) :: choice_projection
+    real(dp),         optional, intent(in   ) :: xmin, xmax, ymin, ymax
 
     ! Local variables:
     character(len=*), parameter          :: routine_name = 'build_from_lonlat_grid'
+    class(atype_projection), allocatable :: projection
     logical, dimension(:,:), allocatable :: is_in_bounding_box
     logical                              :: contains_south_pole
     logical                              :: contains_north_pole
@@ -29,7 +30,7 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    call check_nonoptional_optionals( lambda_M, phi_M, beta_stereo, xmin, xmax, ymin, ymax)
+    call check_nonoptional_optionals( choice_projection, xmin, xmax, ymin, ymax)
 
     if (.not. lonlat_grid_Arakawa_grid == Arakawa_grid%a()) &
       call crash('only defined for Arakawa a grid')
@@ -42,8 +43,11 @@ contains
 
     ugrid%tol_dist = 1._dp
 
+    ! Projection
+    projection = projections%create_from_str( choice_projection)
+
     call mark_cells_intersecting_bounding_box( lonlat_grid, &
-      lambda_M, phi_M, beta_stereo, xmin, xmax, ymin, ymax, is_in_bounding_box, &
+      projection, xmin, xmax, ymin, ymax, is_in_bounding_box, &
       contains_south_pole, contains_north_pole)
 
     call calc_grid_to_face_node_index_translation_tables( ugrid, lonlat_grid, &
@@ -52,7 +56,7 @@ contains
       node_index_south_pole, node_index_north_pole)
 
     call calc_face_node_coordinates( ugrid, lonlat_grid, &
-      lambda_M, phi_M, beta_stereo, face_index_to_agrid, node_index_to_bgrid, &
+      projection, face_index_to_agrid, node_index_to_bgrid, &
       node_index_south_pole, node_index_north_pole)
 
     call calc_face_node_connectivity( ugrid, lonlat_grid, face_index_to_agrid, bgrid_to_node_index)
@@ -66,13 +70,11 @@ contains
 
   end subroutine build_from_lonlat_grid
 
-  subroutine check_nonoptional_optionals( lambda_M, phi_M, beta_stereo, xmin, xmax, ymin, ymax)
+  subroutine check_nonoptional_optionals( choice_projection, xmin, xmax, ymin, ymax)
 
     ! In/output variables:
-    real(dp), optional, intent(in   ) :: lambda_M
-    real(dp), optional, intent(in   ) :: phi_M
-    real(dp), optional, intent(in   ) :: beta_stereo
-    real(dp), optional, intent(in   ) :: xmin, xmax, ymin, ymax
+    character(len=*), optional, intent(in) :: choice_projection
+    real(dp),         optional, intent(in) :: xmin, xmax, ymin, ymax
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'check_nonoptional_optionals'
@@ -80,13 +82,11 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    if (.not. present( lambda_M   )) call crash('needs argument lambda_M')
-    if (.not. present( phi_M      )) call crash('needs argument phi_M')
-    if (.not. present( beta_stereo)) call crash('needs argument beta_stereo')
-    if (.not. present( xmin       )) call crash('needs argument xmin')
-    if (.not. present( xmax       )) call crash('needs argument xmax')
-    if (.not. present( ymin       )) call crash('needs argument ymin')
-    if (.not. present( ymax       )) call crash('needs argument ymax')
+    if (.not. present( choice_projection)) call crash('needs argument choice_projection')
+    if (.not. present( xmin             )) call crash('needs argument xmin')
+    if (.not. present( xmax             )) call crash('needs argument xmax')
+    if (.not. present( ymin             )) call crash('needs argument ymin')
+    if (.not. present( ymax             )) call crash('needs argument ymax')
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -94,15 +94,13 @@ contains
   end subroutine check_nonoptional_optionals
 
   subroutine mark_cells_intersecting_bounding_box( lonlat_grid, &
-    lambda_M, phi_M, beta_stereo, xmin, xmax, ymin, ymax, is_in_bounding_box, &
+    projection, xmin, xmax, ymin, ymax, is_in_bounding_box, &
     contains_south_pole, contains_north_pole)
     ! Mark all lon/lat cells that intersect the x/y bounding box
 
     ! In/output variables:
     type(type_lonlat_grid),               intent(in   ) :: lonlat_grid
-    real(dp), optional,                   intent(in   ) :: lambda_M
-    real(dp), optional,                   intent(in   ) :: phi_M
-    real(dp), optional,                   intent(in   ) :: beta_stereo
+    class(atype_projection),              intent(in   ) :: projection
     real(dp), optional,                   intent(in   ) :: xmin, xmax, ymin, ymax
     logical, dimension(:,:), allocatable, intent(  out) :: is_in_bounding_box
     logical,                              intent(  out) :: contains_south_pole
@@ -129,10 +127,14 @@ contains
       lat1 = min( 180._dp, max( -180._dp, lonlat_grid%lat( j) - lonlat_grid%dlat / 2._dp ))
       lat2 = min( 180._dp, max( -180._dp, lonlat_grid%lat( j) + lonlat_grid%dlat / 2._dp ))
 
-      call oblique_sg_projection( lon1, lat1, lambda_M, phi_M, beta_stereo, x1, y1)
-      call oblique_sg_projection( lon1, lat2, lambda_M, phi_M, beta_stereo, x2, y2)
-      call oblique_sg_projection( lon2, lat1, lambda_M, phi_M, beta_stereo, x3, y3)
-      call oblique_sg_projection( lon2, lat2, lambda_M, phi_M, beta_stereo, x4, y4)
+      x1 = projection%x( lon1, lat1)
+      y1 = projection%y( lon1, lat1)
+      x2 = projection%x( lon1, lat2)
+      y2 = projection%y( lon1, lat2)
+      x3 = projection%x( lon2, lat1)
+      y3 = projection%y( lon2, lat1)
+      x4 = projection%x( lon2, lat2)
+      y4 = projection%y( lon2, lat2)
 
       is_in_bounding_box( i,j) = &
         (x1 >= xmin .and. x1 <= xmax .and. y1 >= ymin .and. y1 <= ymax) .or. &
@@ -144,11 +146,13 @@ contains
     end do
 
     ! Check if the bounding box contains the south pole
-    call oblique_sg_projection( 0._dp, -90._dp, lambda_M, phi_M, beta_stereo, x, y)
+    x = projection%x( 0._dp, -90._dp)
+    y = projection%y( 0._dp, -90._dp)
     contains_south_pole = (x >= xmin .and. x <= xmax .and. y >= ymin .and. y <= ymax)
 
     ! Check if the bounding box contains the north pole
-    call oblique_sg_projection( 0._dp, 90._dp, lambda_M, phi_M, beta_stereo, x, y)
+    x = projection%x( 0._dp, 90._dp)
+    y = projection%y( 0._dp, 90._dp)
     contains_north_pole = (x >= xmin .and. x <= xmax .and. y >= ymin .and. y <= ymax)
 
     ! Safety
@@ -282,15 +286,13 @@ contains
   end subroutine calc_grid_to_face_node_index_translation_tables
 
   subroutine calc_face_node_coordinates( ugrid, lonlat_grid, &
-    lambda_M, phi_M, beta_stereo, face_index_to_agrid, node_index_to_bgrid, &
+    projection, face_index_to_agrid, node_index_to_bgrid, &
     node_index_south_pole, node_index_north_pole)
 
     ! In/output variables:
     type(type_ugrid),        intent(inout) :: ugrid
     type(type_lonlat_grid),  intent(in   ) :: lonlat_grid
-    real(dp),                intent(in   ) :: lambda_M
-    real(dp),                intent(in   ) :: phi_M
-    real(dp),                intent(in   ) :: beta_stereo
+    class(atype_projection), intent(in   ) :: projection
     integer, dimension(:,:), intent(in   ) :: face_index_to_agrid
     integer, dimension(:,:), intent(in   ) :: node_index_to_bgrid
     integer,                 intent(in   ) :: node_index_south_pole
@@ -322,7 +324,8 @@ contains
           lat = lonlat_grid%lat( jj) - lonlat_grid%dlat / 2._dp
         end if
 
-        call oblique_sg_projection( lon, lat, lambda_M, phi_M, beta_stereo, x, y)
+        x = projection%x( lon, lat)
+        y = projection%y( lon, lat)
         ugrid%node_coordinates( ni,:) = [x,y]
 
       end do
@@ -340,7 +343,8 @@ contains
         lon = lonlat_grid%lon( i)
         lat = lonlat_grid%lat( j)
 
-        call oblique_sg_projection( lon, lat, lambda_M, phi_M, beta_stereo, x, y)
+        x = projection%x( lon, lat)
+        y = projection%y( lon, lat)
         ugrid%face_coordinates( fi,:) = [x,y]
 
       end do

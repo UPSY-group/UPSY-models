@@ -85,7 +85,7 @@ contains
 
     ! Set up the mesh from the file (includes calculating secondary geometry data and matrix operators)
     call open_existing_netcdf_file_for_reading( trim(test_mesh_filename), ncid)
-    call setup_mesh_from_file( test_mesh_filename, ncid, mesh)
+    call setup_mesh_from_file( test_mesh_filename, ncid, 'none', mesh)
     call close_netcdf_file( ncid)
 
     ! Check mesh self-consistency

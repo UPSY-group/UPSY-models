@@ -63,7 +63,7 @@ module climate_model_utilities
     call finalise_routine( routine_name)
 
   end subroutine allocate_climate_snapshot
-  
+
   subroutine read_climate_snapshot( filename, mesh, snapshot)
     ! Read a climate snapshot from a NetCDF file. Works both for global lon/lat files and regional x/y files
 
@@ -175,7 +175,7 @@ module climate_model_utilities
     call finalise_routine( routine_name)
 
   end subroutine adapt_precip_CC
-  
+
   subroutine adapt_precip_Roe( mesh, Hs1, T2m1, Wind_LR1, Wind_DU1, Precip1, &
                                       Hs2, T2m2, Wind_LR2, Wind_DU2, Precip2)
     ! Adapt precipitation from reference state 1 to model state 2, using the Roe&Lindzen precipitation model
@@ -306,7 +306,7 @@ module climate_model_utilities
     call init_routine( routine_name)
 
     ! First find the first longitude which defines the start of quadrant I:
-    longitude_start = mesh%lambda_M - 90._dp
+    longitude_start = -90._dp  !  mesh%lambda_M - 90._dp      NOTE - TijnB, dec 2026: what does this do and how to fix it?
 
     do vi = mesh%vi1, mesh%vi2
     do m = 1, 12

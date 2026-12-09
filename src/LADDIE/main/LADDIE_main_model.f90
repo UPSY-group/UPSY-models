@@ -355,7 +355,7 @@ contains
       call create_laddie_mesh_output_file( mesh, laddie, is_standalone)
       ! Always include grid output
       call laddie%output_grid%setup( grid_name, mesh%xmin, mesh%xmax, mesh%ymin, mesh%ymax, C%dx_output_grid_ANT, &
-        mesh%lambda_M, mesh%phi_M, mesh%beta_stereo)
+        mesh%projection%name())
       call create_laddie_output_file_grid( mesh, laddie, forcing)
     else
       if (C%do_write_laddie_output_fields) call create_laddie_mesh_output_file( mesh, laddie, is_standalone)

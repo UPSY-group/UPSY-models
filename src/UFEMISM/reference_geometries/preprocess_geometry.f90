@@ -147,13 +147,15 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! The two endpoints in lat,lon
-    pa_latlon = [76.74_dp, -74.79_dp]
-    pb_latlon = [82.19_dp, -60.00_dp]
+    ! The two endpoints in [lon,lat]
+    pa_latlon = [-74.79_dp, 76.74_dp]
+    pb_latlon = [-60.00_dp, 82.19_dp]
 
     ! The two endpoints in x,y
-    call oblique_sg_projection( pa_latlon(2), pa_latlon(1), C%lambda_M_GRL, C%phi_M_GRL, C%beta_stereo_GRL, xa, ya)
-    call oblique_sg_projection( pb_latlon(2), pb_latlon(1), C%lambda_M_GRL, C%phi_M_GRL, C%beta_stereo_GRL, xb, yb)
+    xa = refgeo%grid_raw%projection%x( pa_latlon(1), pa_latlon(2))
+    ya = refgeo%grid_raw%projection%y( pa_latlon(1), pa_latlon(2))
+    xb = refgeo%grid_raw%projection%x( pb_latlon(1), pb_latlon(2))
+    yb = refgeo%grid_raw%projection%y( pb_latlon(1), pb_latlon(2))
 
     pa = [xa,ya]
     pb = [xb,yb]

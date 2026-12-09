@@ -21,10 +21,18 @@ this, and also checks that every test folder has a step (and vice versa).
 For every test, the runner OS is the one whose reference folder
 (reference_linux / reference_macos) was most recently changed in git.
 
-The tests for each OS are then divided over a number of batches, balanced
-by how long each test took in recent completed runs of this workflow (read
-from the GitHub Actions API). Tests without a known duration get the median
-of the known ones.
+Optionally, extra items that are not tests (e.g. "unit_tests") can be given
+with --per-os-items. Each of these runs once on every OS: in whichever of that
+OS's test batches has room for it, or, if that OS has no tests, in a batch of
+its own. The job must contain one or more
+steps for it, named "<item>" or "<item> (...)", whose `if` condition contains
+contains(matrix.tests, '<item>').
+
+The tests (and extra items) for each OS are then divided over a number of
+batches, balanced by how long each one took in recent completed runs of this
+workflow (read from the GitHub Actions API). Items consisting of several steps
+count the total time of those steps. Tests without a known duration get the
+median of the known ones.
 
 Output (written to $GITHUB_OUTPUT): batches=<JSON list of matrix entries>, e.g.
   [{"runner": "macos-latest", "reference_dir": "reference_macos",
@@ -38,6 +46,7 @@ import statistics
 import subprocess
 import sys
 import urllib.request
+from collections import defaultdict
 from datetime import datetime
 
 import yaml
@@ -59,6 +68,7 @@ def parse_args():
     p.add_argument('--test-dir', required=True, help='Directory containing the test folders, e.g. automated_testing/UPSY')
     p.add_argument('--test-prefix', required=True, help='Prefix of the test folder names, e.g. component_test_')
     p.add_argument('--batches-per-os', type=int, required=True, help='Maximum number of batches per OS')
+    p.add_argument('--per-os-items', nargs='*', default=[], help='Extra items (e.g. unit_tests) to run once on every OS that has tests')
     p.add_argument('--max-runs', type=int, default=20, help='Maximum number of past workflow runs to search for test durations')
     return p.parse_args()
 
@@ -103,6 +113,21 @@ def read_test_steps(workflow, job, test_dir, test_prefix):
         sys.exit(f'Error: no steps using {ACTION} found in job "{job}" of {workflow}')
 
     return tests
+
+
+def check_per_os_items(workflow, job, items):
+    """Check that every extra item has at least one step that is run only when it is in matrix.tests."""
+
+    with open(workflow) as f:
+        steps = yaml.safe_load(f)['jobs'][job]['steps']
+
+    errors = []
+    for item in items:
+        if not any(str(step.get('name', '')).split(' (')[0] == item and
+                   f"contains(matrix.tests, '{item}')" in str(step.get('if', '')) for step in steps):
+            errors.append(f"no step named \"{item}\" or \"{item} (...)\" with \"contains(matrix.tests, '{item}')\" in its \"if\" condition")
+    if errors:
+        sys.exit('Error: invalid steps in ' + workflow + ':\n  ' + '\n  '.join(errors))
 
 
 def check_test_folders(tests, workflow, test_dir, test_prefix):
@@ -168,14 +193,38 @@ def job_os(job):
     return None
 
 
+def step_item(job, step, items):
+    """
+    Name of the test/item that a step of a previous run belongs to (None if none).
+
+    Current layout: a step named "<item>" or "<item> (...)", e.g. "ugrid" or "unit_tests (perf)".
+    Old layout (before tests were batched), so that balancing works from the first run:
+      - one job per test, named "<test> / run", with a step "Run test" / "Run and check test";
+      - unit test jobs named "unit_tests / <os>-dev|perf"; the perf build is compiled only
+        for the unit tests, so its compile step counts towards them as well.
+    """
+    job_name, name = job['name'], step['name']
+
+    item = name.split(' (')[0]
+    if item in items:
+        return item
+
+    if job_name.endswith(' / run') and name in ('Run test', 'Run and check test'):
+        return job_name[:-len(' / run')]
+
+    if job_name.startswith('unit_tests / '):
+        if name in ('Run unit tests', 'Check unit tests') or (name.startswith('Compile') and job_name.endswith('-perf')):
+            return 'unit_tests'
+
+    return None
+
+
 def find_durations(workflow, needed, max_runs):
     """
     Look up the duration (seconds) of the tests in recent completed runs of this workflow.
-    needed: set of (os, test name) to look for. Returns {(os, test name): seconds},
-    using the most recent successful run of each test.
-
-    Understands both the current layout (one step per test, named after the test) and
-    the old one (one job per test, named "<test> / run", with a step "Run test").
+    needed: set of (os, item name) to look for. Returns {(os, item name): seconds},
+    using the most recent run in which all steps of that item succeeded. An item may
+    consist of several steps (e.g. the unit tests), whose durations are added up.
     """
 
     repo = os.environ.get('GITHUB_REPOSITORY')
@@ -183,29 +232,33 @@ def find_durations(workflow, needed, max_runs):
         print('Warning: GITHUB_REPOSITORY not set; not looking up test durations')
         return {}
 
+    items = {name for _, name in needed}
     api = f'https://api.github.com/repos/{repo}/actions'
     durations = {}
     try:
         runs = api_get(f'{api}/workflows/{os.path.basename(workflow)}/runs?status=completed&per_page={max_runs}')['workflow_runs']
         for run in runs:
+            run_totals = defaultdict(float)
+            run_failed = set()
             page = 1
             while True:
                 jobs = api_get(f'{api}/runs/{run["id"]}/jobs?per_page=100&page={page}')['jobs']
                 for job in jobs:
-                    os_name = job_os(job)
-                    old_style_name = job['name'][:-len(' / run')] if job['name'].endswith(' / run') else None
                     for step in job.get('steps') or []:
-                        if step.get('conclusion') != 'success' or not step.get('started_at') or not step.get('completed_at'):
+                        item = step_item(job, step, items)
+                        if item is None:
                             continue
-                        if step['name'] in ('Run test', 'Run and check test') and old_style_name:
-                            key = (os_name, old_style_name)
-                        else:
-                            key = (os_name, step['name'])
-                        if key in needed and key not in durations:
-                            durations[key] = seconds_between(step['started_at'], step['completed_at'])
+                        key = (job_os(job), item)
+                        if step.get('conclusion') == 'success' and step.get('started_at') and step.get('completed_at'):
+                            run_totals[key] += seconds_between(step['started_at'], step['completed_at'])
+                        elif step.get('conclusion') in ('failure', 'cancelled', 'timed_out'):
+                            run_failed.add(key)
                 if len(jobs) < 100:
                     break
                 page += 1
+            for key, seconds in run_totals.items():
+                if key in needed and key not in run_failed and key not in durations:
+                    durations[key] = seconds
             if needed <= durations.keys():
                 break
     except Exception as e:  # never fail the test suite just because timings are unavailable
@@ -231,17 +284,24 @@ def main():
 
     tests = read_test_steps(args.workflow, args.job, args.test_dir, args.test_prefix)
     check_test_folders(tests, args.workflow, args.test_dir, args.test_prefix)
+    check_per_os_items(args.workflow, args.job, args.per_os_items)
+    overlap = set(args.per_os_items) & tests.keys()
+    if overlap:
+        sys.exit(f'Error: {", ".join(sorted(overlap))} is both a test and a per-OS item')
 
     test_os = {name: select_os(path) for name, path in tests.items()}
 
-    needed = {(test_os[name], name) for name in tests}
+    # Every OS runs each of the extra items (in a batch of their own if that OS has no tests)
+    items_per_os = {os_name: [name for name in tests if test_os[name] == os_name] + args.per_os_items for os_name in OSES}
+
+    needed = {(os_name, name) for os_name, names in items_per_os.items() for name in names}
     known = find_durations(args.workflow, needed, args.max_runs)
 
     all_known = list(known.values())
     matrix = []
     summary = ['| Runner | Batch | Est. time | Tests |', '|---|---|---|---|']
     for os_name, os_info in OSES.items():
-        names = [name for name in tests if test_os[name] == os_name]
+        names = items_per_os[os_name]
         if not names:
             continue
 

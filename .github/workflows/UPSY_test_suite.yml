@@ -19,15 +19,11 @@ permissions:
 
 jobs:
 
-  compile_UPSY:
-    uses: ./.github/workflows/UPSY_test_suite_compiling.yml
-
-  unit_tests:
-    uses: ./.github/workflows/UPSY_test_suite_unit_tests.yml
-
   # Pick the runner OS for every component test (based on which set of reference files
   # was updated most recently), and divide the tests into batches of roughly equal
   # run time (based on how long they took in previous runs of this workflow).
+  # The unit tests run once on both OSes: in one of that OS's batches, or in a batch of
+  # their own if all component tests run on the other OS.
   select_batches:
     name: select runners and batches
     runs-on: ubuntu-latest
@@ -57,10 +53,11 @@ jobs:
             --job            component_tests \
             --test-dir       automated_testing/UPSY \
             --test-prefix    component_test_ \
-            --batches-per-os 4
+            --batches-per-os 4 \
+            --per-os-items   unit_tests
 
-  # Every batch is an instance of this same job; it runs only the tests listed in
-  # matrix.tests, and skips the others.
+  # Every batch is an instance of this same job; it runs only the tests (and unit tests)
+  # listed in matrix.tests, and skips the others.
   #
   # To add a test: add a step below, named after the test folder without the
   # "component_test_" prefix, with that same name in the contains() check.
@@ -113,12 +110,44 @@ jobs:
         shell: micromamba-shell {0}
         run: gfortran --version
 
-      - name: Compile model code
+    # Unit tests (only in the batch that has them): perf build first, since both
+    # builds go into build/, and the component tests below need the dev build.
+    # (!cancelled(), so that a failure in the perf build does not skip the rest)
+    # ==========================================================================
+
+      - name: unit_tests (compile perf)
+        id: compile_perf
+        if: contains(matrix.tests, 'unit_tests')
+        shell: micromamba-shell {0}
+        run: csh compile_UPSY.csh  perf  clean
+
+      - name: unit_tests (perf)
+        if: ${{ !cancelled() && steps.compile_perf.outcome == 'success' && contains(matrix.tests, 'unit_tests') }}
+        shell: micromamba-shell {0}
+        run: |
+          set -e
+          csh automated_testing/UPSY/unit_tests/test_script.csh
+          csh automated_testing/UPSY/unit_tests_multinode/test_script.csh
+          csh automated_testing/check_unit_tests.csh   automated_testing/UPSY/unit_tests/results/unit_tests_output.txt
+          csh automated_testing/check_unit_tests.csh   automated_testing/UPSY/unit_tests_multinode/results/unit_tests_output.txt
+
+      - name: Compile model code (dev)
         id: compile
+        if: ${{ !cancelled() }}
         shell: micromamba-shell {0}
         run: csh compile_UPSY.csh  dev  clean
 
-    # Run the tests in this batch and check their results against the reference
+      - name: unit_tests (dev)
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'unit_tests') }}
+        shell: micromamba-shell {0}
+        run: |
+          set -e
+          csh automated_testing/UPSY/unit_tests/test_script.csh
+          csh automated_testing/UPSY/unit_tests_multinode/test_script.csh
+          csh automated_testing/check_unit_tests.csh   automated_testing/UPSY/unit_tests/results/unit_tests_output.txt
+          csh automated_testing/check_unit_tests.csh   automated_testing/UPSY/unit_tests_multinode/results/unit_tests_output.txt
+
+    # Run the component tests in this batch and check their results against the reference
     # (!cancelled(), so that one failing test does not skip the rest of the batch)
     # ==========================================================================
 

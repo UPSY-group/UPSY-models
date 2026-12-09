@@ -136,8 +136,26 @@ jobs:
     # Run the test and check its results against the reference
     # ========================================================
 
-      - name: Run and check test
+      - name: Run test
+        id: run
         uses: ./.github/actions/run_and_check_test
         with:
           test_path: ${{ inputs.test_path }}
           reference_dir: ${{ needs.select_reference.outputs.reference_dir }}
+          stage: run
+
+      - name: Diff checksum logfiles
+        if: ${{ !cancelled() && steps.run.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: ${{ inputs.test_path }}
+          reference_dir: ${{ needs.select_reference.outputs.reference_dir }}
+          stage: diff
+
+      - name: Compare to reference
+        if: ${{ !cancelled() && steps.run.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: ${{ inputs.test_path }}
+          reference_dir: ${{ needs.select_reference.outputs.reference_dir }}
+          stage: compare

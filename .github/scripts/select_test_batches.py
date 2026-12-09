@@ -3,20 +3,34 @@
 Select the runner OS for every test of a CI test suite, and divide the tests
 into load-balanced batches.
 
-The list of tests is read from the workflow file itself: every step in the
-given job that uses ./.github/actions/run_and_check_test is one test. Such a
-step must look like this:
+The list of tests is read from the workflow file itself: the steps in the given
+job that use ./.github/actions/run_and_check_test. Every test has three such
+steps (stage: run, diff, compare), which must look like this:
 
-      - name: ugrid
+      - name: ugrid (run)
+        id: ugrid
         if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'ugrid') }}
         uses: ./.github/actions/run_and_check_test
         with:
           test_path: automated_testing/UPSY/component_test_ugrid
           reference_dir: ${{ matrix.reference_dir }}
+          stage: run
 
-i.e. the step name is the test folder name without the test prefix, and the
-`if` condition checks for that same name in matrix.tests. The script checks
-this, and also checks that every test folder has a step (and vice versa).
+      - name: ugrid (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.ugrid.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_ugrid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: ugrid (compare to reference)
+        ...same as the diff step, with stage: compare
+
+i.e. the test name (= the test folder name without the test prefix) is the
+start of every step name, the id of the run step, and appears in the `if`
+conditions as shown. The script checks this, and also checks that every test
+folder has its steps (and vice versa).
 
 For every test, the runner OS is the one whose reference folder
 (reference_linux / reference_macos) was most recently changed in git.
@@ -75,6 +89,9 @@ def parse_args():
 
 # ===== Test list =====
 
+STAGES = ('run', 'diff', 'compare')
+
+
 def read_test_steps(workflow, job, test_dir, test_prefix):
     """Return {test name: test path} for all test steps in the job, checking their format."""
 
@@ -86,26 +103,42 @@ def read_test_steps(workflow, job, test_dir, test_prefix):
     except KeyError:
         sys.exit(f'Error: job "{job}" with steps not found in {workflow}')
 
-    tests = {}
+    # Group the steps by test name (= step name up to " (")
+    test_steps = {}
     errors = []
     for step in steps:
         if step.get('uses') != ACTION:
             continue
-        name = step.get('name')
-        test_path = (step.get('with') or {}).get('test_path')
-        condition = str(step.get('if', ''))
-        expected_path = f'{test_dir}/{test_prefix}{name}'
-
-        if not name or not test_path:
-            errors.append(f'step {step} must have a "name" and a "with: test_path"')
+        step_name = str(step.get('name', ''))
+        if not step_name:
+            errors.append(f'every step using {ACTION} must have a name ("<test> (run)" etc.)')
             continue
-        if test_path != expected_path:
-            errors.append(f'step "{name}": test_path should be "{expected_path}" (step name = test folder name without "{test_prefix}"), found "{test_path}"')
-        if f"contains(matrix.tests, '{name}')" not in condition:
-            errors.append(f"step \"{name}\": \"if\" condition must contain \"contains(matrix.tests, '{name}')\"")
-        if name in tests:
-            errors.append(f'step "{name}" appears more than once')
-        tests[name] = test_path
+        test_steps.setdefault(step_name.split(' (')[0], []).append(step)
+
+    tests = {}
+    for name, steps_of_test in test_steps.items():
+        expected_path = f'{test_dir}/{test_prefix}{name}'
+        stages = [(step.get('with') or {}).get('stage') for step in steps_of_test]
+        if sorted(stages) != sorted(STAGES):
+            errors.append(f'test "{name}": should have exactly one step for each stage {", ".join(STAGES)}; found stages {stages}')
+
+        for step in steps_of_test:
+            step_name = step['name']
+            stage = (step.get('with') or {}).get('stage')
+            test_path = (step.get('with') or {}).get('test_path')
+            condition = str(step.get('if', ''))
+
+            if test_path != expected_path:
+                errors.append(f'step "{step_name}": test_path should be "{expected_path}" (test name = test folder name without "{test_prefix}"), found "{test_path}"')
+            if stage == 'run':
+                if step.get('id') != name:
+                    errors.append(f'step "{step_name}": should have "id: {name}"')
+                if f"contains(matrix.tests, '{name}')" not in condition:
+                    errors.append(f"step \"{step_name}\": \"if\" condition must contain \"contains(matrix.tests, '{name}')\"")
+            elif f"steps.{name}.outcome == 'success'" not in condition:
+                errors.append(f"step \"{step_name}\": \"if\" condition must contain \"steps.{name}.outcome == 'success'\"")
+
+        tests[name] = expected_path
 
     if errors:
         sys.exit('Error: invalid test steps in ' + workflow + ':\n  ' + '\n  '.join(errors))

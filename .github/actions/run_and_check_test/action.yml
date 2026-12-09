@@ -1,8 +1,11 @@
 name: Run and check test
 description: >
-  Run a single UPSY/UFEMISM component/integrated test and compare its output
-  against the given reference folder. Assumes the repository is checked out,
-  the micromamba environment is set up, and the model code is compiled.
+  Run a single UPSY/UFEMISM component/integrated test, or check its output against
+  the given reference folder. Assumes the repository is checked out, the micromamba
+  environment is set up, and the model code is compiled.
+
+  Use it as three separate steps per test (stage: run, diff, compare), so that the
+  output of each stage ends up in its own step in the GitHub Actions log.
 
 inputs:
   test_path:
@@ -11,12 +14,27 @@ inputs:
   reference_dir:
     description: Name of the reference folder inside the test directory (reference_linux or reference_macos)
     required: true
+  stage:
+    description: >
+      run: run the test (incl. reducing its output to checksums);
+      diff: show the diff between the checksum logfiles of the test and the reference;
+      compare: compare the reduced output of the test to the reference.
+    required: true
 
 runs:
   using: composite
   steps:
 
+    - name: Check stage
+      shell: bash
+      run: |
+        case "${{ inputs.stage }}" in
+          run|diff|compare) ;;
+          *) echo "::error::Invalid stage \"${{ inputs.stage }}\"; must be run, diff or compare"; exit 1 ;;
+        esac
+
     - name: Run test
+      if: inputs.stage == 'run'
       shell: micromamba-shell {0}
       env:
         # UFEMISM tests only: use a direct solver (MUMPS LU) instead of a Krylov solver, so
@@ -28,6 +46,7 @@ runs:
 
     - name: Check if reference exists
       id: reference
+      if: inputs.stage != 'run'
       shell: bash
       run: |
         if [[ -d "${{ inputs.test_path }}/${{ inputs.reference_dir }}" ]]; then
@@ -38,12 +57,12 @@ runs:
         fi
 
     - name: Show checksum logfile diff
-      if: steps.reference.outputs.exists == 'true'
+      if: inputs.stage == 'diff' && steps.reference.outputs.exists == 'true'
       shell: micromamba-shell {0}
       run: csh automated_testing/show_checksum_logfile_diff.csh  ${{ inputs.test_path }}  ${{ inputs.reference_dir }}
 
-    - name: Check test result
-      if: steps.reference.outputs.exists == 'true'
+    - name: Compare to reference
+      if: inputs.stage == 'compare' && steps.reference.outputs.exists == 'true'
       shell: micromamba-shell {0}
       run: |
         python automated_testing/compare_program_info.py                ${{ github.workspace }}/${{ inputs.test_path }}  ${{ inputs.reference_dir }}

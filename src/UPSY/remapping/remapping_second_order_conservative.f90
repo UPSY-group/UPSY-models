@@ -139,6 +139,183 @@ contains
 
   end subroutine calc_2nd_ord_cons_ugrids_and_map_gradient_matrices
 
+  subroutine calc_gradient_matrices_for_lonlat_grid( lonlat_grid, projection, M_ddx_CSR, M_ddy_CSR)
+    !< Calculate matrix operators for the partial derivatives d/dx, d/dy (in the projected
+    !< x/y-coordinates) of a field on a lon/lat-grid
+    !<
+    !< The derivatives are first discretised in the longitude and latitude directions,
+    !< with finite differences across the neighbouring cells: central in the interior,
+    !< one-sided at the edges of the grid (longitude is periodic if the grid covers the
+    !< entire globe). These are then converted to d/dx, d/dy with the chain rule, where
+    !< the Jacobian of the projection is also approximated with finite differences across
+    !< the same cells, using their (projected) centroids, which are also the face
+    !< coordinates of the ugrid. For a stencil spanning e1 = c(ip,j) - c(im,j) in the
+    !< longitude direction and e2 = c(i,jp) - c(i,jm) in the latitude direction, this means
+    !< solving
+    !<
+    !<   [e1(1) e1(2)] [df/dx]   [f(ip,j) - f(im,j)]
+    !<   [e2(1) e2(2)] [df/dy] = [f(i,jp) - f(i,jm)]
+    !<
+    !< which is exact for fields that are linear in x and y. Since the centroids never lie
+    !< exactly on the pole, this also works for the first and last row of the grid. Where
+    !< this system is singular (or the projection is not finite, e.g. near its antipode),
+    !< the gradients are set to zero, so that second-order conservative remapping falls
+    !< back to first-order conservative remapping there.
+
+    ! In/output variables:
+    type(type_lonlat_grid),   intent(in   ) :: lonlat_grid
+    class(atype_projection),  intent(in   ) :: projection
+    type(type_CSR_matrix_dp), intent(  out) :: M_ddx_CSR
+    type(type_CSR_matrix_dp), intent(  out) :: M_ddy_CSR
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'calc_gradient_matrices_for_lonlat_grid'
+    logical                     :: is_global
+    integer                     :: row, i, j, im, ip, jm, jp
+    real(dp), dimension(2)      :: c_im, c_ip, c_jm, c_jp, e1, e2
+    real(dp)                    :: detE
+    integer,  dimension(4)      :: cols
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    ! Longitude is periodic if the grid covers the entire globe
+    is_global = abs( real( lonlat_grid%nlon, dp) * lonlat_grid%dlon - 360._dp) < 1e-6_dp * lonlat_grid%dlon
+
+    call M_ddx_CSR%allocate( lonlat_grid%n, lonlat_grid%n, lonlat_grid%n_loc, lonlat_grid%n_loc, &
+      4 * lonlat_grid%n_loc, lonlat_grid%pai, lonlat_grid%pai)
+    call M_ddy_CSR%allocate( lonlat_grid%n, lonlat_grid%n, lonlat_grid%n_loc, lonlat_grid%n_loc, &
+      4 * lonlat_grid%n_loc, lonlat_grid%pai, lonlat_grid%pai)
+
+    do row = lonlat_grid%n1, lonlat_grid%n2
+
+      i = lonlat_grid%n2ij( row,1)
+      j = lonlat_grid%n2ij( row,2)
+
+      ! Grids that are only a single cell wide/high have no gradients
+      if (lonlat_grid%nlon < 2 .or. lonlat_grid%nlat < 2) then
+        call M_ddx_CSR%add_empty_row( row)
+        call M_ddy_CSR%add_empty_row( row)
+        cycle
+      end if
+
+      ! == Finite-difference stencils in the longitude and latitude directions
+
+      if (is_global) then
+        im = i - 1
+        ip = i + 1
+        if (im < 1               ) im = lonlat_grid%nlon
+        if (ip > lonlat_grid%nlon) ip = 1
+      else
+        im = max( 1               , i - 1)
+        ip = min( lonlat_grid%nlon, i + 1)
+      end if
+
+      jm = max( 1               , j - 1)
+      jp = min( lonlat_grid%nlat, j + 1)
+
+      ! == Projected positions of the stencil cells
+
+      c_im = lonlat_grid%calc_projected_cell_centroid( projection, im, j )
+      c_ip = lonlat_grid%calc_projected_cell_centroid( projection, ip, j )
+      c_jm = lonlat_grid%calc_projected_cell_centroid( projection, i , jm)
+      c_jp = lonlat_grid%calc_projected_cell_centroid( projection, i , jp)
+
+      e1 = c_ip - c_im
+      e2 = c_jp - c_jm
+
+      detE = e1( 1) * e2( 2) - e1( 2) * e2( 1)
+
+      ! Singular (or non-finite) system
+      if (.not. (abs( detE) > 1e-9_dp * norm2( e1) * norm2( e2) .and. &
+                 abs( detE) < huge( detE))) then
+        call M_ddx_CSR%add_empty_row( row)
+        call M_ddy_CSR%add_empty_row( row)
+        cycle
+      end if
+
+      ! == Solve for d/dx and d/dy
+
+      cols = [lonlat_grid%ij2n( im,j), lonlat_grid%ij2n( ip,j), lonlat_grid%ij2n( i,jm), lonlat_grid%ij2n( i,jp)]
+
+      call add_lonlat_gradient_row( M_ddx_CSR, row, cols, &
+        [-e2( 2), e2( 2),  e1( 2), -e1( 2)] / detE)
+      call add_lonlat_gradient_row( M_ddy_CSR, row, cols, &
+        [ e2( 1), -e2( 1), -e1( 1), e1( 1)] / detE)
+
+    end do
+
+    call M_ddx_CSR%finalise
+    call M_ddy_CSR%finalise
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_gradient_matrices_for_lonlat_grid
+
+  subroutine add_lonlat_gradient_row( A, row, cols, vals)
+    !< Add a row to A, merging duplicate columns (which occur in the one-sided
+    !< stencils at the edges of the grid) and leaving out zeros, in ascending column order
+
+    ! In/output variables:
+    type(type_CSR_matrix_dp), intent(inout) :: A
+    integer,                  intent(in   ) :: row
+    integer,  dimension(:),   intent(in   ) :: cols
+    real(dp), dimension(:),   intent(in   ) :: vals
+
+    ! Local variables:
+    integer,  dimension(size( cols)) :: cols_merged
+    real(dp), dimension(size( cols)) :: vals_merged
+    integer                          :: n, k, kk
+    logical                          :: found
+    integer                          :: col_tmp
+    real(dp)                         :: val_tmp
+
+    ! Merge duplicate columns
+    n = 0
+    do k = 1, size( cols)
+      found = .false.
+      do kk = 1, n
+        if (cols_merged( kk) == cols( k)) then
+          vals_merged( kk) = vals_merged( kk) + vals( k)
+          found = .true.
+          exit
+        end if
+      end do
+      if (.not. found) then
+        n = n + 1
+        cols_merged( n) = cols( k)
+        vals_merged( n) = vals( k)
+      end if
+    end do
+
+    ! Sort by column (insertion sort; n <= 4)
+    do k = 2, n
+      col_tmp = cols_merged( k)
+      val_tmp = vals_merged( k)
+      kk = k - 1
+      do while (kk >= 1)
+        if (cols_merged( kk) <= col_tmp) exit
+        cols_merged( kk+1) = cols_merged( kk)
+        vals_merged( kk+1) = vals_merged( kk)
+        kk = kk - 1
+      end do
+      cols_merged( kk+1) = col_tmp
+      vals_merged( kk+1) = val_tmp
+    end do
+
+    ! Add non-zero entries to the matrix
+    found = .false.
+    do k = 1, n
+      if (vals_merged( k) /= 0._dp) then
+        call A%add_entry( row, cols_merged( k), vals_merged( k))
+        found = .true.
+      end if
+    end do
+    if (.not. found) call A%add_empty_row( row)
+
+  end subroutine add_lonlat_gradient_row
+
   subroutine calc_2nd_ord_cons_w_matrices( ugrid_src, &
     i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &
     i_ugrid_to_i_grid_dst, i_grid_to_i_ugrid_dst, &

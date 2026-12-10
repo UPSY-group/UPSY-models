@@ -53,6 +53,7 @@ module lonlat_grid_basic
   contains
 
     procedure, public :: calc_projected_cell_polygon
+    procedure, public :: calc_projected_cell_centroid
 
   end type type_lonlat_grid
 
@@ -189,6 +190,38 @@ contains
     poly( 4,:) = [projection%x( lon1, lat2), projection%y( lon1, lat2)]
 
   end function calc_projected_cell_polygon
+
+  pure function calc_projected_cell_centroid( self, projection, i, j) result( c)
+    !< Centroid [x,y] of lon/lat-grid cell (i,j), projected onto the x/y-plane
+    !< (i.e. the centroid of the polygon returned by calc_projected_cell_polygon)
+
+    ! In/output variables:
+    class(type_lonlat_grid), intent(in) :: self
+    class(atype_projection), intent(in) :: projection
+    integer,                 intent(in) :: i, j
+    real(dp), dimension(2)              :: c
+
+    ! Local variables:
+    real(dp), dimension(4,2) :: poly
+    real(dp)                 :: cross, A2
+    integer                  :: k, kp1
+
+    poly = self%calc_projected_cell_polygon( projection, i, j)
+
+    ! Polygon centroid (relative to the first corner, to limit rounding errors);
+    ! coinciding corners contribute nothing, and the result does not depend on orientation
+    A2 = 0._dp
+    c  = 0._dp
+    do k = 1, 4
+      kp1 = modulo( k, 4) + 1
+      cross = (poly( k,1) - poly( 1,1)) * (poly( kp1,2) - poly( 1,2)) - &
+              (poly( kp1,1) - poly( 1,1)) * (poly( k,2) - poly( 1,2))
+      A2 = A2 + cross
+      c  = c  + cross * (poly( k,:) + poly( kp1,:) - 2._dp * poly( 1,:))
+    end do
+    c = poly( 1,:) + c / (3._dp * A2)
+
+  end function calc_projected_cell_centroid
 
   subroutine deallocate_lonlat_grid( grid)
     ! deallocate memory for a grid object

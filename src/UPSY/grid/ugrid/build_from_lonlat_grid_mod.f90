@@ -1,7 +1,5 @@
 submodule( ugrid_basic) build_from_lonlat_grid_mod
 
-use projections_main, only: projections, atype_projection
-
 contains
 
   subroutine build_from_lonlat_grid( ugrid, lonlat_grid, lonlat_grid_Arakawa_grid, &
@@ -128,9 +126,6 @@ contains
     ! Local variables:
     character(len=*), parameter          :: routine_name = 'mark_cells_intersecting_bounding_box'
     integer                              :: i,j
-    real(dp)                             :: lon1, lon2, lat1, lat2
-    real(dp)                             :: x1, x2, x3, x4
-    real(dp)                             :: y1, y2, y3, y4
     real(dp)                             :: x, y
 
     ! Add routine to path
@@ -140,27 +135,8 @@ contains
 
     do i = 1, lonlat_grid%nlon
     do j = 1, lonlat_grid%nlat
-
-      lon1 = lonlat_grid%lon( i) - lonlat_grid%dlon / 2._dp
-      lon2 = lonlat_grid%lon( i) + lonlat_grid%dlon / 2._dp
-      lat1 = min( 180._dp, max( -180._dp, lonlat_grid%lat( j) - lonlat_grid%dlat / 2._dp ))
-      lat2 = min( 180._dp, max( -180._dp, lonlat_grid%lat( j) + lonlat_grid%dlat / 2._dp ))
-
-      x1 = projection%x( lon1, lat1)
-      y1 = projection%y( lon1, lat1)
-      x2 = projection%x( lon1, lat2)
-      y2 = projection%y( lon1, lat2)
-      x3 = projection%x( lon2, lat1)
-      y3 = projection%y( lon2, lat1)
-      x4 = projection%x( lon2, lat2)
-      y4 = projection%y( lon2, lat2)
-
-      is_in_bounding_box( i,j) = &
-        (x1 >= xmin .and. x1 <= xmax .and. y1 >= ymin .and. y1 <= ymax) .or. &
-        (x2 >= xmin .and. x2 <= xmax .and. y2 >= ymin .and. y2 <= ymax) .or. &
-        (x3 >= xmin .and. x3 <= xmax .and. y3 >= ymin .and. y3 <= ymax) .or. &
-        (x4 >= xmin .and. x4 <= xmax .and. y4 >= ymin .and. y4 <= ymax)
-
+      is_in_bounding_box( i,j) = convex_polygon_overlaps_box( &
+        lonlat_grid%calc_projected_cell_polygon( projection, i, j), xmin, xmax, ymin, ymax)
     end do
     end do
 

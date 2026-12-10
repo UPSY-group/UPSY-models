@@ -101,11 +101,21 @@ contains
       ugrid_src%nFaces, ugrid_src%face_face_connectivity_n, ugrid_src%face_face_connectivity)
 
     face_index_src = 1
-    do face_index_dst = ugrid_dst%pai%i1, ugrid_dst%pai%i2
+    do i_dst = ugrid_dst%pai%i1, ugrid_dst%pai%i2
+
+      ! The destination ugrid face corresponding to this destination grid cell; for
+      ! lon/lat-grids, the ugrid only contains the cells overlapping the bounding box,
+      ! so the other rows remain empty
+      face_index_dst = i_grid_to_i_ugrid_dst( i_dst)
+      if (face_index_dst == 0) then
+        call M_xdy%add_empty_row  ( i_dst)
+        call M_mxydx%add_empty_row( i_dst)
+        call M_xydy%add_empty_row ( i_dst)
+        cycle
+      end if
 
       ! The polygon describing this destination mesh Voronoi cell
       call ugrid_dst%get_face_as_polygon( face_index_dst, poly_dst)
-      i_dst = i_ugrid_to_i_grid_dst( face_index_dst)
 
       ! Assign NaN to destination ugrid faces lying completely outside of the source ugrid bounding box
       call calc_convex_polygon_intersection( poly_box_src, poly_dst, poly_intersect)

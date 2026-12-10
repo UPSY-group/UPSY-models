@@ -395,7 +395,7 @@ contains
       PetscCall( MatGetRow( M_mxydx, n-1, ncols, cols_, vals_, ierr))
       do k = 1, ncols
         face_index = cols_( k)+1
-        x_src = ugrid_src%face_coordinates( i_ugrid_to_i_grid_src( face_index),1)
+        x_src = ugrid_src%face_coordinates( i_grid_to_i_ugrid_src( face_index),1)
         w1x_row_( k) = (vals_( k) / A_overlap_tot) - (x_src * w0_row( k))
         PetscCall( MatSetValues( w1x, 1, [n-1], 1, [cols_( k)], [w1x_row_( k)], INSERT_VALUES, ierr))
       end do
@@ -405,7 +405,7 @@ contains
       PetscCall( MatGetRow( M_xydy, n-1, ncols, cols_, vals_, ierr))
       do k = 1, ncols
         face_index = cols_( k)+1
-        y_src = ugrid_src%face_coordinates( i_ugrid_to_i_grid_src( face_index),2)
+        y_src = ugrid_src%face_coordinates( i_grid_to_i_ugrid_src( face_index),2)
         w1y_row_( k) = (vals_( k) / A_overlap_tot) - (y_src * w0_row( k))
         PetscCall( MatSetValues( w1y, 1, [n-1], 1, [cols_( k)], [w1y_row_( k)], INSERT_VALUES, ierr))
       end do

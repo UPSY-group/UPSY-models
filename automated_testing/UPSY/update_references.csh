@@ -39,6 +39,8 @@ set all_tests = ( \
   component_test_remapping_mesh_triangles_to_mesh_triangles \
   component_test_remapping_lonlat_grid_to_mesh \
   component_test_remapping_mesh_to_lonlat_grid \
+  component_test_remapping_lonlat_grid_to_xy_grid \
+  component_test_remapping_xy_grid_to_lonlat_grid \
   )
 
 foreach test_name ($all_tests)

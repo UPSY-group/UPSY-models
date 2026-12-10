@@ -602,3 +602,53 @@ jobs:
           test_path: automated_testing/UPSY/component_test_remapping_mesh_to_lonlat_grid
           reference_dir: ${{ matrix.reference_dir }}
           stage: compare
+
+      - name: remapping_lonlat_grid_to_xy_grid (run)
+        id: remapping_lonlat_grid_to_xy_grid
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'remapping_lonlat_grid_to_xy_grid') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_lonlat_grid_to_xy_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: remapping_lonlat_grid_to_xy_grid (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.remapping_lonlat_grid_to_xy_grid.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_lonlat_grid_to_xy_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: remapping_lonlat_grid_to_xy_grid (compare to reference)
+        if: ${{ !cancelled() && steps.remapping_lonlat_grid_to_xy_grid.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_lonlat_grid_to_xy_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: remapping_xy_grid_to_lonlat_grid (run)
+        id: remapping_xy_grid_to_lonlat_grid
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'remapping_xy_grid_to_lonlat_grid') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_xy_grid_to_lonlat_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: remapping_xy_grid_to_lonlat_grid (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.remapping_xy_grid_to_lonlat_grid.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_xy_grid_to_lonlat_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: remapping_xy_grid_to_lonlat_grid (compare to reference)
+        if: ${{ !cancelled() && steps.remapping_xy_grid_to_lonlat_grid.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_xy_grid_to_lonlat_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare

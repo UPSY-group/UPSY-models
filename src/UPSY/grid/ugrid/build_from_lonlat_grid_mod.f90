@@ -327,7 +327,9 @@ contains
     end if
     call sync_node
 
-    ! Face coordinates
+    ! Face coordinates: the centroids of the projected cells (rather than the projections
+    ! of the lon/lat grid points), so that they never lie exactly on the pole, and so
+    ! that second-order conservative remapping is conservative
     call allocate_dist_shared( ugrid%face_coordinates, ugrid%wface_coordinates, [1, ugrid%nFaces], [1, 2])
     if (par%node_primary) then
       do fi = 1, ugrid%nFaces
@@ -335,12 +337,7 @@ contains
         i = face_index_to_agrid( fi,1)
         j = face_index_to_agrid( fi,2)
 
-        lon = lonlat_grid%lon( i)
-        lat = lonlat_grid%lat( j)
-
-        x = projection%x( lon, lat)
-        y = projection%y( lon, lat)
-        ugrid%face_coordinates( fi,:) = [x,y]
+        ugrid%face_coordinates( fi,:) = lonlat_grid%calc_projected_cell_centroid( projection, i, j)
 
       end do
     end if

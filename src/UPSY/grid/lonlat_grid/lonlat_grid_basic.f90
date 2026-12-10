@@ -9,7 +9,7 @@ module lonlat_grid_basic
   use parameters
   use reallocate_mod, only: reallocate
   use interpolation, only: linint_points
-  use projections, only: inverse_oblique_sg_projection
+  use projections_main, only: atype_projection
   use mpi_distributed_memory, only: partition_list, distribute_from_primary, gather_to_primary
   use parallel_array_info_type, only: type_par_arr_info
   use mpi_f08, only: MPI_ALLREDUCE, MPI_INTEGER, MPI_MIN, MPI_MAX
@@ -49,6 +49,10 @@ module lonlat_grid_basic
     ! Parallelisation
     integer                                 :: n1,n2,n_loc  ! Matrix rows owned by each process
     type(type_par_arr_info)                 :: pai
+
+  contains
+
+    procedure, public :: calc_projected_cell_polygon
 
   end type type_lonlat_grid
 
@@ -159,6 +163,32 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine setup_lonlat_grid_parallelisation
+
+  pure function calc_projected_cell_polygon( self, projection, i, j) result( poly)
+    !< Corners [x,y] of lon/lat-grid cell (i,j), projected onto the x/y-plane, in the
+    !< order SW, SE, NE, NW (in lon/lat). Cells in the first/last row are bounded by the
+    !< poles, where two of the corners coincide; the polygon is then a triangle.
+
+    ! In/output variables:
+    class(type_lonlat_grid), intent(in) :: self
+    class(atype_projection), intent(in) :: projection
+    integer,                 intent(in) :: i, j
+    real(dp), dimension(4,2)            :: poly
+
+    ! Local variables:
+    real(dp) :: lon1, lon2, lat1, lat2
+
+    lon1 = self%lon( i) - self%dlon / 2._dp
+    lon2 = self%lon( i) + self%dlon / 2._dp
+    lat1 = max( -90._dp, self%lat( j) - self%dlat / 2._dp)
+    lat2 = min(  90._dp, self%lat( j) + self%dlat / 2._dp)
+
+    poly( 1,:) = [projection%x( lon1, lat1), projection%y( lon1, lat1)]
+    poly( 2,:) = [projection%x( lon2, lat1), projection%y( lon2, lat1)]
+    poly( 3,:) = [projection%x( lon2, lat2), projection%y( lon2, lat2)]
+    poly( 4,:) = [projection%x( lon1, lat2), projection%y( lon1, lat2)]
+
+  end function calc_projected_cell_polygon
 
   subroutine deallocate_lonlat_grid( grid)
     ! deallocate memory for a grid object

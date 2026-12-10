@@ -8,86 +8,446 @@ on:
       - 'src/UPSY/**'
       - 'src/UFEMISM/**'
       - '.github/workflows/UFE_test_suite**'
-      - '.github/workflows/UPSY_test_suite_run_and_check_test.yml'
+      - '.github/actions/run_and_check_test/**'
+      - '.github/scripts/select_test_batches.py'
   workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read   # select_test_batches.py reads test durations from previous runs
 
 jobs:
 
-  # Run the individual tests in parallel as separate workflows
-  compile_UFEMISM:
-    uses: ./.github/workflows/UFE_test_suite_compiling.yml
+  # Pick the runner OS for every test (based on which set of reference files was updated
+  # most recently), and divide the tests into batches of roughly equal run time (based on
+  # how long they took in previous runs of this workflow).
+  # The unit tests run once on both OSes: in one of that OS's batches, or in a batch of
+  # their own if all tests run on the other OS.
+  select_batches:
+    name: select runners and batches
+    runs-on: ubuntu-latest
+    outputs:
+      batches: ${{ steps.select.outputs.batches }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0     # need the git history of the reference folders...
+          filter: blob:none  # ...but not their contents
+          sparse-checkout: .github
 
-  unit_tests:
-    uses: ./.github/workflows/UFE_test_suite_unit_tests.yml
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
-  component_test_mass_conservation:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UFEMISM/component_test_mass_conservation
-      compile_script: compile_UFEMISM.csh
+      # --not-in-ci: test folders that are deliberately not run in CI (e.g. too slow)
+      - name: Select runners and batches
+        id: select
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          pip install --quiet pyyaml
+          python .github/scripts/select_test_batches.py \
+            --workflow       .github/workflows/UFE_test_suite.yml \
+            --job            tests \
+            --test-dir       automated_testing/UFEMISM \
+            --test-prefix    component_test_  integrated_test_ \
+            --not-in-ci      Ant_init_full_01  Halfar_dome_full  ISMIP_HOM_full  MISMIP_mod_calving \
+                             MISMIP_mod_full  MISMIP_mod_melt_small  MISMIPplus_full  SSA_icestream_full \
+            --batches-per-os 5 \
+            --per-os-items   unit_tests
 
-  component_test_bedrock_CDF:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UFEMISM/component_test_bedrock_CDF
-      compile_script: compile_UFEMISM.csh
+  # Every batch is an instance of this same job; it runs only the tests (and unit tests)
+  # listed in matrix.tests, and skips the others.
+  #
+  # To add a test: copy the three steps of an existing test below, and replace its name
+  # (= the test folder name without the "component_test_" / "integrated_test_" prefix)
+  # everywhere. select_batches checks that every test folder has these steps (unless
+  # listed in --not-in-ci), and that they are consistent.
+  tests:
+    name: ${{ matrix.runner }} batch ${{ matrix.batch }} (~${{ matrix.estimated_minutes }} min)
+    needs: select_batches
+    if: needs.select_batches.outputs.batches != '[]'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.select_batches.outputs.batches) }}
+    env:
+      # Force single-threaded BLAS/OpenMP, so results are reproducible across machines
+      # with different core counts (must match automated_testing/*/update_references.csh)
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+    steps:
 
-  SSA_icestream_small:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UFEMISM/integrated_test_SSA_icestream_small
-      compile_script: compile_UFEMISM.csh
+    # Install all required packages and compile the code
+    # ==================================================
 
-  SSA_notime_MISMIP_mod_full:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UFEMISM/integrated_test_SSA_notime_MISMIP_mod_full
-      compile_script: compile_UFEMISM.csh
+      - name: Install csh (Required for .csh scripts on Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install csh
 
-  ISMIP_HOM_small:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UFEMISM/integrated_test_ISMIP_HOM_small
-      compile_script: compile_UFEMISM.csh
+      - name: Check out repository
+        uses: actions/checkout@v4
 
-  Halfar_dome_small:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UFEMISM/integrated_test_Halfar_dome_small
-      compile_script: compile_UFEMISM.csh
+      - name: Update submodules
+        run: |
+          git submodule update --init --remote
 
-  MISMIP_mod_small:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UFEMISM/integrated_test_MISMIP_mod_small
-      compile_script: compile_UFEMISM.csh
+      - name: Set up micromamba environment
+        uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-file: environment-ci.yml
+          environment-name: upsy
+          cache-environment: true
+          cache-downloads: true
 
-  MISMIPplus_small:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UFEMISM/integrated_test_MISMIPplus_small
-      compile_script: compile_UFEMISM.csh
+      - name: Set PKG_CONFIG_PATH
+        shell: micromamba-shell {0}
+        run: echo "PKG_CONFIG_PATH=${CONDA_PREFIX}/lib/pkgconfig:${PKG_CONFIG_PATH}" >> $GITHUB_ENV
 
-  Berends2023nudging_exp1_small:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UFEMISM/integrated_test_Berends2023nudging_exp1_small
-      compile_script: compile_UFEMISM.csh
+      - name: Verify compiler setup
+        shell: micromamba-shell {0}
+        run: gfortran --version
 
-  Berends2023nudging_exp2_small:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UFEMISM/integrated_test_Berends2023nudging_exp2_small
-      compile_script: compile_UFEMISM.csh
+    # Unit tests (only in the batch that has them): perf build first, since both
+    # builds go into build/, and the component tests below need the dev build.
+    # (!cancelled(), so that a failure in the perf build does not skip the rest)
+    # ==========================================================================
 
-  Ant_init_small_01:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UFEMISM/integrated_test_Ant_init_small_01
-      compile_script: compile_UFEMISM.csh
+      - name: unit_tests (compile perf)
+        id: compile_perf
+        if: contains(matrix.tests, 'unit_tests')
+        shell: micromamba-shell {0}
+        run: csh compile_UFEMISM.csh  perf  clean
 
-  ISMIP7_demo_small:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UFEMISM/integrated_test_ISMIP7_demo_small
-      compile_script: compile_UFEMISM.csh
+      - name: unit_tests (perf)
+        if: ${{ !cancelled() && steps.compile_perf.outcome == 'success' && contains(matrix.tests, 'unit_tests') }}
+        shell: micromamba-shell {0}
+        run: |
+          set -e
+          csh automated_testing/UFEMISM/unit_tests/test_script.csh
+          csh automated_testing/check_unit_tests.csh   automated_testing/UFEMISM/unit_tests/results/unit_tests_output.txt
+
+      - name: Compile model code (dev)
+        id: compile
+        if: ${{ !cancelled() }}
+        shell: micromamba-shell {0}
+        run: csh compile_UFEMISM.csh  dev  clean
+
+      - name: unit_tests (dev)
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'unit_tests') }}
+        shell: micromamba-shell {0}
+        run: |
+          set -e
+          csh automated_testing/UFEMISM/unit_tests/test_script.csh
+          csh automated_testing/check_unit_tests.csh   automated_testing/UFEMISM/unit_tests/results/unit_tests_output.txt
+
+    # Run the tests in this batch and check their results against the reference.
+    # Three steps per test: run (incl. reducing the output to checksums), diff the checksum
+    # logfiles, and compare the reduced output to the reference. The last two run only if
+    # the first succeeded. (!cancelled(), so that one failing test does not skip the rest.)
+    # ======================================================================================
+
+      - name: mass_conservation (run)
+        id: mass_conservation
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'mass_conservation') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/component_test_mass_conservation
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: mass_conservation (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.mass_conservation.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/component_test_mass_conservation
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: mass_conservation (compare to reference)
+        if: ${{ !cancelled() && steps.mass_conservation.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/component_test_mass_conservation
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: bedrock_CDF (run)
+        id: bedrock_CDF
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'bedrock_CDF') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/component_test_bedrock_CDF
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: bedrock_CDF (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.bedrock_CDF.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/component_test_bedrock_CDF
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: bedrock_CDF (compare to reference)
+        if: ${{ !cancelled() && steps.bedrock_CDF.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/component_test_bedrock_CDF
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: SSA_icestream_small (run)
+        id: SSA_icestream_small
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'SSA_icestream_small') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_SSA_icestream_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: SSA_icestream_small (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.SSA_icestream_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_SSA_icestream_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: SSA_icestream_small (compare to reference)
+        if: ${{ !cancelled() && steps.SSA_icestream_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_SSA_icestream_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: SSA_notime_MISMIP_mod_full (run)
+        id: SSA_notime_MISMIP_mod_full
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'SSA_notime_MISMIP_mod_full') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_SSA_notime_MISMIP_mod_full
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: SSA_notime_MISMIP_mod_full (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.SSA_notime_MISMIP_mod_full.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_SSA_notime_MISMIP_mod_full
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: SSA_notime_MISMIP_mod_full (compare to reference)
+        if: ${{ !cancelled() && steps.SSA_notime_MISMIP_mod_full.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_SSA_notime_MISMIP_mod_full
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: ISMIP_HOM_small (run)
+        id: ISMIP_HOM_small
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'ISMIP_HOM_small') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_ISMIP_HOM_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: ISMIP_HOM_small (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.ISMIP_HOM_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_ISMIP_HOM_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: ISMIP_HOM_small (compare to reference)
+        if: ${{ !cancelled() && steps.ISMIP_HOM_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_ISMIP_HOM_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: Halfar_dome_small (run)
+        id: Halfar_dome_small
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'Halfar_dome_small') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_Halfar_dome_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: Halfar_dome_small (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.Halfar_dome_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_Halfar_dome_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: Halfar_dome_small (compare to reference)
+        if: ${{ !cancelled() && steps.Halfar_dome_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_Halfar_dome_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: MISMIP_mod_small (run)
+        id: MISMIP_mod_small
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'MISMIP_mod_small') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_MISMIP_mod_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: MISMIP_mod_small (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.MISMIP_mod_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_MISMIP_mod_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: MISMIP_mod_small (compare to reference)
+        if: ${{ !cancelled() && steps.MISMIP_mod_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_MISMIP_mod_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: MISMIPplus_small (run)
+        id: MISMIPplus_small
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'MISMIPplus_small') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_MISMIPplus_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: MISMIPplus_small (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.MISMIPplus_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_MISMIPplus_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: MISMIPplus_small (compare to reference)
+        if: ${{ !cancelled() && steps.MISMIPplus_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_MISMIPplus_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: Berends2023nudging_exp1_small (run)
+        id: Berends2023nudging_exp1_small
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'Berends2023nudging_exp1_small') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_Berends2023nudging_exp1_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: Berends2023nudging_exp1_small (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.Berends2023nudging_exp1_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_Berends2023nudging_exp1_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: Berends2023nudging_exp1_small (compare to reference)
+        if: ${{ !cancelled() && steps.Berends2023nudging_exp1_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_Berends2023nudging_exp1_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: Berends2023nudging_exp2_small (run)
+        id: Berends2023nudging_exp2_small
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'Berends2023nudging_exp2_small') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_Berends2023nudging_exp2_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: Berends2023nudging_exp2_small (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.Berends2023nudging_exp2_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_Berends2023nudging_exp2_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: Berends2023nudging_exp2_small (compare to reference)
+        if: ${{ !cancelled() && steps.Berends2023nudging_exp2_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_Berends2023nudging_exp2_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: Ant_init_small_01 (run)
+        id: Ant_init_small_01
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'Ant_init_small_01') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_Ant_init_small_01
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: Ant_init_small_01 (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.Ant_init_small_01.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_Ant_init_small_01
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: Ant_init_small_01 (compare to reference)
+        if: ${{ !cancelled() && steps.Ant_init_small_01.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_Ant_init_small_01
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: ISMIP7_demo_small (run)
+        id: ISMIP7_demo_small
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'ISMIP7_demo_small') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_ISMIP7_demo_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: ISMIP7_demo_small (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.ISMIP7_demo_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_ISMIP7_demo_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: ISMIP7_demo_small (compare to reference)
+        if: ${{ !cancelled() && steps.ISMIP7_demo_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_ISMIP7_demo_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare

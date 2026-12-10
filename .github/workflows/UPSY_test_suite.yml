@@ -7,111 +7,548 @@ on:
     paths:
       - 'src/UPSY/**'
       - '.github/workflows/UPSY_test_suite**'
+      - '.github/actions/run_and_check_test/**'
+      - '.github/scripts/select_test_batches.py'
       - 'tools/python/upsy/remap.py'
       - 'automated_testing/UPSY/component_test_remapping/**'
   workflow_dispatch:
 
+permissions:
+  contents: read
+  actions: read   # select_test_batches.py reads test durations from previous runs
+
 jobs:
 
-  # Run the individual tests in parallel as separate workflows
-  compile_UPSY:
-    uses: ./.github/workflows/UPSY_test_suite_compiling.yml
+  # Pick the runner OS for every component test (based on which set of reference files
+  # was updated most recently), and divide the tests into batches of roughly equal
+  # run time (based on how long they took in previous runs of this workflow).
+  # The unit tests run once on both OSes: in one of that OS's batches, or in a batch of
+  # their own if all component tests run on the other OS.
+  select_batches:
+    name: select runners and batches
+    runs-on: ubuntu-latest
+    outputs:
+      batches: ${{ steps.select.outputs.batches }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0     # need the git history of the reference folders...
+          filter: blob:none  # ...but not their contents
+          sparse-checkout: .github
 
-  unit_tests:
-    uses: ./.github/workflows/UPSY_test_suite_unit_tests.yml
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
-  PETSc_matrix_solving:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UPSY/component_test_PETSc_matrix_solving
-      compile_script: compile_UPSY.csh
+      - name: Select runners and batches
+        id: select
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          pip install --quiet pyyaml
+          python .github/scripts/select_test_batches.py \
+            --workflow       .github/workflows/UPSY_test_suite.yml \
+            --job            component_tests \
+            --test-dir       automated_testing/UPSY \
+            --test-prefix    component_test_ \
+            --batches-per-os 5 \
+            --per-os-items   unit_tests
 
-  PETSc_DMPLEX:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UPSY/component_test_PETSc_DMPLEX
-      compile_script: compile_UPSY.csh
+  # Every batch is an instance of this same job; it runs only the tests (and unit tests)
+  # listed in matrix.tests, and skips the others.
+  #
+  # To add a test: copy the three steps of an existing test below, and replace its name
+  # (= the test folder name without the "component_test_" prefix) everywhere.
+  # select_batches checks that every test folder has these steps, and that they are consistent.
+  component_tests:
+    name: ${{ matrix.runner }} batch ${{ matrix.batch }} (~${{ matrix.estimated_minutes }} min)
+    needs: select_batches
+    if: needs.select_batches.outputs.batches != '[]'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.select_batches.outputs.batches) }}
+    env:
+      # Force single-threaded BLAS/OpenMP, so results are reproducible across machines
+      # with different core counts (must match automated_testing/*/update_references.csh)
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+    steps:
 
-  mesh_creation:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UPSY/component_test_mesh_creation
-      compile_script: compile_UPSY.csh
+    # Install all required packages and compile the code
+    # ==================================================
 
-  mesh_focussing:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UPSY/component_test_mesh_focussing
-      compile_script: compile_UPSY.csh
+      - name: Install csh (Required for .csh scripts on Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install csh
 
-  mesh_discretisation:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UPSY/component_test_mesh_discretisation
-      compile_script: compile_UPSY.csh
+      - name: Check out repository
+        uses: actions/checkout@v4
 
-  ugrid:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UPSY/component_test_ugrid
-      compile_script: compile_UPSY.csh
+      - name: Update submodules
+        run: |
+          git submodule update --init --remote
 
-  mesh_remapping_grid_grid:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UPSY/component_test_mesh_remapping_grid_grid
-      compile_script: compile_UPSY.csh
+      - name: Set up micromamba environment
+        uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-file: environment-ci.yml
+          environment-name: upsy
+          cache-environment: true
+          cache-downloads: true
 
-  mesh_remapping_mesh_grid:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UPSY/component_test_mesh_remapping_mesh_grid
-      compile_script: compile_UPSY.csh
+      - name: Set PKG_CONFIG_PATH
+        shell: micromamba-shell {0}
+        run: echo "PKG_CONFIG_PATH=${CONDA_PREFIX}/lib/pkgconfig:${PKG_CONFIG_PATH}" >> $GITHUB_ENV
 
-  mesh_remapping_mesh_mesh:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UPSY/component_test_mesh_remapping_mesh_mesh
-      compile_script: compile_UPSY.csh
+      - name: Verify compiler setup
+        shell: micromamba-shell {0}
+        run: gfortran --version
 
-  remapping_xy_grid_to_xy_grid:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UPSY/component_test_remapping_xy_grid_to_xy_grid
-      compile_script: compile_UPSY.csh
+    # Unit tests (only in the batch that has them): perf build first, since both
+    # builds go into build/, and the component tests below need the dev build.
+    # (!cancelled(), so that a failure in the perf build does not skip the rest)
+    # ==========================================================================
 
-  remapping_xy_grid_to_mesh:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UPSY/component_test_remapping_xy_grid_to_mesh
-      compile_script: compile_UPSY.csh
+      - name: unit_tests (compile perf)
+        id: compile_perf
+        if: contains(matrix.tests, 'unit_tests')
+        shell: micromamba-shell {0}
+        run: csh compile_UPSY.csh  perf  clean
 
-  remapping_mesh_to_xy_grid:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UPSY/component_test_remapping_mesh_to_xy_grid
-      compile_script: compile_UPSY.csh
+      - name: unit_tests (perf)
+        if: ${{ !cancelled() && steps.compile_perf.outcome == 'success' && contains(matrix.tests, 'unit_tests') }}
+        shell: micromamba-shell {0}
+        run: |
+          set -e
+          csh automated_testing/UPSY/unit_tests/test_script.csh
+          csh automated_testing/UPSY/unit_tests_multinode/test_script.csh
+          csh automated_testing/check_unit_tests.csh   automated_testing/UPSY/unit_tests/results/unit_tests_output.txt
+          csh automated_testing/check_unit_tests.csh   automated_testing/UPSY/unit_tests_multinode/results/unit_tests_output.txt
 
-  remapping_mesh_vertices_to_mesh_vertices:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UPSY/component_test_remapping_mesh_vertices_to_mesh_vertices
-      compile_script: compile_UPSY.csh
+      - name: Compile model code (dev)
+        id: compile
+        if: ${{ !cancelled() }}
+        shell: micromamba-shell {0}
+        run: csh compile_UPSY.csh  dev  clean
 
-  remapping_mesh_vertices_to_mesh_triangles:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UPSY/component_test_remapping_mesh_vertices_to_mesh_triangles
-      compile_script: compile_UPSY.csh
+      - name: unit_tests (dev)
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'unit_tests') }}
+        shell: micromamba-shell {0}
+        run: |
+          set -e
+          csh automated_testing/UPSY/unit_tests/test_script.csh
+          csh automated_testing/UPSY/unit_tests_multinode/test_script.csh
+          csh automated_testing/check_unit_tests.csh   automated_testing/UPSY/unit_tests/results/unit_tests_output.txt
+          csh automated_testing/check_unit_tests.csh   automated_testing/UPSY/unit_tests_multinode/results/unit_tests_output.txt
 
-  remapping_mesh_triangles_to_mesh_vertices:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UPSY/component_test_remapping_mesh_triangles_to_mesh_vertices
-      compile_script: compile_UPSY.csh
+    # Run the component tests in this batch and check their results against the reference.
+    # Three steps per test: run (incl. reducing the output to checksums), diff the checksum
+    # logfiles, and compare the reduced output to the reference. The last two run only if
+    # the first succeeded. (!cancelled(), so that one failing test does not skip the rest.)
+    # ======================================================================================
 
-  remapping_mesh_triangles_to_mesh_triangles:
-    uses: ./.github/workflows/UPSY_test_suite_run_and_check_test.yml
-    with:
-      test_path: automated_testing/UPSY/component_test_remapping_mesh_triangles_to_mesh_triangles
-      compile_script: compile_UPSY.csh
+      - name: PETSc_matrix_solving (run)
+        id: PETSc_matrix_solving
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'PETSc_matrix_solving') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_PETSc_matrix_solving
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: PETSc_matrix_solving (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.PETSc_matrix_solving.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_PETSc_matrix_solving
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: PETSc_matrix_solving (compare to reference)
+        if: ${{ !cancelled() && steps.PETSc_matrix_solving.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_PETSc_matrix_solving
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: PETSc_DMPLEX (run)
+        id: PETSc_DMPLEX
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'PETSc_DMPLEX') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_PETSc_DMPLEX
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: PETSc_DMPLEX (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.PETSc_DMPLEX.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_PETSc_DMPLEX
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: PETSc_DMPLEX (compare to reference)
+        if: ${{ !cancelled() && steps.PETSc_DMPLEX.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_PETSc_DMPLEX
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: mesh_creation (run)
+        id: mesh_creation
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'mesh_creation') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_creation
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: mesh_creation (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.mesh_creation.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_creation
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: mesh_creation (compare to reference)
+        if: ${{ !cancelled() && steps.mesh_creation.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_creation
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: mesh_focussing (run)
+        id: mesh_focussing
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'mesh_focussing') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_focussing
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: mesh_focussing (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.mesh_focussing.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_focussing
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: mesh_focussing (compare to reference)
+        if: ${{ !cancelled() && steps.mesh_focussing.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_focussing
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: mesh_discretisation (run)
+        id: mesh_discretisation
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'mesh_discretisation') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_discretisation
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: mesh_discretisation (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.mesh_discretisation.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_discretisation
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: mesh_discretisation (compare to reference)
+        if: ${{ !cancelled() && steps.mesh_discretisation.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_discretisation
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: ugrid (run)
+        id: ugrid
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'ugrid') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_ugrid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: ugrid (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.ugrid.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_ugrid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: ugrid (compare to reference)
+        if: ${{ !cancelled() && steps.ugrid.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_ugrid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: mesh_remapping_grid_grid (run)
+        id: mesh_remapping_grid_grid
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'mesh_remapping_grid_grid') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_remapping_grid_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: mesh_remapping_grid_grid (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.mesh_remapping_grid_grid.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_remapping_grid_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: mesh_remapping_grid_grid (compare to reference)
+        if: ${{ !cancelled() && steps.mesh_remapping_grid_grid.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_remapping_grid_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: mesh_remapping_mesh_grid (run)
+        id: mesh_remapping_mesh_grid
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'mesh_remapping_mesh_grid') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_remapping_mesh_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: mesh_remapping_mesh_grid (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.mesh_remapping_mesh_grid.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_remapping_mesh_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: mesh_remapping_mesh_grid (compare to reference)
+        if: ${{ !cancelled() && steps.mesh_remapping_mesh_grid.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_remapping_mesh_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: mesh_remapping_mesh_mesh (run)
+        id: mesh_remapping_mesh_mesh
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'mesh_remapping_mesh_mesh') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_remapping_mesh_mesh
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: mesh_remapping_mesh_mesh (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.mesh_remapping_mesh_mesh.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_remapping_mesh_mesh
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: mesh_remapping_mesh_mesh (compare to reference)
+        if: ${{ !cancelled() && steps.mesh_remapping_mesh_mesh.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_mesh_remapping_mesh_mesh
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: remapping_xy_grid_to_xy_grid (run)
+        id: remapping_xy_grid_to_xy_grid
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'remapping_xy_grid_to_xy_grid') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_xy_grid_to_xy_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: remapping_xy_grid_to_xy_grid (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.remapping_xy_grid_to_xy_grid.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_xy_grid_to_xy_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: remapping_xy_grid_to_xy_grid (compare to reference)
+        if: ${{ !cancelled() && steps.remapping_xy_grid_to_xy_grid.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_xy_grid_to_xy_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: remapping_xy_grid_to_mesh (run)
+        id: remapping_xy_grid_to_mesh
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'remapping_xy_grid_to_mesh') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_xy_grid_to_mesh
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: remapping_xy_grid_to_mesh (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.remapping_xy_grid_to_mesh.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_xy_grid_to_mesh
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: remapping_xy_grid_to_mesh (compare to reference)
+        if: ${{ !cancelled() && steps.remapping_xy_grid_to_mesh.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_xy_grid_to_mesh
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: remapping_mesh_to_xy_grid (run)
+        id: remapping_mesh_to_xy_grid
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'remapping_mesh_to_xy_grid') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_mesh_to_xy_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: remapping_mesh_to_xy_grid (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.remapping_mesh_to_xy_grid.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_mesh_to_xy_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: remapping_mesh_to_xy_grid (compare to reference)
+        if: ${{ !cancelled() && steps.remapping_mesh_to_xy_grid.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_mesh_to_xy_grid
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: remapping_mesh_vertices_to_mesh_vertices (run)
+        id: remapping_mesh_vertices_to_mesh_vertices
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'remapping_mesh_vertices_to_mesh_vertices') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_mesh_vertices_to_mesh_vertices
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: remapping_mesh_vertices_to_mesh_vertices (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.remapping_mesh_vertices_to_mesh_vertices.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_mesh_vertices_to_mesh_vertices
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: remapping_mesh_vertices_to_mesh_vertices (compare to reference)
+        if: ${{ !cancelled() && steps.remapping_mesh_vertices_to_mesh_vertices.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_mesh_vertices_to_mesh_vertices
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: remapping_mesh_vertices_to_mesh_triangles (run)
+        id: remapping_mesh_vertices_to_mesh_triangles
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'remapping_mesh_vertices_to_mesh_triangles') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_mesh_vertices_to_mesh_triangles
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: remapping_mesh_vertices_to_mesh_triangles (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.remapping_mesh_vertices_to_mesh_triangles.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_mesh_vertices_to_mesh_triangles
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: remapping_mesh_vertices_to_mesh_triangles (compare to reference)
+        if: ${{ !cancelled() && steps.remapping_mesh_vertices_to_mesh_triangles.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_mesh_vertices_to_mesh_triangles
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: remapping_mesh_triangles_to_mesh_vertices (run)
+        id: remapping_mesh_triangles_to_mesh_vertices
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'remapping_mesh_triangles_to_mesh_vertices') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_mesh_triangles_to_mesh_vertices
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: remapping_mesh_triangles_to_mesh_vertices (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.remapping_mesh_triangles_to_mesh_vertices.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_mesh_triangles_to_mesh_vertices
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: remapping_mesh_triangles_to_mesh_vertices (compare to reference)
+        if: ${{ !cancelled() && steps.remapping_mesh_triangles_to_mesh_vertices.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_mesh_triangles_to_mesh_vertices
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: remapping_mesh_triangles_to_mesh_triangles (run)
+        id: remapping_mesh_triangles_to_mesh_triangles
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'remapping_mesh_triangles_to_mesh_triangles') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_mesh_triangles_to_mesh_triangles
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: remapping_mesh_triangles_to_mesh_triangles (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.remapping_mesh_triangles_to_mesh_triangles.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_mesh_triangles_to_mesh_triangles
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: remapping_mesh_triangles_to_mesh_triangles (compare to reference)
+        if: ${{ !cancelled() && steps.remapping_mesh_triangles_to_mesh_triangles.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UPSY/component_test_remapping_mesh_triangles_to_mesh_triangles
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare

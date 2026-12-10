@@ -156,11 +156,12 @@ contains
     class default
       call crash('unsupported grid type')
     class is (type_xy_grid)
-      ! Bounding box determined by destination grid
-      self%xmin = grid_dst%xmin
-      self%xmax = grid_dst%xmax
-      self%ymin = grid_dst%ymin
-      self%ymax = grid_dst%ymax
+      ! Bounding box determined by destination grid (the outer edges of its cells,
+      ! as in build_from_xy_grid; xmin etc. are the outermost cell centres)
+      self%xmin = grid_dst%xmin - grid_dst%dx / 2._dp
+      self%xmax = grid_dst%xmax + grid_dst%dx / 2._dp
+      self%ymin = grid_dst%ymin - grid_dst%dx / 2._dp
+      self%ymax = grid_dst%ymax + grid_dst%dx / 2._dp
     class is (type_mesh)
     ! Bounding box determined by destination grid
       self%xmin = grid_dst%xmin
@@ -174,10 +175,11 @@ contains
       class default
         call crash('unsupported grid type')
       class is (type_xy_grid)
-        self%xmin = grid_src%xmin
-        self%xmax = grid_src%xmax
-        self%ymin = grid_src%ymin
-        self%ymax = grid_src%ymax
+        ! (the outer edges of its cells, as in build_from_xy_grid; xmin etc. are the outermost cell centres)
+        self%xmin = grid_src%xmin - grid_src%dx / 2._dp
+        self%xmax = grid_src%xmax + grid_src%dx / 2._dp
+        self%ymin = grid_src%ymin - grid_src%dx / 2._dp
+        self%ymax = grid_src%ymax + grid_src%dx / 2._dp
       class is (type_mesh)
       ! Bounding box determined by destination grid
         self%xmin = grid_src%xmin

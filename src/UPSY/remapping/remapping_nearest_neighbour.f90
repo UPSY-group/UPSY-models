@@ -8,18 +8,24 @@ contains
     class(type_map), intent(inout) :: self
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_CSR_remapping_operator_nearest_neighbour'
-    type(type_ugrid)            :: ugrid_src
-    type(type_ugrid)            :: ugrid_dst
-    integer                     :: face_index_src, face_index_dst
-    real(dp), dimension(2)      :: p
+    character(len=*), parameter        :: routine_name = 'calc_CSR_remapping_operator_nearest_neighbour'
+    type(type_ugrid)                   :: ugrid_src
+    type(type_ugrid)                   :: ugrid_dst
+    integer, dimension(:), allocatable :: i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src
+    integer, dimension(:), allocatable :: i_ugrid_to_i_grid_dst, i_grid_to_i_ugrid_dst
+    integer                            :: face_index_src, i_src, face_index_dst, i_dst
+    real(dp), dimension(2)             :: p
 
     ! Add routine to path
     call init_routine( routine_name)
 
     ! Create ugrids from source and destination grids
-    call ugrid_src%build_from_grid( self%ct%grid_src, self%ct%Arakawa_grid_src)
-    call ugrid_dst%build_from_grid( self%ct%grid_dst, self%ct%Arakawa_grid_dst)
+    call ugrid_src%build_from_grid( self%ct%grid_src, self%ct%Arakawa_grid_src, &
+      i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &
+      self%ct%projection%name(), self%ct%xmin, self%ct%xmax, self%ct%ymin, self%ct%ymax)
+    call ugrid_dst%build_from_grid( self%ct%grid_dst, self%ct%Arakawa_grid_dst, &
+      i_ugrid_to_i_grid_dst, i_grid_to_i_ugrid_dst, &
+      self%ct%projection%name(), self%ct%xmin, self%ct%xmax, self%ct%ymin, self%ct%ymax)
 
     call allocate_remapping_CSR_matrix( ugrid_src, ugrid_dst, self%M)
 
@@ -38,7 +44,12 @@ contains
       end if
 
       call ugrid_src%find_containing_face( p, face_index_src)
-      call self%M%add_entry( face_index_dst, face_index_src, 1._dp)
+
+      ! Translate ugrid face indices to source/destination grid cell indices
+      i_src = i_ugrid_to_i_grid_src( face_index_src)
+      i_dst = i_ugrid_to_i_grid_dst( face_index_dst)
+
+      call self%M%add_entry( i_dst, i_src, 1._dp)
 
     end do
 

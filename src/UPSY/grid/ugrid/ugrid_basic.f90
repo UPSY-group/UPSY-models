@@ -42,25 +42,33 @@ module ugrid_basic
   ! Interfaces for procedures defined in submodules
   interface
 
-    module subroutine build_from_mesh( ugrid, mesh, mesh_Arakawa_grid)
-      type(type_ugrid),        intent(inout) :: ugrid
-      type(type_mesh),         intent(in   ) :: mesh
-      type(type_Arakawa_grid), intent(in   ) :: mesh_Arakawa_grid
+    module subroutine build_from_mesh( ugrid, mesh, mesh_Arakawa_grid, &
+      i_ugrid_to_i_grid, i_grid_to_i_ugrid)
+      type(type_ugrid),                   intent(inout) :: ugrid
+      type(type_mesh),                    intent(in   ) :: mesh
+      type(type_Arakawa_grid),            intent(in   ) :: mesh_Arakawa_grid
+      integer, dimension(:), allocatable, intent(  out) :: i_ugrid_to_i_grid
+      integer, dimension(:), allocatable, intent(  out) :: i_grid_to_i_ugrid
     end subroutine build_from_mesh
 
-    module subroutine build_from_xy_grid( ugrid, xy_grid, xy_grid_Arakawa_grid)
-      type(type_ugrid),        intent(inout) :: ugrid
-      type(type_xy_grid),      intent(in   ) :: xy_grid
-      type(type_Arakawa_grid), intent(in   ) :: xy_grid_Arakawa_grid
+    module subroutine build_from_xy_grid( ugrid, xy_grid, xy_grid_Arakawa_grid, &
+      i_ugrid_to_i_grid, i_grid_to_i_ugrid)
+      type(type_ugrid),                   intent(inout) :: ugrid
+      type(type_xy_grid),                 intent(in   ) :: xy_grid
+      type(type_Arakawa_grid),            intent(in   ) :: xy_grid_Arakawa_grid
+      integer, dimension(:), allocatable, intent(  out) :: i_ugrid_to_i_grid
+      integer, dimension(:), allocatable, intent(  out) :: i_grid_to_i_ugrid
     end subroutine build_from_xy_grid
 
     module subroutine build_from_lonlat_grid( ugrid, lonlat_grid, lonlat_grid_Arakawa_grid, &
-      choice_projection, xmin, xmax, ymin, ymax)
-      type(type_ugrid),           intent(inout) :: ugrid
-      type(type_lonlat_grid),     intent(in   ) :: lonlat_grid
-      type(type_Arakawa_grid),    intent(in   ) :: lonlat_grid_Arakawa_grid
-      character(len=*), optional, intent(in   ) :: choice_projection
-      real(dp),         optional, intent(in   ) :: xmin, xmax, ymin, ymax
+      i_ugrid_to_i_grid, i_grid_to_i_ugrid, choice_projection, xmin, xmax, ymin, ymax)
+      type(type_ugrid),                   intent(inout) :: ugrid
+      type(type_lonlat_grid),             intent(in   ) :: lonlat_grid
+      type(type_Arakawa_grid),            intent(in   ) :: lonlat_grid_Arakawa_grid
+      integer, dimension(:), allocatable, intent(  out) :: i_ugrid_to_i_grid
+      integer, dimension(:), allocatable, intent(  out) :: i_grid_to_i_ugrid
+      character(len=*), optional,         intent(in   ) :: choice_projection
+      real(dp),         optional,         intent(in   ) :: xmin, xmax, ymin, ymax
     end subroutine build_from_lonlat_grid
 
     module subroutine find_containing_face( self, p, face_index)
@@ -100,15 +108,17 @@ module ugrid_basic
 contains
 
   subroutine build_from_grid( self, grid, grid_Arakawa_grid, &
-    choice_projection, xmin, xmax, ymin, ymax)
+    i_ugrid_to_i_grid, i_grid_to_i_ugrid, choice_projection, xmin, xmax, ymin, ymax)
     ! Build a ugrid object from an existing mesh, x/y-grid, or lon/lat-grid object
 
     ! In/output variables:
-    class(type_ugrid),          intent(inout) :: self
-    class(atype_grid),          intent(in   ) :: grid
-    type(type_Arakawa_grid),    intent(in   ) :: grid_Arakawa_grid
-    character(len=*), optional, intent(in   ) :: choice_projection
-    real(dp),         optional, intent(in   ) :: xmin, xmax, ymin, ymax
+    class(type_ugrid),                  intent(inout) :: self
+    class(atype_grid),                  intent(in   ) :: grid
+    type(type_Arakawa_grid),            intent(in   ) :: grid_Arakawa_grid
+    integer, dimension(:), allocatable, intent(  out) :: i_ugrid_to_i_grid
+    integer, dimension(:), allocatable, intent(  out) :: i_grid_to_i_ugrid
+    character(len=*),         optional, intent(in   ) :: choice_projection
+    real(dp),                 optional, intent(in   ) :: xmin, xmax, ymin, ymax
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'build_from_grid'
@@ -120,12 +130,14 @@ contains
       class default
         call crash('unsupported grid type')
       class is (type_mesh)
-        call build_from_mesh( self, g, grid_Arakawa_grid)
+        call build_from_mesh( self, g, grid_Arakawa_grid, &
+          i_ugrid_to_i_grid, i_grid_to_i_ugrid)
       class is (type_xy_grid)
-        call build_from_xy_grid( self, g, grid_Arakawa_grid)
+        call build_from_xy_grid( self, g, grid_Arakawa_grid, &
+          i_ugrid_to_i_grid, i_grid_to_i_ugrid)
       class is (type_lonlat_grid)
         call build_from_lonlat_grid( self, g, grid_Arakawa_grid, &
-          choice_projection, xmin, xmax, ymin, ymax)
+          i_ugrid_to_i_grid, i_grid_to_i_ugrid, choice_projection, xmin, xmax, ymin, ymax)
     end select
 
     call self%find_containing_face_floodfill%create( &

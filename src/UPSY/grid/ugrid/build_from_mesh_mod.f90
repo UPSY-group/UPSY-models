@@ -2,12 +2,15 @@ submodule( ugrid_basic) build_from_mesh_mod
 
 contains
 
-  subroutine build_from_mesh( ugrid, mesh, mesh_Arakawa_grid)
+  subroutine build_from_mesh( ugrid, mesh, mesh_Arakawa_grid, &
+    i_ugrid_to_i_grid, i_grid_to_i_ugrid)
 
     ! In/output variables:
-    type(type_ugrid),        intent(inout) :: ugrid
-    type(type_mesh),         intent(in   ) :: mesh
-    type(type_Arakawa_grid), intent(in   ) :: mesh_Arakawa_grid
+    type(type_ugrid),                   intent(inout) :: ugrid
+    type(type_mesh),                    intent(in   ) :: mesh
+    type(type_Arakawa_grid),            intent(in   ) :: mesh_Arakawa_grid
+    integer, dimension(:), allocatable, intent(  out) :: i_ugrid_to_i_grid
+    integer, dimension(:), allocatable, intent(  out) :: i_grid_to_i_ugrid
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'build_from_mesh'
@@ -27,13 +30,13 @@ contains
     ! Build from the mesh a-grid (vertices), b-grid (triangles), or c-grid (edges)
     if     (mesh_Arakawa_grid == Arakawa_grid%a()) then
       ugrid%name = 'ugrid_mesh_' // trim( mesh%name) // '_a'
-      call build_from_mesh_vertices( ugrid, mesh)
+      call build_from_mesh_vertices( ugrid, mesh, i_ugrid_to_i_grid, i_grid_to_i_ugrid)
     elseif (mesh_Arakawa_grid == Arakawa_grid%b()) then
       ugrid%name = 'ugrid_mesh_' // trim( mesh%name) // '_b'
-      call build_from_mesh_triangles( ugrid, mesh)
+      call build_from_mesh_triangles( ugrid, mesh, i_ugrid_to_i_grid, i_grid_to_i_ugrid)
     elseif (mesh_Arakawa_grid == Arakawa_grid%c()) then
       ugrid%name = 'ugrid_mesh_' // trim( mesh%name) // '_c'
-      call crash('fixme!')
+      call crash('building ugrid from mesh edges not (yet) supported')
     else
       call crash('unsupported Arakawa grid')
     end if
@@ -43,16 +46,18 @@ contains
 
   end subroutine build_from_mesh
 
-  subroutine build_from_mesh_vertices( ugrid, mesh)
+  subroutine build_from_mesh_vertices( ugrid, mesh, i_ugrid_to_i_grid, i_grid_to_i_ugrid)
     ! Build a ugrid from the mesh vertices (i.e. the Voronoi mesh)
 
     ! In/output variables:
-    type(type_ugrid), intent(inout) :: ugrid
-    type(type_mesh),  intent(in   ) :: mesh
+    type(type_ugrid),                   intent(inout) :: ugrid
+    type(type_mesh),                    intent(in   ) :: mesh
+    integer, dimension(:), allocatable, intent(  out) :: i_ugrid_to_i_grid
+    integer, dimension(:), allocatable, intent(  out) :: i_grid_to_i_ugrid
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'build_from_mesh_vertices'
-    integer                     :: vi
+    integer                     :: vi, fi
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -109,21 +114,31 @@ contains
     ! Parallelisation info
     ugrid%pai = mesh%pai_V
 
+    ! Translation tables (one-to-one for this simple case)
+    allocate( i_ugrid_to_i_grid( ugrid%nFaces))
+    allocate( i_grid_to_i_ugrid( ugrid%nFaces))
+    do fi = 1, ugrid%nFaces
+      i_ugrid_to_i_grid( fi) = fi
+      i_grid_to_i_ugrid( fi) = fi
+    end do
+
     ! Finalise routine path
     call finalise_routine( routine_name, n_extra_MPI_windows_expected = 6)
 
   end subroutine build_from_mesh_vertices
 
-  subroutine build_from_mesh_triangles( ugrid, mesh)
+  subroutine build_from_mesh_triangles( ugrid, mesh, i_ugrid_to_i_grid, i_grid_to_i_ugrid)
     ! Build a ugrid from the mesh triangles (i.e. the normal mesh)
 
     ! In/output variables:
-    type(type_ugrid), intent(inout) :: ugrid
-    type(type_mesh),  intent(in   ) :: mesh
+    type(type_ugrid),                   intent(inout) :: ugrid
+    type(type_mesh),                    intent(in   ) :: mesh
+    integer, dimension(:), allocatable, intent(  out) :: i_ugrid_to_i_grid
+    integer, dimension(:), allocatable, intent(  out) :: i_grid_to_i_ugrid
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'build_from_mesh_triangles'
-    integer                     :: ti, n
+    integer                     :: ti, n, fi
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -181,6 +196,14 @@ contains
 
     ! Parallelisation info
     ugrid%pai = mesh%pai_Tri
+
+    ! Translation tables (one-to-one for this simple case)
+    allocate( i_ugrid_to_i_grid( ugrid%nFaces))
+    allocate( i_grid_to_i_ugrid( ugrid%nFaces))
+    do fi = 1, ugrid%nFaces
+      i_ugrid_to_i_grid( fi) = fi
+      i_grid_to_i_ugrid( fi) = fi
+    end do
 
     ! Finalise routine path
     call finalise_routine( routine_name, n_extra_MPI_windows_expected = 6)

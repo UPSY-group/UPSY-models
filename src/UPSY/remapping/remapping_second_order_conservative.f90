@@ -10,21 +10,32 @@ contains
     class(type_map),  intent(inout) :: self
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_CSR_remapping_operator_second_order_conservative'
-    type(type_ugrid)            :: ugrid_src
-    type(type_ugrid)            :: ugrid_dst
-    type(type_CSR_matrix_dp)    :: M0_CSR, M_ddx_CSR, M_ddy_CSR
-    type(type_CSR_matrix_dp)    :: M_xdy_CSR, M_mxydx_CSR, M_xydy_CSR
-    type(tMat)                  :: w0, w1x, w1y
-    type(tMat)                  :: M
-    integer                     :: ierr
+    character(len=*), parameter        :: routine_name = 'calc_CSR_remapping_operator_second_order_conservative'
+    type(type_ugrid)                   :: ugrid_src
+    type(type_ugrid)                   :: ugrid_dst
+    integer, dimension(:), allocatable :: i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src
+    integer, dimension(:), allocatable :: i_ugrid_to_i_grid_dst, i_grid_to_i_ugrid_dst
+    type(type_CSR_matrix_dp)           :: M0_CSR, M_ddx_CSR, M_ddy_CSR
+    type(type_CSR_matrix_dp)           :: M_xdy_CSR, M_mxydx_CSR, M_xydy_CSR
+    type(tMat)                         :: w0, w1x, w1y
+    type(tMat)                         :: M
+    integer                            :: ierr
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    call calc_2nd_ord_cons_ugrids_and_map_gradient_matrices( self, ugrid_src, ugrid_dst, M0_CSR, M_ddx_CSR, M_ddy_CSR)
-    call calc_line_integral_matrices( ugrid_src, ugrid_dst, M_xdy_CSR, M_mxydx_CSR, M_xydy_CSR)
-    call calc_2nd_ord_cons_w_matrices( ugrid_src, ugrid_dst, M_xdy_CSR, M_mxydx_CSR, M_xydy_CSR, w0, w1x, w1y)
+    call calc_2nd_ord_cons_ugrids_and_map_gradient_matrices( self, ugrid_src, ugrid_dst, &
+      i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &
+      i_ugrid_to_i_grid_dst, i_grid_to_i_ugrid_dst, &
+      M0_CSR, M_ddx_CSR, M_ddy_CSR)
+    call calc_line_integral_matrices( ugrid_src, ugrid_dst, &
+      i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &
+      i_ugrid_to_i_grid_dst, i_grid_to_i_ugrid_dst, &
+      M_xdy_CSR, M_mxydx_CSR, M_xydy_CSR)
+    call calc_2nd_ord_cons_w_matrices( ugrid_src, &
+      i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &
+      i_ugrid_to_i_grid_dst, i_grid_to_i_ugrid_dst, &
+      M_xdy_CSR, M_mxydx_CSR, M_xydy_CSR, w0, w1x, w1y)
     call calc_2nd_ord_cons_remapping_matrix( M0_CSR, M_ddx_CSR, M_ddy_CSR, w0, w1x, w1y, M)
     call mat_petsc2CSR( M, self%M)
 
@@ -52,16 +63,23 @@ contains
 
   end subroutine calc_CSR_remapping_operator_second_order_conservative
 
-  subroutine calc_2nd_ord_cons_ugrids_and_map_gradient_matrices( self, ugrid_src, ugrid_dst, M0_CSR, M_ddx_CSR, M_ddy_CSR)
+  subroutine calc_2nd_ord_cons_ugrids_and_map_gradient_matrices( self, ugrid_src, ugrid_dst, &
+    i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &
+    i_ugrid_to_i_grid_dst, i_grid_to_i_ugrid_dst, &
+    M0_CSR, M_ddx_CSR, M_ddy_CSR)
     ! Calculate the mapping matrix M0 and the gradient matrices M_ddx, M_ddy
 
     ! In/output variables:
-    class(type_map),          intent(inout) :: self
-    type(type_ugrid)        , intent(  out) :: ugrid_src
-    type(type_ugrid)        , intent(  out) :: ugrid_dst
-    type(type_CSR_matrix_dp), intent(  out) :: M0_CSR
-    type(type_CSR_matrix_dp), intent(  out) :: M_ddx_CSR
-    type(type_CSR_matrix_dp), intent(  out) :: M_ddy_CSR
+    class(type_map),                    intent(inout) :: self
+    type(type_ugrid)        ,           intent(  out) :: ugrid_src
+    type(type_ugrid)        ,           intent(  out) :: ugrid_dst
+    integer, dimension(:), allocatable, intent(  out) :: i_ugrid_to_i_grid_src
+    integer, dimension(:), allocatable, intent(  out) :: i_grid_to_i_ugrid_src
+    integer, dimension(:), allocatable, intent(  out) :: i_ugrid_to_i_grid_dst
+    integer, dimension(:), allocatable, intent(  out) :: i_grid_to_i_ugrid_dst
+    type(type_CSR_matrix_dp),           intent(  out) :: M0_CSR
+    type(type_CSR_matrix_dp),           intent(  out) :: M_ddx_CSR
+    type(type_CSR_matrix_dp),           intent(  out) :: M_ddy_CSR
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'calc_2nd_ord_cons_ugrids_and_map_gradient_matrices'
@@ -70,7 +88,9 @@ contains
     call init_routine( routine_name)
 
     ! Destination grid is always the same
-    call ugrid_dst%build_from_grid( self%ct%grid_dst, self%ct%Arakawa_grid_dst)
+    call ugrid_dst%build_from_grid( self%ct%grid_dst, self%ct%Arakawa_grid_dst, &
+      i_ugrid_to_i_grid_dst, i_grid_to_i_ugrid_dst, &
+      self%ct%projection%name(), self%ct%xmin, self%ct%xmax, self%ct%ymin, self%ct%ymax)
 
     select type (g => self%ct%grid_src)
       class default
@@ -78,12 +98,16 @@ contains
       class is (type_mesh)
 
         if     (self%ct%Arakawa_grid_src == Arakawa_grid%a()) then
-          call ugrid_src%build_from_grid( self%ct%grid_src, Arakawa_grid%b())
+          call ugrid_src%build_from_grid( self%ct%grid_src, Arakawa_grid%b(), &
+            i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &
+            self%ct%projection%name(), self%ct%xmin, self%ct%xmax, self%ct%ymin, self%ct%ymax)
           M0_CSR    = g%M_map_a_b
           M_ddx_CSR = g%M_ddx_a_b
           M_ddy_CSR = g%M_ddy_a_b
         elseif (self%ct%Arakawa_grid_src == Arakawa_grid%b()) then
-          call ugrid_src%build_from_grid( self%ct%grid_src, Arakawa_grid%b())
+          call ugrid_src%build_from_grid( self%ct%grid_src, Arakawa_grid%b(), &
+            i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &
+            self%ct%projection%name(), self%ct%xmin, self%ct%xmax, self%ct%ymin, self%ct%ymax)
           call M0_CSR%identity( g%nTri, g%nTri_loc, g%pai_Tri, g%pai_Tri)
           M_ddx_CSR = g%M_ddx_b_b
           M_ddy_CSR = g%M_ddy_b_b
@@ -95,7 +119,9 @@ contains
 
       class is (type_xy_grid)
 
-        call ugrid_src%build_from_grid( self%ct%grid_src, self%ct%Arakawa_grid_src)
+        call ugrid_src%build_from_grid( self%ct%grid_src, self%ct%Arakawa_grid_src, &
+            i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &
+            self%ct%projection%name(), self%ct%xmin, self%ct%xmax, self%ct%ymin, self%ct%ymax)
         call M0_CSR%identity( g%n, g%n_loc, g%pai, g%pai)
         call g%calc_matrix_operators( M_ddx_CSR, M_ddy_CSR)
 
@@ -113,11 +139,17 @@ contains
 
   end subroutine calc_2nd_ord_cons_ugrids_and_map_gradient_matrices
 
-  subroutine calc_2nd_ord_cons_w_matrices( ugrid_src, ugrid_dst, M_xdy_CSR, M_mxydx_CSR, M_xydy_CSR, w0, w1x, w1y)
+  subroutine calc_2nd_ord_cons_w_matrices( ugrid_src, &
+    i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &
+    i_ugrid_to_i_grid_dst, i_grid_to_i_ugrid_dst, &
+    M_xdy_CSR, M_mxydx_CSR, M_xydy_CSR, w0, w1x, w1y)
 
     ! In/output variables
     type(type_ugrid)        , intent(in   ) :: ugrid_src
-    type(type_ugrid)        , intent(in   ) :: ugrid_dst
+    integer, dimension(:),    intent(in   ) :: i_ugrid_to_i_grid_src
+    integer, dimension(:),    intent(in   ) :: i_grid_to_i_ugrid_src
+    integer, dimension(:),    intent(in   ) :: i_ugrid_to_i_grid_dst
+    integer, dimension(:),    intent(in   ) :: i_grid_to_i_ugrid_dst
     type(type_CSR_matrix_dp), intent(in   ) :: M_xdy_CSR
     type(type_CSR_matrix_dp), intent(in   ) :: M_mxydx_CSR
     type(type_CSR_matrix_dp), intent(in   ) :: M_xydy_CSR
@@ -186,7 +218,7 @@ contains
       PetscCall( MatGetRow( M_mxydx, n-1, ncols, cols_, vals_, ierr))
       do k = 1, ncols
         face_index = cols_( k)+1
-        x_src = ugrid_src%face_coordinates( face_index,1)
+        x_src = ugrid_src%face_coordinates( i_ugrid_to_i_grid_src( face_index),1)
         w1x_row_( k) = (vals_( k) / A_overlap_tot) - (x_src * w0_row( k))
         PetscCall( MatSetValues( w1x, 1, [n-1], 1, [cols_( k)], [w1x_row_( k)], INSERT_VALUES, ierr))
       end do
@@ -196,7 +228,7 @@ contains
       PetscCall( MatGetRow( M_xydy, n-1, ncols, cols_, vals_, ierr))
       do k = 1, ncols
         face_index = cols_( k)+1
-        y_src = ugrid_src%face_coordinates( face_index,2)
+        y_src = ugrid_src%face_coordinates( i_ugrid_to_i_grid_src( face_index),2)
         w1y_row_( k) = (vals_( k) / A_overlap_tot) - (y_src * w0_row( k))
         PetscCall( MatSetValues( w1y, 1, [n-1], 1, [cols_( k)], [w1y_row_( k)], INSERT_VALUES, ierr))
       end do

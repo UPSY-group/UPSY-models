@@ -70,12 +70,14 @@ contains
     character(len=*), intent(in) :: test_xy_grid_filename
 
     ! Local variables:
-    character(len=*), parameter   :: routine_name = 'run_ugrid_tests_on_xy_grid'
-    type(type_xy_grid)            :: xy_grid
-    character(len=:), allocatable :: xy_grid_raw_name
-    integer                       :: ncid
-    type(type_ugrid)              :: ugrid_a
-    character(len=:), allocatable :: filename_a
+    character(len=*), parameter        :: routine_name = 'run_ugrid_tests_on_xy_grid'
+    type(type_xy_grid)                 :: xy_grid
+    character(len=:), allocatable      :: xy_grid_raw_name
+    integer                            :: ncid
+    type(type_ugrid)                   :: ugrid_a
+    integer, dimension(:), allocatable :: i_ugrid_to_i_grid
+    integer, dimension(:), allocatable :: i_grid_to_i_ugrid
+    character(len=:), allocatable      :: filename_a
 
     ! Add routine to call stack
     call init_routine( routine_name)
@@ -91,7 +93,7 @@ contains
     call close_netcdf_file( ncid)
 
     ! Convert x/y-grid to ugrid and save to NetCDF
-    call ugrid_a%build_from_grid( xy_grid, Arakawa_grid%a())
+    call ugrid_a%build_from_grid( xy_grid, Arakawa_grid%a(), i_ugrid_to_i_grid, i_grid_to_i_ugrid)
     filename_a = trim( output_dir) // '/ugrid_' // xy_grid_raw_name( 1:len_trim( xy_grid_raw_name)-3) // '_a.nc'
     call save_ugrid_as_netcdf( filename_a, ugrid_a)
 
@@ -107,16 +109,18 @@ contains
     character(len=*), intent(in) :: test_lonlat_grid_filename
 
     ! Local variables:
-    character(len=*), parameter   :: routine_name = 'run_ugrid_tests_on_lonlat_grid'
-    type(type_lonlat_grid)        :: lonlat_grid
-    character(len=:), allocatable :: lonlat_grid_raw_name
-    integer                       :: ncid
-    type(type_ugrid)              :: ugrid
-    character(len=:), allocatable :: filename
-    real(dp), parameter           :: xmin        = -3040e3_dp
-    real(dp), parameter           :: xmax        =  3040e3_dp
-    real(dp), parameter           :: ymin        = -3040e3_dp
-    real(dp), parameter           :: ymax        =  3040e3_dp
+    character(len=*), parameter        :: routine_name = 'run_ugrid_tests_on_lonlat_grid'
+    type(type_lonlat_grid)             :: lonlat_grid
+    character(len=:), allocatable      :: lonlat_grid_raw_name
+    integer                            :: ncid
+    type(type_ugrid)                   :: ugrid
+    integer, dimension(:), allocatable :: i_ugrid_to_i_grid
+    integer, dimension(:), allocatable :: i_grid_to_i_ugrid
+    character(len=:), allocatable      :: filename
+    real(dp), parameter                :: xmin        = -3040e3_dp
+    real(dp), parameter                :: xmax        =  3040e3_dp
+    real(dp), parameter                :: ymin        = -3040e3_dp
+    real(dp), parameter                :: ymax        =  3040e3_dp
 
     ! Add routine to call stack
     call init_routine( routine_name)
@@ -133,6 +137,7 @@ contains
 
     ! Convert lon/lat-grid to ugrid and save to NetCDF
     call ugrid%build_from_grid( lonlat_grid, UPSY%Arakawa_grid%a(), &
+      i_ugrid_to_i_grid, i_grid_to_i_ugrid, &
       choice_projection = 'oblique_stereographic_Antarctica', &
       xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax)
 
@@ -151,12 +156,16 @@ contains
     character(len=*), intent(in) :: test_mesh_filename
 
     ! Local variables:
-    character(len=*), parameter   :: routine_name = 'run_ugrid_tests_on_mesh'
-    type(type_mesh)               :: mesh
-    character(len=:), allocatable :: mesh_raw_name
-    integer                       :: ncid
-    type(type_ugrid)              :: ugrid_a, ugrid_b
-    character(len=:), allocatable :: filename_a, filename_b
+    character(len=*), parameter        :: routine_name = 'run_ugrid_tests_on_mesh'
+    type(type_mesh)                    :: mesh
+    character(len=:), allocatable      :: mesh_raw_name
+    integer                            :: ncid
+    type(type_ugrid)                   :: ugrid_a, ugrid_b
+    integer, dimension(:), allocatable :: i_ugrid_to_i_grid_a
+    integer, dimension(:), allocatable :: i_grid_to_i_ugrid_a
+    integer, dimension(:), allocatable :: i_ugrid_to_i_grid_b
+    integer, dimension(:), allocatable :: i_grid_to_i_ugrid_b
+    character(len=:), allocatable      :: filename_a, filename_b
 
     ! Add routine to call stack
     call init_routine( routine_name)
@@ -175,11 +184,11 @@ contains
     call assert( mesh%is_self_consistent(), 'mesh is not self-consistent')
 
     ! Convert mesh to ugrid and save to NetCDF
-    call ugrid_a%build_from_grid( mesh, Arakawa_grid%a())
+    call ugrid_a%build_from_grid( mesh, Arakawa_grid%a(), i_ugrid_to_i_grid_a, i_grid_to_i_ugrid_a)
     filename_a = trim( output_dir) // '/ugrid_' // mesh_raw_name( 1:len_trim( mesh_raw_name)-3) // '_a.nc'
     call save_ugrid_as_netcdf( filename_a, ugrid_a)
 
-    call ugrid_b%build_from_grid( mesh, Arakawa_grid%b())
+    call ugrid_b%build_from_grid( mesh, Arakawa_grid%b(), i_ugrid_to_i_grid_b, i_grid_to_i_ugrid_b)
     filename_b = trim( output_dir) // '/ugrid_' // mesh_raw_name( 1:len_trim( mesh_raw_name)-3) // '_b.nc'
     call save_ugrid_as_netcdf( filename_b, ugrid_b)
 

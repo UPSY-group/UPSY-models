@@ -5,14 +5,16 @@ use projections_main, only: projections, atype_projection
 contains
 
   subroutine build_from_lonlat_grid( ugrid, lonlat_grid, lonlat_grid_Arakawa_grid, &
-    choice_projection, xmin, xmax, ymin, ymax)
+    i_ugrid_to_i_grid, i_grid_to_i_ugrid, choice_projection, xmin, xmax, ymin, ymax)
 
     ! In/output variables:
-    type(type_ugrid),           intent(inout) :: ugrid
-    type(type_lonlat_grid),     intent(in   ) :: lonlat_grid
-    type(type_Arakawa_grid),    intent(in   ) :: lonlat_grid_Arakawa_grid
-    character(len=*), optional, intent(in   ) :: choice_projection
-    real(dp),         optional, intent(in   ) :: xmin, xmax, ymin, ymax
+    type(type_ugrid),                   intent(inout) :: ugrid
+    type(type_lonlat_grid),             intent(in   ) :: lonlat_grid
+    type(type_Arakawa_grid),            intent(in   ) :: lonlat_grid_Arakawa_grid
+    integer, dimension(:), allocatable, intent(  out) :: i_ugrid_to_i_grid
+    integer, dimension(:), allocatable, intent(  out) :: i_grid_to_i_ugrid
+    character(len=*),         optional, intent(in   ) :: choice_projection
+    real(dp),                 optional, intent(in   ) :: xmin, xmax, ymin, ymax
 
     ! Local variables:
     character(len=*), parameter          :: routine_name = 'build_from_lonlat_grid'
@@ -26,6 +28,7 @@ contains
     integer, dimension(:,:), allocatable :: node_index_to_bgrid
     integer                              :: node_index_south_pole
     integer                              :: node_index_north_pole
+    integer                              :: i,j,n,fi
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -63,7 +66,23 @@ contains
     call calc_face_face_connectivity( ugrid, lonlat_grid, &
       is_in_bounding_box, agrid_to_face_index, face_index_to_agrid)
 
+    ! Parallelisation info
     ugrid%pai = lonlat_grid%pai
+
+    ! Translation tables
+    allocate( i_ugrid_to_i_grid( ugrid%nFaces), source = 0)
+    allocate( i_grid_to_i_ugrid( lonlat_grid%n), source = 0)
+    do fi = 1, ugrid%nFaces
+      i = face_index_to_agrid( fi,1)
+      j = face_index_to_agrid( fi,2)
+      n = lonlat_grid%ij2n( i,j)
+      if (is_in_bounding_box( i,j)) then
+        i_ugrid_to_i_grid( fi) = n
+        i_grid_to_i_ugrid( n ) = fi
+      else
+        call crash('programming error - mismatch between face_index_to_agrid and is_in_bounding_box')
+      end if
+    end do
 
     ! Finalise routine path
     call finalise_routine( routine_name)

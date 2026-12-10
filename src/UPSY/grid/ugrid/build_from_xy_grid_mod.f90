@@ -2,12 +2,15 @@ submodule( ugrid_basic) build_from_xy_grid_mod
 
 contains
 
-  subroutine build_from_xy_grid( ugrid, xy_grid, xy_grid_Arakawa_grid)
+  subroutine build_from_xy_grid( ugrid, xy_grid, xy_grid_Arakawa_grid, &
+    i_ugrid_to_i_grid, i_grid_to_i_ugrid)
 
     ! In/output variables:
-    type(type_ugrid),        intent(inout) :: ugrid
-    type(type_xy_grid),      intent(in   ) :: xy_grid
-    type(type_Arakawa_grid), intent(in   ) :: xy_grid_Arakawa_grid
+    type(type_ugrid),                   intent(inout) :: ugrid
+    type(type_xy_grid),                 intent(in   ) :: xy_grid
+    type(type_Arakawa_grid),            intent(in   ) :: xy_grid_Arakawa_grid
+    integer, dimension(:), allocatable, intent(  out) :: i_ugrid_to_i_grid
+    integer, dimension(:), allocatable, intent(  out) :: i_grid_to_i_ugrid
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'build_from_xy_grid'
@@ -27,16 +30,16 @@ contains
     ! Build from the regular (a-grid) or staggered (b/cx/cy-grid) grid cells
     if     (xy_grid_Arakawa_grid == Arakawa_grid%a()) then
       ugrid%name = 'ugrid_xy_grid_' // trim( xy_grid%name) // '_a'
-      call build_from_xy_grid_a( ugrid, xy_grid)
+      call build_from_xy_grid_a( ugrid, xy_grid, i_ugrid_to_i_grid, i_grid_to_i_ugrid)
     elseif (xy_grid_Arakawa_grid == Arakawa_grid%b()) then
       ugrid%name = 'ugrid_xy_grid_' // trim( xy_grid%name) // '_b'
-      call crash('fixme!')
+      call crash('building ugrid from x/y-grid b-grid not (yet) supported')
     elseif (xy_grid_Arakawa_grid == Arakawa_grid%cx()) then
       ugrid%name = 'ugrid_xy_grid_' // trim( xy_grid%name) // '_cx'
-      call crash('fixme!')
+      call crash('building ugrid from x/y-grid cx-grid not (yet) supported')
     elseif (xy_grid_Arakawa_grid == Arakawa_grid%cy()) then
       ugrid%name = 'ugrid_xy_grid_' // trim( xy_grid%name) // '_cy'
-      call crash('fixme!')
+      call crash('building ugrid from x/y-grid cy-grid not (yet) supported')
     else
       call crash('unsupported Arakawa grid')
     end if
@@ -46,12 +49,14 @@ contains
 
   end subroutine build_from_xy_grid
 
-  subroutine build_from_xy_grid_a( ugrid, xy_grid)
+  subroutine build_from_xy_grid_a( ugrid, xy_grid, i_ugrid_to_i_grid, i_grid_to_i_ugrid)
     ! Build a ugrid from the regular grid cells of a square x/y-grid
 
     ! In/output variables:
-    type(type_ugrid),   intent(inout) :: ugrid
-    type(type_xy_grid), intent(in   ) :: xy_grid
+    type(type_ugrid),                   intent(inout) :: ugrid
+    type(type_xy_grid),                 intent(in   ) :: xy_grid
+    integer, dimension(:), allocatable, intent(  out) :: i_ugrid_to_i_grid
+    integer, dimension(:), allocatable, intent(  out) :: i_grid_to_i_ugrid
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'build_from_xy_grid_a'
@@ -167,6 +172,14 @@ contains
 
     ! Parallelisation info
     ugrid%pai = xy_grid%pai
+
+    ! Translation tables (one-to-one for this simple case)
+    allocate( i_ugrid_to_i_grid( ugrid%nFaces))
+    allocate( i_grid_to_i_ugrid( ugrid%nFaces))
+    do fi = 1, ugrid%nFaces
+      i_ugrid_to_i_grid( fi) = fi
+      i_grid_to_i_ugrid( fi) = fi
+    end do
 
     ! Finalise routine path
     call finalise_routine( routine_name, n_extra_MPI_windows_expected = 6)

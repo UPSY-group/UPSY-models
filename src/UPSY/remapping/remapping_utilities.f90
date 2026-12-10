@@ -45,7 +45,11 @@ contains
 
   end subroutine allocate_remapping_CSR_matrix
 
-  subroutine calc_line_integral_matrices( ugrid_src, ugrid_dst, M_xdy, M_mxydx, M_xydy)
+  subroutine calc_line_integral_matrices( ugrid_src, ugrid_dst, &
+      i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &
+      i_ugrid_to_i_grid_dst, i_grid_to_i_ugrid_dst, &
+      M_xdy, M_mxydx, M_xydy)
+
     ! Calculate the three line integral matrices M_xdy, M_mxydx, M_xydy, where:
     !
     ! M_xdy(i,j) = [the line integral of [x dy] around the intersection of destination
@@ -56,14 +60,18 @@ contains
     ! In/output variables:
     type(type_ugrid),         intent(inout) :: ugrid_src
     type(type_ugrid),         intent(inout) :: ugrid_dst
+    integer, dimension(:),    intent(in   ) :: i_ugrid_to_i_grid_src
+    integer, dimension(:),    intent(in   ) :: i_grid_to_i_ugrid_src
+    integer, dimension(:),    intent(in   ) :: i_ugrid_to_i_grid_dst
+    integer, dimension(:),    intent(in   ) :: i_grid_to_i_ugrid_dst
     type(type_CSR_matrix_dp), intent(inout) :: M_xdy
     type(type_CSR_matrix_dp), intent(inout) :: M_mxydx
     type(type_CSR_matrix_dp), intent(inout) :: M_xydy
 
     ! Local variables:
     character(len=*), parameter           :: routine_name = 'calc_line_integral_matrices'
-    integer                               :: face_index_src
-    integer                               :: face_index_dst
+    integer                               :: face_index_src, i_src
+    integer                               :: face_index_dst, i_dst
     real(dp), dimension(:,:), allocatable :: poly_src
     real(dp), dimension(:,:), allocatable :: poly_dst
     real(dp), dimension(:,:), allocatable :: poly_box_src
@@ -97,13 +105,14 @@ contains
 
       ! The polygon describing this destination mesh Voronoi cell
       call ugrid_dst%get_face_as_polygon( face_index_dst, poly_dst)
+      i_dst = i_ugrid_to_i_grid_dst( face_index_dst)
 
       ! Assign NaN to destination ugrid faces lying completely outside of the source ugrid bounding box
       call calc_convex_polygon_intersection( poly_box_src, poly_dst, poly_intersect)
       if (.not. allocated( poly_intersect)) then
-        call M_xdy%add_empty_row  ( face_index_dst)
-        call M_mxydx%add_empty_row( face_index_dst)
-        call M_xydy%add_empty_row ( face_index_dst)
+        call M_xdy%add_empty_row  ( i_dst)
+        call M_mxydx%add_empty_row( i_dst)
+        call M_xydy%add_empty_row ( i_dst)
         cycle
       end if
 
@@ -147,9 +156,10 @@ contains
           LI_xdy, LI_mxydx, LI_xydy)
 
         ! Add line integrals to sparse matrices
-        call M_xdy%add_entry  ( face_index_dst, face_index_src, LI_xdy)
-        call M_mxydx%add_entry( face_index_dst, face_index_src, LI_mxydx)
-        call M_xydy%add_entry ( face_index_dst, face_index_src, LI_xydy)
+        i_src = i_ugrid_to_i_grid_src( face_index_src)
+        call M_xdy%add_entry  ( i_dst, i_src, LI_xdy)
+        call M_mxydx%add_entry( i_dst, i_src, LI_mxydx)
+        call M_xydy%add_entry ( i_dst, i_src, LI_xydy)
 
         ! Add non-checked neighbours to the stack to continue the floodfill-style outward expansion
         call floodfill_src%add_unchecked_neighbours_to_front_stack( face_index_src)

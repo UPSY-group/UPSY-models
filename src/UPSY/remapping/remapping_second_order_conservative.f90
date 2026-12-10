@@ -126,7 +126,12 @@ contains
         call g%calc_matrix_operators( M_ddx_CSR, M_ddy_CSR)
 
       class is (type_lonlat_grid)
-        call crash('fixme')
+
+        call ugrid_src%build_from_grid( self%ct%grid_src, self%ct%Arakawa_grid_src, &
+            i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &
+            self%ct%projection%name(), self%ct%xmin, self%ct%xmax, self%ct%ymin, self%ct%ymax)
+        call M0_CSR%identity( g%n, g%n_loc, g%pai, g%pai)
+        call calc_gradient_matrices_for_lonlat_grid( g, self%ct%projection, M_ddx_CSR, M_ddy_CSR)
 
     end select
 

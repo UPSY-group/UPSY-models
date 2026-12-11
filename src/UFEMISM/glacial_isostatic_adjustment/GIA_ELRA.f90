@@ -20,7 +20,6 @@ module GIA_ELRA
   use kelvin_function, only: kelvin
   use netcdf_io_main, only: open_existing_netcdf_file_for_reading, setup_xy_grid_from_file, &
     close_netcdf_file, read_field_from_xy_file_dp_2D
-  use remapping_grid_to_grid, only: map_from_xy_grid_to_xy_grid_2D
 
   implicit none
 

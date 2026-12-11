@@ -8,23 +8,32 @@ contains
     class(type_map), intent(inout) :: self
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_CSR_remapping_operator_first_order_conservative'
-    type(type_ugrid)            :: ugrid_src
-    type(type_ugrid)            :: ugrid_dst
-    type(type_CSR_matrix_dp)    :: M_xdy
-    type(type_CSR_matrix_dp)    :: M_mxydx
-    type(type_CSR_matrix_dp)    :: M_xydy
-    integer                     :: face_index_dst, k1, k2, k
-    real(dp)                    :: A_overlap_tot
+    character(len=*), parameter        :: routine_name = 'calc_CSR_remapping_operator_first_order_conservative'
+    type(type_ugrid)                   :: ugrid_src
+    type(type_ugrid)                   :: ugrid_dst
+    integer, dimension(:), allocatable :: i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src
+    integer, dimension(:), allocatable :: i_ugrid_to_i_grid_dst, i_grid_to_i_ugrid_dst
+    type(type_CSR_matrix_dp)           :: M_xdy
+    type(type_CSR_matrix_dp)           :: M_mxydx
+    type(type_CSR_matrix_dp)           :: M_xydy
+    integer                            :: face_index_dst, k1, k2, k
+    real(dp)                           :: A_overlap_tot
 
     ! Add routine to path
     call init_routine( routine_name)
 
     ! Create ugrids from source and destination grids
-    call ugrid_src%build_from_grid( self%ct%grid_src, self%ct%Arakawa_grid_src)
-    call ugrid_dst%build_from_grid( self%ct%grid_dst, self%ct%Arakawa_grid_dst)
+    call ugrid_src%build_from_grid( self%ct%grid_src, self%ct%Arakawa_grid_src, &
+      i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &
+      self%ct%projection%name(), self%ct%xmin, self%ct%xmax, self%ct%ymin, self%ct%ymax)
+    call ugrid_dst%build_from_grid( self%ct%grid_dst, self%ct%Arakawa_grid_dst, &
+      i_ugrid_to_i_grid_dst, i_grid_to_i_ugrid_dst, &
+      self%ct%projection%name(), self%ct%xmin, self%ct%xmax, self%ct%ymin, self%ct%ymax)
 
-    call calc_line_integral_matrices( ugrid_src, ugrid_dst, M_xdy, M_mxydx, M_xydy)
+    call calc_line_integral_matrices( ugrid_src, ugrid_dst, &
+      i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &
+      i_ugrid_to_i_grid_dst, i_grid_to_i_ugrid_dst, &
+      M_xdy, M_mxydx, M_xydy)
 
     self%M = M_xdy
 

@@ -7,6 +7,7 @@ module plane_geometry
   use parameters, only: pi
   use matrix_algebra, only: solve_Axb_2_by_2
   use call_stack_and_comp_time_tracking, only: crash
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
 
   implicit none
 
@@ -17,7 +18,7 @@ module plane_geometry
     geometric_center, triangle_area, is_in_triangle, longest_triangle_leg, smallest_triangle_angle, &
     largest_triangle_angle, equiangular_skewness, crop_line_to_domain, encroaches_upon, &
     interpolate_inside_triangle, projection_of_p_on_qr, poly2line, calc_convex_polygon_intersection, &
-    lies_to_left_of_line_segment, is_in_convex_polygon
+    lies_to_left_of_line_segment, is_in_convex_polygon, convex_polygon_overlaps_box
 
   interface interpolate_inside_triangle
     procedure :: interpolate_inside_triangle_dp_2D
@@ -1111,5 +1112,51 @@ contains
     isso = xmin_1 <= xmax_2 .and. xmin_2 <= xmax_1 .and. ymin_1 <= ymax_2 .and. ymin_2 <= ymax_1
 
   end function bounding_boxes_intersect
+
+  pure function convex_polygon_overlaps_box( poly, xmin, xmax, ymin, ymax) result( isso)
+    !< Whether a convex polygon overlaps (with a non-zero area) with the
+    !< rectangle [xmin,xmax] x [ymin,ymax], using the separating axis theorem:
+    !< two convex polygons do not overlap if, and only if, their projections onto
+    !< one of the normals of their edges do not overlap. For the rectangle, those
+    !< normals are the x- and y-axes; for the polygon, they are calculated here.
+    !< Coinciding corners (e.g. at the poles) are allowed; polygons with non-finite
+    !< corners (e.g. near the antipode of a projection) never overlap.
+
+    ! In/output variables:
+    real(dp), dimension(:,:), intent(in) :: poly
+    real(dp),                 intent(in) :: xmin, xmax, ymin, ymax
+    logical                              :: isso
+
+    ! Local variables:
+    integer                :: k, kp1, n
+    real(dp), dimension(2) :: e, nrm
+    real(dp), dimension(4) :: proj_box
+    real(dp)               :: pmin, pmax
+
+    isso = .false.
+
+    if (.not. all( ieee_is_finite( poly))) return
+
+    ! Separating axes x and y (i.e. the bounding boxes do not overlap)
+    if (maxval( poly(:,1)) <= xmin .or. minval( poly(:,1)) >= xmax .or. &
+        maxval( poly(:,2)) <= ymin .or. minval( poly(:,2)) >= ymax) return
+
+    ! Separating axes normal to the edges of the polygon
+    n = size( poly,1)
+    do k = 1, n
+      kp1 = modulo( k, n) + 1
+      e = poly( kp1,:) - poly( k,:)
+      if (all( e == 0._dp)) cycle
+      nrm = [-e( 2), e( 1)]
+      pmin = minval( matmul( poly, nrm))
+      pmax = maxval( matmul( poly, nrm))
+      proj_box = [xmin * nrm( 1) + ymin * nrm( 2), xmax * nrm( 1) + ymin * nrm( 2), &
+                  xmax * nrm( 1) + ymax * nrm( 2), xmin * nrm( 1) + ymax * nrm( 2)]
+      if (pmax <= minval( proj_box) .or. maxval( proj_box) <= pmin) return
+    end do
+
+    isso = .true.
+
+  end function convex_polygon_overlaps_box
 
 end module plane_geometry

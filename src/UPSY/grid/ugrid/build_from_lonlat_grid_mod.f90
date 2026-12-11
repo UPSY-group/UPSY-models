@@ -1,18 +1,18 @@
 submodule( ugrid_basic) build_from_lonlat_grid_mod
 
-use projections_main, only: projections, atype_projection
-
 contains
 
   subroutine build_from_lonlat_grid( ugrid, lonlat_grid, lonlat_grid_Arakawa_grid, &
-    choice_projection, xmin, xmax, ymin, ymax)
+    i_ugrid_to_i_grid, i_grid_to_i_ugrid, choice_projection, xmin, xmax, ymin, ymax)
 
     ! In/output variables:
-    type(type_ugrid),           intent(inout) :: ugrid
-    type(type_lonlat_grid),     intent(in   ) :: lonlat_grid
-    type(type_Arakawa_grid),    intent(in   ) :: lonlat_grid_Arakawa_grid
-    character(len=*), optional, intent(in   ) :: choice_projection
-    real(dp),         optional, intent(in   ) :: xmin, xmax, ymin, ymax
+    type(type_ugrid),                   intent(inout) :: ugrid
+    type(type_lonlat_grid),             intent(in   ) :: lonlat_grid
+    type(type_Arakawa_grid),            intent(in   ) :: lonlat_grid_Arakawa_grid
+    integer, dimension(:), allocatable, intent(  out) :: i_ugrid_to_i_grid
+    integer, dimension(:), allocatable, intent(  out) :: i_grid_to_i_ugrid
+    character(len=*),         optional, intent(in   ) :: choice_projection
+    real(dp),                 optional, intent(in   ) :: xmin, xmax, ymin, ymax
 
     ! Local variables:
     character(len=*), parameter          :: routine_name = 'build_from_lonlat_grid'
@@ -26,6 +26,7 @@ contains
     integer, dimension(:,:), allocatable :: node_index_to_bgrid
     integer                              :: node_index_south_pole
     integer                              :: node_index_north_pole
+    integer                              :: i,j,n,fi
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -63,7 +64,23 @@ contains
     call calc_face_face_connectivity( ugrid, lonlat_grid, &
       is_in_bounding_box, agrid_to_face_index, face_index_to_agrid)
 
+    ! Parallelisation info
     ugrid%pai = lonlat_grid%pai
+
+    ! Translation tables
+    allocate( i_ugrid_to_i_grid( ugrid%nFaces), source = 0)
+    allocate( i_grid_to_i_ugrid( lonlat_grid%n), source = 0)
+    do fi = 1, ugrid%nFaces
+      i = face_index_to_agrid( fi,1)
+      j = face_index_to_agrid( fi,2)
+      n = lonlat_grid%ij2n( i,j)
+      if (is_in_bounding_box( i,j)) then
+        i_ugrid_to_i_grid( fi) = n
+        i_grid_to_i_ugrid( n ) = fi
+      else
+        call crash('programming error - mismatch between face_index_to_agrid and is_in_bounding_box')
+      end if
+    end do
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -109,9 +126,6 @@ contains
     ! Local variables:
     character(len=*), parameter          :: routine_name = 'mark_cells_intersecting_bounding_box'
     integer                              :: i,j
-    real(dp)                             :: lon1, lon2, lat1, lat2
-    real(dp)                             :: x1, x2, x3, x4
-    real(dp)                             :: y1, y2, y3, y4
     real(dp)                             :: x, y
 
     ! Add routine to path
@@ -121,27 +135,8 @@ contains
 
     do i = 1, lonlat_grid%nlon
     do j = 1, lonlat_grid%nlat
-
-      lon1 = lonlat_grid%lon( i) - lonlat_grid%dlon / 2._dp
-      lon2 = lonlat_grid%lon( i) + lonlat_grid%dlon / 2._dp
-      lat1 = min( 180._dp, max( -180._dp, lonlat_grid%lat( j) - lonlat_grid%dlat / 2._dp ))
-      lat2 = min( 180._dp, max( -180._dp, lonlat_grid%lat( j) + lonlat_grid%dlat / 2._dp ))
-
-      x1 = projection%x( lon1, lat1)
-      y1 = projection%y( lon1, lat1)
-      x2 = projection%x( lon1, lat2)
-      y2 = projection%y( lon1, lat2)
-      x3 = projection%x( lon2, lat1)
-      y3 = projection%y( lon2, lat1)
-      x4 = projection%x( lon2, lat2)
-      y4 = projection%y( lon2, lat2)
-
-      is_in_bounding_box( i,j) = &
-        (x1 >= xmin .and. x1 <= xmax .and. y1 >= ymin .and. y1 <= ymax) .or. &
-        (x2 >= xmin .and. x2 <= xmax .and. y2 >= ymin .and. y2 <= ymax) .or. &
-        (x3 >= xmin .and. x3 <= xmax .and. y3 >= ymin .and. y3 <= ymax) .or. &
-        (x4 >= xmin .and. x4 <= xmax .and. y4 >= ymin .and. y4 <= ymax)
-
+      is_in_bounding_box( i,j) = convex_polygon_overlaps_box( &
+        lonlat_grid%calc_projected_cell_polygon( projection, i, j), xmin, xmax, ymin, ymax)
     end do
     end do
 
@@ -332,7 +327,9 @@ contains
     end if
     call sync_node
 
-    ! Face coordinates
+    ! Face coordinates: the centroids of the projected cells (rather than the projections
+    ! of the lon/lat grid points), so that they never lie exactly on the pole, and so
+    ! that second-order conservative remapping is conservative
     call allocate_dist_shared( ugrid%face_coordinates, ugrid%wface_coordinates, [1, ugrid%nFaces], [1, 2])
     if (par%node_primary) then
       do fi = 1, ugrid%nFaces
@@ -340,12 +337,7 @@ contains
         i = face_index_to_agrid( fi,1)
         j = face_index_to_agrid( fi,2)
 
-        lon = lonlat_grid%lon( i)
-        lat = lonlat_grid%lat( j)
-
-        x = projection%x( lon, lat)
-        y = projection%y( lon, lat)
-        ugrid%face_coordinates( fi,:) = [x,y]
+        ugrid%face_coordinates( fi,:) = lonlat_grid%calc_projected_cell_centroid( projection, i, j)
 
       end do
     end if

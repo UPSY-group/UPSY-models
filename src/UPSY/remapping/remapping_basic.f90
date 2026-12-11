@@ -441,7 +441,7 @@ contains
     ! Copy the maps we want to keep to the new Atlas
     mi_new = 0
     do mi_old = 1, size( Atlas_old,1)
-      if (Atlas_old( mi_old)%ct%name_src == mesh%name .or. Atlas_old( mi_old)%ct%name_dst == mesh%name) then
+      if (.not. (Atlas_old( mi_old)%ct%name_src == mesh%name .or. Atlas_old( mi_old)%ct%name_dst == mesh%name)) then
         ! This map does not involve the current mesh; it should be kept
         mi_new = mi_new + 1
         Atlas( mi_new) = Atlas_old( mi_old)

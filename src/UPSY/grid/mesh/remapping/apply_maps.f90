@@ -26,7 +26,7 @@ module apply_maps
 
   private
 
-  public :: Atlas, clear_all_maps_involving_this_mesh, &
+  public :: Atlas, &
     apply_map_xy_grid_to_mesh_2D, apply_map_xy_grid_to_mesh_3D, &
     apply_map_xy_grid_to_mesh_triangles_2D, apply_map_xy_grid_to_mesh_triangles_3D, &
     apply_map_lonlat_grid_to_mesh_2D, apply_map_lonlat_grid_to_mesh_3D, &
@@ -39,39 +39,6 @@ module apply_maps
   type(type_map), dimension(1000) :: Atlas
 
 contains
-
-  !> Clear all mapping objects involving a mesh by this name from the Atlas
-  !> (used after a mesh update, as the mapping objects for the old mesh are useless anyway)
-  subroutine clear_all_maps_involving_this_mesh( mesh)
-
-    ! In/output variables
-    type(type_mesh), intent(in)    :: mesh
-
-    ! Local variables:
-    character(len=1024), parameter :: routine_name = 'clear_all_maps_involving_this_mesh'
-    integer                        :: mi, perr
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    do mi = 1, size( Atlas,1)
-      if (Atlas( mi)%is_in_use .and. &
-        (Atlas( mi)%name_src == mesh%name .or. &
-         Atlas( mi)%name_dst == mesh%name .or. &
-         Atlas( mi)%name_src == (trim( mesh%name) // '_triangles') .or. &
-         Atlas( mi)%name_dst == (trim( mesh%name) // '_triangles'))) then
-        ! This map involves the current mesh
-        Atlas( mi)%is_in_use = .false.
-        Atlas( mi)%name_src  = ''
-        Atlas( mi)%name_dst  = ''
-        call MatDestroy( Atlas( mi)%M, perr)
-      end if
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine clear_all_maps_involving_this_mesh
 
   ! ===== x/y-grid to mesh vertices =====
   ! =====================================

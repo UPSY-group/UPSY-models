@@ -49,7 +49,7 @@ MODULE UFEMISM_main_model
     accumulate_ISMIP_flux_fields, remap_ISMIP_output
   use mesh_ROI_polygons
   use plane_geometry, only: longest_triangle_leg
-  use apply_maps, only: clear_all_maps_involving_this_mesh
+  use remapping_basic, only: clear_all_maps_involving_this_mesh
   use ice_mass_and_fluxes, only: calc_ice_mass_and_fluxes
   use ice_mass_and_fluxes_ROI, only: calc_ice_mass_and_fluxes_ROI
   use tracer_tracking_model_main, only: initialise_tracer_tracking_model, run_tracer_tracking_model, &
@@ -1307,7 +1307,7 @@ CONTAINS
     region%ice%hydro_Salle2025%t_next = region%time
 
     ! Throw away the mapping operators involving the old mesh
-    CALL clear_all_maps_involving_this_mesh( region%mesh)
+    call clear_all_maps_involving_this_mesh( region%mesh)
 
     ! Move mesh allocation
     call move_alloc( mesh_new, region%mesh)

@@ -12,7 +12,6 @@ module TIPMIP_forcing_field_types
   use netcdf_io_main
   use mpi_distributed_memory_grid, only: distribute_gridded_data_from_primary
   use smooth_gridded_data, only: extrapolate_fillvalue_Gaussian_grid
-  use apply_maps, only: apply_map_xy_grid_to_mesh_2D, apply_map_xy_grid_to_mesh_3D
   use parameters, only: NaN, freshwater_density, sec_per_year, ice_density
   use xy_grid_basic, only: type_xy_grid
   use remapping_basic, only: type_map

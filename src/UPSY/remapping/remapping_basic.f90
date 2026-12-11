@@ -41,7 +41,8 @@ module remapping_basic
 
   private
 
-  public :: type_remapping, type_map, find_in_or_add_map_to_Atlas, remap_and_reallocate, Atlas
+  public :: type_remapping, type_map, remap_and_reallocate, &
+    Atlas, find_in_or_add_map_to_Atlas, clear_all_maps_involving_this_mesh
 
   ! Type of a remapping object
   type :: type_map
@@ -51,7 +52,7 @@ module remapping_basic
 
     contains
 
-      procedure, public  :: create => create_map
+      procedure, public  :: create  => create_map
 
       procedure, private :: calc_CSR_remapping_operator_nearest_neighbour
       procedure, private :: calc_CSR_remapping_operator_first_order_conservative
@@ -407,5 +408,49 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine save_map_as_netcdf
+
+  subroutine clear_all_maps_involving_this_mesh( mesh)
+    !< Clear all mapping objects involving a mesh by this name from the Atlas
+    !< (used after a mesh update, as the mapping objects for the old mesh are useless anyway)
+
+    ! In/output variables
+    type(type_mesh), intent(in) :: mesh
+
+    ! Local variables:
+    character(len=*), parameter               :: routine_name = 'clear_all_maps_involving_this_mesh'
+    integer                                   :: mi, n_keep, mi_old, mi_new
+    type(type_map), dimension(:), allocatable :: Atlas_old
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    ! Count how many maps we want to keep
+    n_keep = 0
+    do mi = 1, size( Atlas,1)
+      if (.not. (Atlas( mi)%ct%name_src == mesh%name .or. Atlas( mi)%ct%name_dst == mesh%name)) then
+        ! This map does not involve the current mesh; it should be kept
+        n_keep = n_keep + 1
+      end if
+    end do
+
+    ! Save the current Atlas, and allocate a new one for just the maps not involving this mesh
+    allocate( Atlas_old( size( Atlas)), source = Atlas)
+    deallocate( Atlas)
+    allocate( Atlas( n_keep))
+
+    ! Copy the maps we want to keep to the new Atlas
+    mi_new = 0
+    do mi_old = 1, size( Atlas_old,1)
+      if (.not. (Atlas_old( mi_old)%ct%name_src == mesh%name .or. Atlas_old( mi_old)%ct%name_dst == mesh%name)) then
+        ! This map does not involve the current mesh; it should be kept
+        mi_new = mi_new + 1
+        Atlas( mi_new) = Atlas_old( mi_old)
+      end if
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine clear_all_maps_involving_this_mesh
 
 end module remapping_basic

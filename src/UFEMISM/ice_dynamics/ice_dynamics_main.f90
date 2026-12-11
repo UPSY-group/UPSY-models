@@ -17,7 +17,6 @@ module ice_dynamics_main
   use AMB_model_types, only: type_AMB_model
   use global_forcing_types, only: type_global_forcing
   use CSR_matrix_mod, only: type_CSR_matrix_dp
-  use remapping_main, only: Atlas
   use conservation_of_mass_main, only: calc_dHi_dt, apply_mask_noice_direct
   use ice_thickness_boundary_conditions, only: apply_ice_thickness_BC_explicit
   use ice_geometry_basics, only: ice_surface_elevation, &

@@ -20,7 +20,6 @@ module GIA_ELRA
   use kelvin_function, only: kelvin
   use netcdf_io_main, only: open_existing_netcdf_file_for_reading, setup_xy_grid_from_file, &
     close_netcdf_file, read_field_from_xy_file_dp_2D
-  use remapping_grid_to_grid, only: map_from_xy_grid_to_xy_grid_2D
 
   implicit none
 
@@ -278,7 +277,8 @@ contains
 
     ! Remap to the GIA grid
     allocate( tau( grid%n1:grid%n2), source = 0._dp)
-    call map_from_xy_grid_to_xy_grid_2D( grid_from_file, grid, tau_from_file, tau)
+    call UPSY%remapping%remap( grid_from_file, UPSY%Arakawa_grid%a(), tau_from_file, &
+      grid, UPSY%Arakawa_grid%a(), tau, UPSY%remapping%method%second_order_conservative())
     call gather_gridded_data_to_all( grid, tau, ELRA%relaxation_time_grid)
 
     ! Finalise routine path

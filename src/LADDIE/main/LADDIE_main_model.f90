@@ -34,7 +34,6 @@ module LADDIE_main_model
     create_main_regional_output_file_grid_ROI, write_to_main_regional_output_file_grid_ROI
   use scalar_output_files, only: create_scalar_regional_output_file, buffer_scalar_output, write_to_scalar_regional_output_file
   use mesh_ROI_polygons
-  use apply_maps, only: clear_all_maps_involving_this_mesh
   use mesh_halo_exchange, only: exchange_halos
   use mesh_repartitioning, only: repartition_mesh
   use checksum_mod, only: checksum

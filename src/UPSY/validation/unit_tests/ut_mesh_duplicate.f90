@@ -25,7 +25,6 @@ module ut_mesh_duplicate
 contains
 
   subroutine test_duplicate_mesh( test_name_parent)
-    ! Test the trace_line_grid_a subroutine
 
     ! In/output variables:
     character(len=*), intent(in) :: test_name_parent

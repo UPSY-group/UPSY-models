@@ -20,7 +20,6 @@ module ISMIP7_fracture
     setup_xy_grid_from_file, close_netcdf_file, inquire_var, read_var_primary
   use xy_grid_basic, only: type_xy_grid
   use remapping_basic, only: type_map
-  use apply_maps, only: apply_map_xy_grid_to_mesh_2D
   use UPSY_main, only: UPSY
   use mpi_basic, only: par
   use mpi_distributed_memory_grid, only: distribute_gridded_data_from_primary

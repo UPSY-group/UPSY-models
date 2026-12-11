@@ -4,7 +4,7 @@ module mesh_focussing
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use mesh_basic, only: type_mesh
   use polyline_types, only: type_polyline
-  use line_tracing_Voronoi, only: trace_line_Vor
+  use trace_line_through_Voronoi_cells_mod, only: trace_line_through_Voronoi_cells
   use delete_vertices, only: delete_vertex
   use split_triangles, only: split_triangle
   use mesh_memory, only: duplicate_mesh_primary, extend_mesh_primary, crop_mesh_primary
@@ -145,7 +145,7 @@ contains
       p = ll%p( i1,:)
       q = ll%p( i2,:)
 
-      call trace_line_Vor( mesh, p, q, vi_hint, vi_crossed, nvi_crossed)
+      call trace_line_through_Voronoi_cells( mesh, p, q, vi_hint, vi_crossed, nvi_crossed)
 
     end do
 

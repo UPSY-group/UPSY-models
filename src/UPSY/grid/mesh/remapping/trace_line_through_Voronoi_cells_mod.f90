@@ -1,4 +1,4 @@
-module line_tracing_Voronoi
+module trace_line_through_Voronoi_cells_mod
 
   ! Line tracing algorithm through mesh Voronoi cells
 
@@ -15,7 +15,7 @@ module line_tracing_Voronoi
 
   private
 
-  public :: trace_line_Vor
+  public :: trace_line_through_Voronoi_cells
 
   type type_coinc_ind_mesh
     integer :: grid
@@ -29,8 +29,7 @@ module line_tracing_Voronoi
 
 contains
 
-  !> Trace the line [pq] through the Voronoi cells of the mesh
-  subroutine trace_line_Vor( mesh, p, q, vi_hint, vi_crossed, nvi_crossed)
+  subroutine trace_line_through_Voronoi_cells( mesh, p, q, vi_hint, vi_crossed, nvi_crossed)
 
     ! In/output variables
     type(type_mesh),        intent(in   ) :: mesh
@@ -114,7 +113,7 @@ contains
 
     end do
 
-  end subroutine trace_line_Vor
+  end subroutine trace_line_through_Voronoi_cells
 
   !> Initialise the coincidence indicators for the point p, i.e. check if p either...
   !>    - lies inside the Voronoi cell of vertex vi_in, ...
@@ -1135,4 +1134,4 @@ contains
 
   end subroutine trace_line_Vor_ei_pq_through_other_ei
 
-end module line_tracing_Voronoi
+end module trace_line_through_Voronoi_cells_mod

@@ -13,11 +13,9 @@ module TIPMIP_forcing_field_types
   use mpi_distributed_memory_grid, only: distribute_gridded_data_from_primary
   use smooth_gridded_data, only: extrapolate_fillvalue_Gaussian_grid
   use apply_maps, only: apply_map_xy_grid_to_mesh_2D, apply_map_xy_grid_to_mesh_3D
-  use remapping_grid_to_mesh_vertices, only: create_map_from_xy_grid_to_mesh_vertices
   use parameters, only: NaN, freshwater_density, sec_per_year, ice_density
   use xy_grid_basic, only: type_xy_grid
-  use remapping_types, only: type_map
-  use dist_to_hybrid_mod, only: dist_to_hybrid
+  use remapping_basic, only: type_map
   use models_basic, only: atype_model
   use Arakawa_grid_mod, only: Arakawa_grid
   use fields_dimensions, only: third_dimension
@@ -163,11 +161,12 @@ module TIPMIP_forcing_field_types
       filename = trim(self%foldername) // '/' // trim(self%filenames(1))
       call open_existing_netcdf_file_for_reading( filename, ncid)
       call setup_xy_grid_from_file( filename, ncid, mesh%projection%name(), self%grid_raw)
+      self%grid_raw%name = 'TIPMIP_input_grid_' // trim( self%name)
       call close_netcdf_file( ncid)
 
       ! Calculate the remapping operator
-      self%grid_raw%name = 'TIPMIP_input_grid_' // trim( self%name)
-      call create_map_from_xy_grid_to_mesh_vertices( self%grid_raw, mesh, C%output_dir, self%map, '2nd_order_conservative')
+      call self%map%create( self%grid_raw, UPSY%Arakawa_grid%a(), mesh, UPSY%Arakawa_grid%a(), &
+        UPSY%remapping%method%second_order_conservative())
 
       ! Finalise routine path
       call finalise_routine( routine_name)
@@ -347,18 +346,17 @@ module TIPMIP_forcing_field_types
       real(dp), dimension(:,:),         intent(inout) :: val
 
       ! Local variables
-      character(len=*), parameter               :: routine_name = 'read_single_timeframe_from_netcdf'
-      character(len=:), allocatable             :: filename
-      real(dp), dimension(:,:,:), allocatable   :: d_grid_tot
-      integer                                   :: ncid, id_var
-      real(dp)                                  :: fill_value
-      real(dp), dimension(:,:,:), allocatable   :: d_grid_with_time
-      real(dp), dimension(:,:  ), allocatable   :: d_grid_vec_partial
-      real(dp)                                  :: sigma
-      real(dp), dimension(mesh%vi1:mesh%vi2,12) :: d_dist
-      real(dp), parameter                       :: eps = 1e-8_dp
-      integer                                   :: i, idx, m, ti
-      real(dp)                                  :: time_to_read
+      character(len=*), parameter             :: routine_name = 'read_single_timeframe_from_netcdf'
+      character(len=:), allocatable           :: filename
+      real(dp), dimension(:,:,:), allocatable :: d_grid_tot
+      integer                                 :: ncid, id_var
+      real(dp)                                :: fill_value
+      real(dp), dimension(:,:,:), allocatable :: d_grid_with_time
+      real(dp), dimension(:,:  ), allocatable :: d_grid_vec_partial
+      real(dp)                                :: sigma
+      real(dp), parameter                     :: eps = 1e-8_dp
+      integer                                 :: i, idx, m, ti
+      real(dp)                                :: time_to_read
 
       ! Add routine to path
       call init_routine( routine_name)
@@ -408,8 +406,7 @@ module TIPMIP_forcing_field_types
       deallocate( d_grid_tot)
 
       ! Remap data to mesh
-      call apply_map_xy_grid_to_mesh_3D( self%grid_raw, mesh, self%map, d_grid_vec_partial, d_dist)
-      call dist_to_hybrid( mesh%pai_V, 12, d_dist, val)
+      call self%map%apply( d_grid_vec_partial, val)
 
       ! Finalise routine path
       call finalise_routine( routine_name)

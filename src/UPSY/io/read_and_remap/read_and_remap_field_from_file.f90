@@ -14,7 +14,7 @@ module read_and_remap_field_from_file
   use xy_grid_basic, only: type_xy_grid
   use lat_grid_basic, only: type_lat_grid, deallocate_lat_grid
   use lonlat_grid_basic, only: type_lonlat_grid, deallocate_lonlat_grid
-  use remapping_main
+  use remapping_main, only: map_from_vertical_to_vertical_2D_ocean
   use netcdf_basic
   use netcdf_setup_grid_mesh_from_file
   use netcdf_read_field_from_mesh_file
@@ -325,7 +325,8 @@ contains
       call read_field_from_lonlat_file_2D( filename, field_name_options, d_grid_lonlat_vec_partial_from_file, time_to_read = time_to_read)
 
       ! Remap data
-      call map_from_lonlat_grid_to_mesh_2D( grid_lonlat_from_file, mesh, d_grid_lonlat_vec_partial_from_file, d_partial)
+      call UPSY%remapping%remap( grid_lonlat_from_file, UPSY%Arakawa_grid%a(), d_grid_lonlat_vec_partial_from_file, &
+        mesh, UPSY%Arakawa_grid%a(), d_partial, UPSY%remapping%method%second_order_conservative())
 
       ! Clean up after yourself
       call deallocate_lonlat_grid( grid_lonlat_from_file)
@@ -545,7 +546,8 @@ contains
       call read_field_from_lonlat_file_2D_monthly( filename, field_name_options, d_grid_lonlat_vec_partial_from_file, time_to_read = time_to_read)
 
       ! Remap data
-      call map_from_lonlat_grid_to_mesh_3D( grid_lonlat_from_file, mesh, d_grid_lonlat_vec_partial_from_file, d_partial)
+      call UPSY%remapping%remap( grid_lonlat_from_file, UPSY%Arakawa_grid%a(), d_grid_lonlat_vec_partial_from_file, &
+        mesh, UPSY%Arakawa_grid%a(), d_partial, UPSY%remapping%method%second_order_conservative())
 
       ! Clean up after yourself
       call deallocate_lonlat_grid( grid_lonlat_from_file)
@@ -566,7 +568,8 @@ contains
       call read_field_from_lat_file_1D_monthly( filename, field_name_options, d_grid_lonlat_vec_partial_from_file, time_to_read = time_to_read)
 
       ! Remap data
-      call map_from_lonlat_grid_to_mesh_3D( grid_lonlat_from_file, mesh, d_grid_lonlat_vec_partial_from_file, d_partial)
+      call UPSY%remapping%remap( grid_lonlat_from_file, UPSY%Arakawa_grid%a(), d_grid_lonlat_vec_partial_from_file, &
+        mesh, UPSY%Arakawa_grid%a(), d_partial, UPSY%remapping%method%second_order_conservative())
 
       ! Clean up after yourself
       call deallocate_lonlat_grid( grid_lonlat_from_file)
@@ -693,7 +696,8 @@ contains
       call read_field_from_lonlat_file_3D( filename, field_name_options, d_grid_lonlat_vec_partial_from_file, time_to_read = time_to_read)
 
       ! Remap data
-      call map_from_lonlat_grid_to_mesh_3D( grid_lonlat_from_file, mesh, d_grid_lonlat_vec_partial_from_file, d_partial)
+      call UPSY%remapping%remap( grid_lonlat_from_file, UPSY%Arakawa_grid%a(), d_grid_lonlat_vec_partial_from_file, &
+        mesh, UPSY%Arakawa_grid%a(), d_partial, UPSY%remapping%method%second_order_conservative())
 
       ! Clean up after yourself
       call deallocate_lonlat_grid( grid_lonlat_from_file)
@@ -840,7 +844,8 @@ contains
       allocate( d_partial_raw_layers( mesh%vi1:mesh%vi2, ndepth_loc))
 
       ! Remap data horizontally
-      call map_from_lonlat_grid_to_mesh_3D( grid_lonlat_from_file, mesh, d_grid_lonlat_vec_partial_from_file, d_partial_raw_layers)
+      call UPSY%remapping%remap( grid_lonlat_from_file, UPSY%Arakawa_grid%a(), d_grid_lonlat_vec_partial_from_file, &
+        mesh, UPSY%Arakawa_grid%a(), d_partial_raw_layers, UPSY%remapping%method%second_order_conservative())
 
       ! Remap data vertically
       call map_from_vertical_to_vertical_2D_ocean( mesh, depth_loc, z_ocean, d_partial_raw_layers, d_partial)

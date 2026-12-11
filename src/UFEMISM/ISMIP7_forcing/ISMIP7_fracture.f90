@@ -19,13 +19,11 @@ module ISMIP7_fracture
   use netcdf_io_main, only: read_time_from_file, open_existing_netcdf_file_for_reading, &
     setup_xy_grid_from_file, close_netcdf_file, inquire_var, read_var_primary
   use xy_grid_basic, only: type_xy_grid
-  use remapping_types, only: type_map
-  use remapping_grid_to_mesh_vertices, only: create_map_from_xy_grid_to_mesh_vertices
+  use remapping_basic, only: type_map
   use apply_maps, only: apply_map_xy_grid_to_mesh_2D
   use UPSY_main, only: UPSY
   use mpi_basic, only: par
   use mpi_distributed_memory_grid, only: distribute_gridded_data_from_primary
-  use dist_to_hybrid_mod, only: dist_to_hybrid
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use mpi_distributed_memory, only: gather_to_all, gather_to_primary, distribute_from_primary
   use netcdf_io_main, only: save_variable_as_netcdf_logical_1D
@@ -482,11 +480,12 @@ contains
     ! Read the grid from the first listed input file
     call open_existing_netcdf_file_for_reading( self%filename, ncid)
     call setup_xy_grid_from_file( self%filename, ncid, self%mesh%projection%name(), self%grid_raw)
+    self%grid_raw%name = 'ISMIP7_input_grid_' // trim( self%name())
     call close_netcdf_file( ncid)
 
     ! Calculate the remapping operator
-    self%grid_raw%name = 'ISMIP7_input_grid_' // trim( self%name())
-    call create_map_from_xy_grid_to_mesh_vertices( self%grid_raw, self%mesh, C%output_dir, self%map, '1st_order_conservative')
+    call self%map%create( self%grid_raw, UPSY%Arakawa_grid%a(), self%mesh, UPSY%Arakawa_grid%a(), &
+      UPSY%remapping%method%first_order_conservative())
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -533,13 +532,12 @@ contains
     real(dp), dimension(:),            intent(inout) :: mask_dp
 
     ! Local variables
-    character(len=*), parameter                      :: routine_name = 'read_single_timeframe_from_netcdf'
-    integer,  dimension(:,:,:), allocatable          :: mask_grid_tot_with_time
-    real(dp), dimension(:,:  ), allocatable          :: mask_grid_dp_tot
-    integer                                          :: ncid, id_var
-    real(dp), dimension(:    ), allocatable          :: mask_grid_dp_vec_partial
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: mask_dp_dist
-    integer                                          :: vi
+    character(len=*), parameter             :: routine_name = 'read_single_timeframe_from_netcdf'
+    integer,  dimension(:,:,:), allocatable :: mask_grid_tot_with_time
+    real(dp), dimension(:,:  ), allocatable :: mask_grid_dp_tot
+    integer                                 :: ncid, id_var
+    real(dp), dimension(:    ), allocatable :: mask_grid_dp_vec_partial
+    integer                                 :: vi
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -576,8 +574,7 @@ contains
     deallocate( mask_grid_dp_tot)
 
     ! Remap data to mesh
-    call apply_map_xy_grid_to_mesh_2D( self%grid_raw, self%mesh, self%map, mask_grid_dp_vec_partial, mask_dp_dist)
-    call dist_to_hybrid( self%mesh%pai_V, mask_dp_dist, mask_dp)
+    call self%map%apply( mask_grid_dp_vec_partial, mask_dp)
 
     ! Limit mask values to [0,1]
     do vi = self%mesh%vi1, self%mesh%vi2

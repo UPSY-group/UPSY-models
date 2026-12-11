@@ -5,12 +5,9 @@ module line_tracing_Voronoi
   use tests_main
   use assertions_basic
   use precisions, only: dp
-  use remapping_types, only: type_map, type_single_row_mapping_matrices
-  use line_tracing_basic
   use mesh_basic, only: type_mesh
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, crash
   use plane_geometry, only: lies_on_line_segment, segment_intersection, crop_line_to_domain
-  use line_integrals, only: line_integral_xdy, line_integral_mxydx, line_integral_xydy
   use mesh_utilities, only: find_shared_Voronoi_boundary, is_in_Voronoi_cell, calc_Voronoi_cell, &
     find_containing_vertex
 
@@ -20,18 +17,27 @@ module line_tracing_Voronoi
 
   public :: trace_line_Vor
 
+  type type_coinc_ind_mesh
+    integer :: grid
+    integer :: i
+  end type type_coinc_ind_mesh
+
+  integer, parameter :: no_value = -1
+  integer, parameter :: a_grid   = 1
+  integer, parameter :: b_grid   = 2
+  integer, parameter :: c_grid   = 3
+
 contains
 
-  !> Trace the line [pq] through the Voronoi cells of the mesh and calculate
-  !> the three line integrals for the line segments inside the different Voronoi cells
-  subroutine trace_line_Vor( mesh, p, q, single_row, count_coincidences, vi_hint)
+  !> Trace the line [pq] through the Voronoi cells of the mesh
+  subroutine trace_line_Vor( mesh, p, q, vi_hint, vi_crossed, nvi_crossed)
 
     ! In/output variables
-    type(type_mesh),                        intent(in)    :: mesh
-    real(dp), dimension(2),                 intent(in)    :: p,q
-    type(type_single_row_mapping_matrices), intent(inout) :: single_row
-    logical,                                intent(in)    :: count_coincidences
-    integer,                                intent(inout) :: vi_hint
+    type(type_mesh),        intent(in   ) :: mesh
+    real(dp), dimension(2), intent(in   ) :: p, q
+    integer,                intent(inout) :: vi_hint
+    integer,  dimension(:), intent(inout) :: vi_crossed
+    integer,                intent(inout) :: nvi_crossed
 
     ! Local variables:
     real(dp), dimension(2)    :: pp,qq
@@ -42,10 +48,12 @@ contains
     real(dp), dimension(2)    :: p_next
     integer                   :: vi_left
     logical                   :: coincides
-    real(dp)                  :: LI_xdy, LI_mxydx, LI_xydy
+    logical                   :: is_listed
+    integer                   :: i
 
     ! Crop the line [pq] so that it lies within the mesh domain
-    call crop_line_to_domain( p, q, mesh%xmin, mesh%xmax, mesh%ymin, mesh%ymax, mesh%tol_dist, pp, qq, is_valid_line)
+    call crop_line_to_domain( p, q, mesh%xmin, mesh%xmax, mesh%ymin, mesh%ymax, &
+      mesh%tol_dist, pp, qq, is_valid_line)
 
     if (.not.is_valid_line) then
       ! [pq] doesn't pass through the mesh domain anywhere
@@ -77,14 +85,19 @@ contains
         call trace_line_Vor_ei( mesh, pp, qq, p_next, coinc_ind, vi_left, coincides, finished)
       end select
 
-      ! Calculate the three line integrals
-      LI_xdy   = line_integral_xdy(   pp, p_next)
-      LI_mxydx = line_integral_mxydx( pp, p_next)
-      LI_xydy  = line_integral_xydy(  pp, p_next)
-
       ! Add them to the results structure
       if (norm2( p_next - pp) > mesh%tol_dist) then
-        call add_integrals_to_single_row( single_row, vi_left, LI_xdy, LI_mxydx, LI_xydy, coincides, count_coincidences)
+        is_listed = .false.
+        do i = 1, nvi_crossed
+          if (vi_crossed( i) == vi_left) then
+            is_listed = .true.
+            exit
+          end if
+        end do
+        if (.not. is_listed) then
+          nvi_crossed = nvi_crossed + 1
+          vi_crossed( nvi_crossed) = vi_left
+        end if
       end if
 
       ! cycle the pointer

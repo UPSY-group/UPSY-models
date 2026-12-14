@@ -13,7 +13,6 @@ module read_and_remap_field_from_file
   use xy_grid_basic, only: type_xy_grid
   use lat_grid_basic, only: type_lat_grid, deallocate_lat_grid
   use lonlat_grid_basic, only: type_lonlat_grid, deallocate_lonlat_grid
-  use remapping_main, only: map_from_vertical_to_vertical_2D_ocean
   use netcdf_basic
   use netcdf_setup_grid_mesh_from_file
   use netcdf_read_field_from_mesh_file
@@ -823,7 +822,7 @@ contains
         mesh, Arakawa_grid%a(), d_partial_raw_layers, remapping%method%second_order_conservative())
 
       ! Remap data vertically
-      call map_from_vertical_to_vertical_2D_ocean( mesh, depth_loc, z_ocean, d_partial_raw_layers, d_partial)
+      call remapping%map_from_vertical_to_vertical_2D_ocean( mesh, depth_loc, z_ocean, d_partial_raw_layers, d_partial)
       deallocate( d_partial_raw_layers)
 
     elseif (has_lonlat_grid) then
@@ -849,7 +848,7 @@ contains
         mesh, Arakawa_grid%a(), d_partial_raw_layers, remapping%method%second_order_conservative())
 
       ! Remap data vertically
-      call map_from_vertical_to_vertical_2D_ocean( mesh, depth_loc, z_ocean, d_partial_raw_layers, d_partial)
+      call remapping%map_from_vertical_to_vertical_2D_ocean( mesh, depth_loc, z_ocean, d_partial_raw_layers, d_partial)
 
       ! Clean up after yourself
       call deallocate_lonlat_grid( grid_lonlat_from_file)
@@ -879,7 +878,7 @@ contains
         mesh, Arakawa_grid%a(), d_partial_raw_layers, remapping%method%second_order_conservative())
 
       ! Remap data vertically
-      call map_from_vertical_to_vertical_2D_ocean( mesh, depth_loc, z_ocean, d_partial_raw_layers, d_partial)
+      call remapping%map_from_vertical_to_vertical_2D_ocean( mesh, depth_loc, z_ocean, d_partial_raw_layers, d_partial)
       deallocate( d_partial_raw_layers)
 
     else

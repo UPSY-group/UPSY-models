@@ -12,7 +12,6 @@ module ocean_snapshot_nudge2D
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use ocean_model_types, only: type_ocean_model, type_ocean_model_snapshot_nudge2D
   use netcdf_io_main
-  use remapping_main, only: map_from_vertical_to_vertical_2d_ocean
   use reference_geometry_types, only: type_reference_geometry
   use reference_geometries_main, only: reallocate_reference_geometry_on_mesh
   use ice_geometry_basics, only: is_floating
@@ -400,8 +399,10 @@ contains
       UPSY%remapping%method%second_order_conservative())
 
     ! Remap data vertically
-    call map_from_vertical_to_vertical_2D_ocean( mesh, snapshot_nudge2D%depth_ref, C%z_ocean, T_ref_partial_raw_layers, snapshot_nudge2D%T_ref)
-    call map_from_vertical_to_vertical_2D_ocean( mesh, snapshot_nudge2D%depth_ref, C%z_ocean, S_ref_partial_raw_layers, snapshot_nudge2D%S_ref)
+    call UPSY%remapping%map_from_vertical_to_vertical_2D_ocean( mesh, snapshot_nudge2D%depth_ref, C%z_ocean, &
+      T_ref_partial_raw_layers, snapshot_nudge2D%T_ref)
+    call UPSY%remapping%map_from_vertical_to_vertical_2D_ocean( mesh, snapshot_nudge2D%depth_ref, C%z_ocean, &
+      S_ref_partial_raw_layers, snapshot_nudge2D%S_ref)
 
     call set_target_geometry( mesh, snapshot_nudge2D, refgeo_PD, refgeo_init)
 

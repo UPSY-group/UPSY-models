@@ -28,6 +28,7 @@ MODULE climate_main
   USE reallocate_mod                                         , ONLY: reallocate_bounds
   use netcdf_io_main
   use climate_matrix                                         , only: run_climate_model_matrix, initialise_climate_matrix, remap_climate_matrix_model
+  use climate_retreat_mask, only: initialise_climate_retreat_mask, run_climate_retreat_mask, remap_climate_retreat_mask
   use checksum_mod, only: checksum
 
   IMPLICIT NONE
@@ -121,7 +122,9 @@ CONTAINS
       climate%T2m   ( mesh%vi1:mesh%vi2,:)  = climate%snapshot_p_anml%T2m    ( mesh%vi1:mesh%vi2,:)
       climate%Precip( mesh%vi1:mesh%vi2,:)  = climate%snapshot_p_anml%Precip ( mesh%vi1:mesh%vi2,:)
     CASE ('matrix')
-      call run_climate_model_matrix( mesh, grid, geom, SMB, climate, region_name, time, forcing)
+      call climate%matrix%run( geom, time)
+      climate%T2m   ( mesh%vi1:mesh%vi2,:)  = climate%matrix%T2m    ( mesh%vi1:mesh%vi2,:)
+      climate%Precip( mesh%vi1:mesh%vi2,:)  = climate%matrix%Precip ( mesh%vi1:mesh%vi2,:)
     case ('SMB_snapshot_plus_anomalies')
       select type (snapshot_plus_anomalies => SMB)
       class default
@@ -147,6 +150,10 @@ CONTAINS
 
     call checksum( mesh%pai_V, climate%T2m   , 'climate%T2m')
     call checksum( mesh%pai_V, climate%Precip, 'climate%Precip')
+
+    ! Update the prescribed ice-shelf retreat mask
+    if (C%do_use_ISMIP_future_shelf_collapse_forcing) &
+      call run_climate_retreat_mask( mesh, climate, time)
 
     ! Finalise routine path
     CALL finalise_routine( routine_name)
@@ -249,8 +256,11 @@ CONTAINS
       climate%Wind_LR ( mesh%vi1:mesh%vi2,:) = climate%snapshot_p_anml%Wind_LR ( mesh%vi1:mesh%vi2,:)
       climate%Wind_DU ( mesh%vi1:mesh%vi2,:) = climate%snapshot_p_anml%Wind_DU ( mesh%vi1:mesh%vi2,:)
     case ('matrix')
-      if (par%primary)  write(*,"(A)") '   Initialising climate matrix model...'
-      call initialise_climate_matrix( mesh, grid, ice, geom, climate, region_name, forcing)
+      call climate%matrix%allocate( region_name, mesh)
+      call climate%matrix%initialise( geom, refgeo_PD, refgeo_init)
+      climate%Q_TOA   ( mesh%vi1:mesh%vi2,:) = climate%matrix%Q_TOA   ( mesh%vi1:mesh%vi2,:)
+      climate%Wind_LR ( mesh%vi1:mesh%vi2,:) = climate%matrix%Wind_LR ( mesh%vi1:mesh%vi2,:)
+      climate%Wind_DU ( mesh%vi1:mesh%vi2,:) = climate%matrix%Wind_DU ( mesh%vi1:mesh%vi2,:)
     case ('SMB_snapshot_plus_anomalies')
       ! No need to do anything (initialisation is handled by the SMB model)
     case ('ISMIP7')
@@ -272,6 +282,12 @@ CONTAINS
 
     call checksum( mesh%pai_V, climate%T2m   , 'climate%T2m')
     call checksum( mesh%pai_V, climate%Precip, 'climate%Precip')
+
+    ! Initialise the prescribed ice-shelf retreat mask
+    if (C%do_use_ISMIP_future_shelf_collapse_forcing) then
+      call initialise_climate_retreat_mask( mesh, geom, climate, region_name)
+      call run_climate_retreat_mask( mesh, climate, C%start_time_of_run)
+    end if
 
     ! Finalise routine path
     CALL finalise_routine( routine_name)
@@ -323,10 +339,10 @@ CONTAINS
           'snapshot_plus_uniform_deltaT', &
           'snapshot_plus_transient_deltaT', &
           'snapshot_plus_anomalies', &
+          'matrix', &
           'TIPMIP')
       ! No need to do anything
-    case ('realistic', &
-          'matrix')
+    case ('realistic')
       call write_to_restart_file_climate_model_region( mesh, climate, region_name, time)
     end select
 
@@ -425,10 +441,10 @@ CONTAINS
           'snapshot_plus_uniform_deltaT', &
           'snapshot_plus_transient_deltaT', &
           'snapshot_plus_anomalies', &
+          'matrix', &
           'TIPMIP')
       ! No need to do anything
-    case ('realistic', &
-          'matrix')
+    case ('realistic')
       call create_restart_file_climate_model_region( mesh, climate, region_name)
     end select
 
@@ -556,7 +572,7 @@ CONTAINS
     ELSEIF (choice_climate_model == 'snapshot_plus_anomalies')  THEN
       call climate%snapshot_p_anml%remap( mesh_new)
     ELSEIF (choice_climate_model == 'matrix') THEN
-      call remap_climate_matrix_model( mesh_new, climate, region_name, grid, ice, geom, forcing)
+      call climate%matrix%remap( mesh_new)
     elseif (choice_climate_model == 'ISMIP7') then
       call climate%ISMIP7%remap( mesh_new)
     elseif (choice_climate_model == 'snapshot_lapse') then
@@ -566,6 +582,10 @@ CONTAINS
     ELSE
       CALL crash('unknown choice_climate_model "' // TRIM( choice_climate_model) // '"')
     END IF
+
+    ! Remap the prescribed ice-shelf retreat mask
+    if (C%do_use_ISMIP_future_shelf_collapse_forcing) &
+      call remap_climate_retreat_mask( mesh_new, climate, time)
 
     ! Finalise routine path
     CALL finalise_routine( routine_name)

@@ -24,16 +24,6 @@ module remapping_types
 
   end type type_map
 
-  type type_single_row_mapping_matrices
-    ! Results from integrating around the border of a single grid cell
-
-    integer                             :: n_max
-    integer                             :: n
-    integer,  dimension(:), allocatable :: index_left
-    real(dp), dimension(:), allocatable :: LI_xdy, LI_mxydx, LI_xydy
-
-  end type type_single_row_mapping_matrices
-
 contains
 
   subroutine finalise( self)

@@ -4,8 +4,7 @@ module mesh_focussing
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use mesh_basic, only: type_mesh
   use polyline_types, only: type_polyline
-  use remapping_types, only: type_single_row_mapping_matrices
-  use line_tracing_Voronoi, only: trace_line_Vor
+  use trace_line_through_Voronoi_cells_mod, only: trace_line_through_Voronoi_cells
   use delete_vertices, only: delete_vertex
   use split_triangles, only: split_triangle
   use mesh_memory, only: duplicate_mesh_primary, extend_mesh_primary, crop_mesh_primary
@@ -119,11 +118,12 @@ contains
     integer, dimension(:), allocatable, intent(  out) :: vi_list
 
     ! Local variables:
-    character(len=1024), parameter         :: routine_name = 'delete_vertices_along_polyline'
-    integer                                :: vi_hint
-    integer                                :: i_end, i1, i2
-    real(dp), dimension(2)                 :: p,q
-    type(type_single_row_mapping_matrices) :: single_row
+    character(len=*), parameter :: routine_name = 'delete_vertices_along_polyline'
+    integer                     :: vi_hint
+    integer                     :: i_end, i1, i2
+    real(dp), dimension(2)      :: p,q
+    integer, dimension(mesh%nV) :: vi_crossed
+    integer                     :: nvi_crossed
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -136,14 +136,7 @@ contains
       i_end = ll%n-1
     end if
 
-    ! Allocate memory for single row results
-    single_row%n_max = mesh%nV
-    single_row%n     = 0
-    allocate( single_row%index_left( single_row%n_max))
-    allocate( single_row%LI_xdy(     single_row%n_max))
-    allocate( single_row%LI_mxydx(   single_row%n_max))
-    allocate( single_row%LI_xydy(    single_row%n_max))
-
+    nvi_crossed = 0
     vi_hint = 1
     do i1 = 1, i_end
       i2 = i1 + 1
@@ -152,11 +145,11 @@ contains
       p = ll%p( i1,:)
       q = ll%p( i2,:)
 
-      call trace_line_Vor( mesh, p, q, single_row, .true., vi_hint)
+      call trace_line_through_Voronoi_cells( mesh, p, q, vi_hint, vi_crossed, nvi_crossed)
 
     end do
 
-    vi_list = single_row%index_left( 1: single_row%n)
+    vi_list = vi_crossed( 1: nvi_crossed)
 
     ! Finalise routine path
     call finalise_routine( routine_name)

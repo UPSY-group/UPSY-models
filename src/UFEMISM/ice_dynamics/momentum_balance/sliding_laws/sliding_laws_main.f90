@@ -22,6 +22,7 @@ module sliding_laws_main
   use sliding_law_Budd, only: type_sliding_law_Budd
   use sliding_law_Tsai2015, only: type_sliding_law_Tsai2015
   use sliding_law_Schoof2005, only: type_sliding_law_Schoof2005
+  use sliding_law_Zoet_Iverson, only: type_sliding_law_Zoet_Iverson
 
   implicit none
 
@@ -88,9 +89,9 @@ contains
       call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
         u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('Zoet-Iverson')
-      ! Zoet-Iverson sliding law (Zoet & Iverson, 2020)
-      call calc_sliding_law_ZoetIverson( mesh, geom, bed_roughness, u_base_a, v_base_a, &
-        effective_pressure, till_yield_stress, basal_friction_coefficient)
+      allocate(type_sliding_law_Zoet_Iverson :: sliding_law)
+      call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
+        u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     end select
 
     ! Limit basal friction coefficient to improve stability
@@ -100,71 +101,6 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_basal_friction_coefficient
-
-! == Different sliding laws
-! =========================
-
-  subroutine calc_sliding_law_ZoetIverson( mesh, geom, bed_roughness, u_a, v_a, &
-    effective_pressure, till_yield_stress, basal_friction_coefficient)
-    ! Zoet-Iverson sliding law (Zoet & Iverson, 2020)
-
-    ! In/output variables:
-    type(type_mesh),                        intent(in   ) :: mesh
-    class(atype_ice_geometry_model_data),   intent(in   ) :: geom
-    type(type_bed_roughness_model),         intent(in   ) :: bed_roughness
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(in   ) :: u_a, v_a
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(in   ) :: effective_pressure
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(  out) :: till_yield_stress
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(  out) :: basal_friction_coefficient
-
-    ! Local variables:
-    character(len=*), parameter            :: routine_name = 'calc_sliding_law_ZoetIverson'
-    real(dp), dimension(mesh%vi1:mesh%vi2) :: bed_roughness_applied
-    integer                                :: vi
-    real(dp)                               :: uabs
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    ! == Bed roughness
-    ! ================
-
-    ! Compute bed roughness based on till friction angle
-
-    ! Scale bed roughness based on grounded area fractions
-    call apply_grounded_fractions_to_bed_roughness( mesh, geom, &
-      bed_roughness%till_friction_angle, bed_roughness_applied)
-
-    ! == Till yield stress
-    ! ====================
-
-    ! Calculate the till yield stress from the effective pressure and bed roughness
-    till_yield_stress = effective_pressure * tand( bed_roughness_applied)
-
-    ! == Extend till yield stress over ice-free land neighbours
-    ! =========================================================
-
-    call extend_till_yield_stress_to_neighbours( mesh, geom, till_yield_stress)
-
-    ! == Basal friction field
-    ! =======================
-
-    ! Calculate beta
-    do vi = mesh%vi1, mesh%vi2
-
-      ! Include a normalisation term following Bueler & Brown (2009) to prevent divide-by-zero errors.
-      uabs = sqrt( C%slid_delta_v**2 + u_a( vi)**2 + v_a( vi)**2)
-
-      ! Zoet & Iverson (2020), Eq. (3) (divided by u to give beta = tau_b / u)
-      basal_friction_coefficient( vi) = till_yield_stress( vi) * &
-        (uabs**(1._dp / C%slid_ZI_p - 1._dp)) * ((uabs + C%slid_ZI_ut)**(-1._dp / C%slid_ZI_p))
-
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_sliding_law_ZoetIverson
 
 ! == Utilities
 ! ============

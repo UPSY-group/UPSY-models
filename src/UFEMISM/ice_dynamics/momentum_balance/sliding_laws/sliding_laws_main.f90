@@ -8,12 +8,7 @@ module sliding_laws_main
   use mesh_basic, only: type_mesh
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use bed_roughness_model_types, only: type_bed_roughness_model
-  use parameters
   use mesh_disc_apply_operators, only: map_b_a_2D
-  use mesh_utilities, only: extrapolate_Gaussian
-  use mpi_distributed_memory, only: gather_to_all
-  use mpi_distributed_shared_memory, only: gather_dist_shared_to_all
-  use Schoof_SSA_solution, only: Schoof2006_icestream
   use sliding_laws_basic, only: atype_sliding_law
   use sliding_law_no_sliding, only: type_sliding_law_no_sliding
   use sliding_law_idealised, only: type_sliding_law_idealised
@@ -28,9 +23,48 @@ module sliding_laws_main
 
   private
 
-  public :: calc_basal_friction_coefficient
+  public :: create_sliding_law, calc_basal_friction_coefficient
 
 contains
+
+  subroutine create_sliding_law( sliding_law, choice_sliding_law)
+    !< Allocate a concrete implementation of a sliding law
+
+    ! In/output variables:
+    class(atype_sliding_law), allocatable, intent(inout) :: sliding_law
+    character(len=*),                      intent(in   ) :: choice_sliding_law
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'create_sliding_law'
+
+    ! Add routine to call stack
+    call init_routine( routine_name)
+
+    select case (choice_sliding_law)
+    case default
+      call crash('unknown choice_sliding_law "' // trim( choice_sliding_law) // '"')
+    case ('no_sliding')
+      allocate(type_sliding_law_no_sliding :: sliding_law)
+    case ('idealised')
+      allocate(type_sliding_law_idealised :: sliding_law)
+    case ('Weertman')
+      allocate(type_sliding_law_Weertman :: sliding_law)
+    case ('Coulomb')
+      allocate(type_sliding_law_Coulomb :: sliding_law)
+    case ('Budd')
+      allocate(type_sliding_law_Budd :: sliding_law)
+    case ('Tsai2015')
+      allocate(type_sliding_law_Tsai2015 :: sliding_law)
+    case ('Schoof2005')
+      allocate(type_sliding_law_Schoof2005 :: sliding_law)
+    case ('Zoet-Iverson')
+      allocate(type_sliding_law_Zoet_Iverson :: sliding_law)
+    end select
+
+    ! Remove routine from call stack
+    call finalise_routine( routine_name)
+
+  end subroutine create_sliding_law
 
   subroutine calc_basal_friction_coefficient( mesh, geom, bed_roughness, u_base_b, v_base_b, &
     effective_pressure, till_yield_stress, basal_friction_coefficient)

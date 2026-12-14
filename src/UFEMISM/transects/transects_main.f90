@@ -32,7 +32,7 @@ module transects_main
 
   private
 
-  public :: initialise_transects, write_to_transect_netcdf_output_files, initialise_transect_waypoints_from_file, calc_transect_vertices_from_waypoints
+  public :: initialise_transects, write_to_transect_netcdf_output_files, initialise_transect_waypoints_from_file
 
 contains
 
@@ -115,7 +115,7 @@ contains
       call initialise_transect_waypoints_from_file( filename, waypoints)
     end select
 
-    call calc_transect_vertices_from_waypoints( transect, waypoints, dx)
+    call transect%calc_vertices_from_waypoints( waypoints, dx)
 
     transect%nz = mesh%nz
     allocate( transect%zeta( mesh%nz))
@@ -542,61 +542,6 @@ contains
 
   end subroutine initialise_transect_waypoints_from_file
 
-  subroutine calc_transect_vertices_from_waypoints( transect, waypoints, dx)
-    !< Generate transect vertices spaced dx apart along waypoints
-
-    ! In/output variables:
-    class(atype_transect),    intent(inout) :: transect
-    real(dp), dimension(:,:), intent(in   ) :: waypoints
-    real(dp),                 intent(in   ) :: dx
-
-    ! Local variables:
-    character(len=1024), parameter         :: routine_name = 'calc_transect_vertices_from_waypoints'
-    real(dp), dimension(size(waypoints,1)) :: wp_dist_along_transect
-    integer                                :: i_wp, n_wp
-    integer                                :: i
-    real(dp)                               :: dist_along_transect, dist_between_waypoints, w
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    n_wp = size( waypoints,1)
-
-    ! Calculate distance along transect for all the waypoints
-    wp_dist_along_transect(1) = 0._dp
-    do i_wp = 2, n_wp
-      wp_dist_along_transect( i_wp) = wp_dist_along_transect( i_wp-1) + &
-        norm2( waypoints( i_wp,:) - waypoints( i_wp-1,:))
-    end do
-
-    ! Calculate number of transect vertices
-    transect%nV = floor( wp_dist_along_transect( n_wp) / dx)
-    allocate( transect%V( transect%nV,2))
-
-    ! Create transect vertices
-    do i = 1, transect%nV
-
-      dist_along_transect = real(i-1,dp) * dx
-      i_wp = 2
-      do while (wp_dist_along_transect( i_wp) < dist_along_transect)
-        i_wp = i_wp + 1
-      end do
-
-      dist_between_waypoints = dist_along_transect - wp_dist_along_transect( i_wp-1)
-      w = dist_between_waypoints / (wp_dist_along_transect( i_wp) - wp_dist_along_transect( i_wp-1))
-      transect%V( i,:) = (1._dp - w) * waypoints( i_wp-1,:) + w * waypoints( i_wp,:)
-
-    end do
-
-    ! Parallelisation
-    call partition_list( transect%nV, par%i, par%n, transect%vi1, transect%vi2)
-    transect%nV_loc = transect%vi2 + 1 - transect%vi1
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_transect_vertices_from_waypoints
-
   subroutine calc_velocity_weights( transect)
     ! Calculate the weights needed to calculate parallel/orthogonal velocity components
 
@@ -604,7 +549,7 @@ contains
     type(type_transect), intent(inout) :: transect
 
     ! Local variables:
-    character(len=1024), parameter :: routine_name = 'calc_transect_vertices_from_waypoints'
+    character(len=1024), parameter :: routine_name = 'calc_velocity_weights'
     integer                        :: i
     real(dp), dimension(2)         :: d_par, d_ort
 

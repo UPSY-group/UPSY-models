@@ -6,6 +6,7 @@ module ut_mesh
   use ut_mesh_Delaunay, only: test_Delaunay
   use ut_mesh_refinement, only: test_refinement
   use ut_mesh_graphs, only: test_graphs
+  use ut_mesh_line_tracing, only: test_line_tracing
 
   implicit none
 
@@ -33,9 +34,10 @@ contains
     test_name = trim( test_name_parent) // '/' // trim( test_name_local)
 
     ! Run all unit tests for the mesh creation subroutines
-    call test_Delaunay  ( test_name)
-    call test_refinement( test_name)
-    call test_graphs    ( test_name)
+    call test_Delaunay    ( test_name)
+    call test_refinement  ( test_name)
+    call test_line_tracing( test_name)
+    call test_graphs      ( test_name)
 
     ! Remove routine from call stack
     call finalise_routine( routine_name)

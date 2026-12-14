@@ -15,7 +15,8 @@ module trace_line_through_Voronoi_cells_mod
 
   private
 
-  public :: trace_line_through_Voronoi_cells
+  public :: trace_line_through_Voronoi_cells, type_coinc_ind_mesh, trace_line_Vor_start, &
+    trace_line_Vor_ei, trace_line_Vor_ti, trace_line_Vor_vi, no_value, a_grid, b_grid, c_grid
 
   type type_coinc_ind_mesh
     integer :: grid

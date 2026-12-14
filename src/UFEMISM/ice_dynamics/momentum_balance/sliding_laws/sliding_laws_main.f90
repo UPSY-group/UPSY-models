@@ -37,7 +37,7 @@ contains
     ! Calculate the effective basal friction coefficient using the specified sliding law
 
     ! In/output variables:
-    type(type_mesh),                        intent(in   ) :: mesh
+    type(type_mesh), target,                intent(in   ) :: mesh
     class(atype_ice_geometry_model_data),   intent(in   ) :: geom
     type(type_bed_roughness_model),         intent(in   ) :: bed_roughness
     real(dp), dimension(mesh%ti1:mesh%ti2), intent(in   ) :: u_base_b, v_base_b
@@ -78,6 +78,7 @@ contains
       allocate(type_sliding_law_Zoet_Iverson :: sliding_law)
     end select
 
+    sliding_law%mesh => mesh
     call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
       u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
 

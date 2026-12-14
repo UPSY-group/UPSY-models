@@ -29,7 +29,7 @@ contains
     u_base_a, v_base_a, effective_pressure, till_yield_stress, basal_friction_coefficient)
 
     ! In/output variables:
-    class(type_sliding_law_Weertman),               intent(in   ) :: self
+    class(type_sliding_law_Weertman),                 intent(in   ) :: self
     class(atype_ice_geometry_model_data),             intent(in   ) :: geom
     type(type_bed_roughness_model),                   intent(in   ) :: bed_roughness
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: u_base_a
@@ -46,6 +46,8 @@ contains
 
     ! Add routine to path
     call init_routine( routine_name)
+
+    till_yield_stress( self%mesh%vi1:self%mesh%vi2) = NaN
 
     ! Scale bed roughness based on grounded area fractions
     call self%apply_grounded_fractions_to_bed_roughness( geom, &

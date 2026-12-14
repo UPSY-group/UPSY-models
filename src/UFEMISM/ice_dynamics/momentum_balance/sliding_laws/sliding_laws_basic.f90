@@ -7,6 +7,9 @@ module sliding_laws_basic
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use bed_roughness_model_types, only: type_bed_roughness_model
   use model_configuration, only: C
+  use mpi_distributed_memory, only: gather_to_all
+  use mpi_distributed_shared_memory, only: gather_dist_shared_to_all
+  use parameters, only: grav, ice_density
 
   implicit none
 
@@ -21,6 +24,7 @@ module sliding_laws_basic
       procedure(calc_basal_friction_coefficient_ifc), deferred, public :: calc_basal_friction_coefficient
 
       procedure, public :: apply_grounded_fractions_to_bed_roughness
+      procedure, public :: extend_till_yield_stress_to_neighbours
 
       procedure, public                             :: get_model_name
       procedure(get_sliding_law_name_ifc), deferred :: get_sliding_law_name
@@ -124,6 +128,66 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine apply_grounded_fractions_to_bed_roughness
+
+  subroutine extend_till_yield_stress_to_neighbours( self, geom, till_yield_stress)
+    ! Extend till yield stress over ice-free land neighbours
+
+    ! In/output variables:
+    class(atype_sliding_law),                         intent(in   ) :: self
+    class(atype_ice_geometry_model_data),             intent(in   ) :: geom
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(inout) :: till_yield_stress
+
+    ! Local variables:
+    character(len=*), parameter       :: routine_name = 'extend_till_yield_stress_to_neighbours'
+    integer                           :: vi, ci, vc
+    real(dp)                          :: min_neighbour
+    logical,  dimension(self%mesh%nV) :: mask_grounded_ice_tot
+    real(dp), dimension(self%mesh%nV) :: till_yield_stress_tot
+    logical                           :: found_grounded_neighbour
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    ! Gather data from all processes
+    call gather_dist_shared_to_all( self%mesh%pai_V, geom%mask_grounded_ice, mask_grounded_ice_tot)
+    call gather_to_all( till_yield_stress, till_yield_stress_tot)
+
+    do vi = self%mesh%vi1, self%mesh%vi2
+
+      ! Skip if not ice-free land
+      if (.not. geom%mask_icefree_land( vi)) cycle
+
+      ! Initialise
+      found_grounded_neighbour = .false.
+
+      ! Initialise with default values and assume a till yield
+      ! stress equivalent to a column of ice of 1000 metres
+      ! with no hydrology and maximum bed roughness.
+      min_neighbour = 1000._dp * ice_density * grav
+
+      ! Check grounded neighbours
+      do ci = 1, self%mesh%nC( vi)
+        vc = self%mesh%C( vi, ci)
+        if (mask_grounded_ice_tot( vc)) then
+          min_neighbour = min( min_neighbour, till_yield_stress_tot( vc))
+          found_grounded_neighbour = .true.
+        end if
+      end do
+
+      if (found_grounded_neighbour) then
+        ! Use the minimum value among neighbours
+        till_yield_stress( vi) = min_neighbour
+      else
+        ! Use a default minimum value to avoid 0 friction
+        till_yield_stress( vi) = C%Hi_min * ice_density * grav
+      end if
+
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine extend_till_yield_stress_to_neighbours
 
   function get_model_name( self) result( model_name)
     class(atype_sliding_law), intent(in) :: self

@@ -45,7 +45,8 @@ contains
 
     ! No sliding allowed (implemented directly in the linear equations
     ! of the momentum balance; choice of basal_friction_coefficient is trivial)
-    basal_friction_coefficient( self%mesh%vi1:self%mesh%vi1) = NaN
+    till_yield_stress         ( self%mesh%vi1:self%mesh%vi2) = NaN
+    basal_friction_coefficient( self%mesh%vi1:self%mesh%vi2) = NaN
 
     ! Finalise routine path
     call finalise_routine( routine_name)

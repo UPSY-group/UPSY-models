@@ -18,6 +18,7 @@ module sliding_laws_main
   use sliding_law_no_sliding, only: type_sliding_law_no_sliding
   use sliding_law_idealised, only: type_sliding_law_idealised
   use sliding_law_Weertman, only: type_sliding_law_Weertman
+  use sliding_law_Coulomb, only: type_sliding_law_Coulomb
 
   implicit none
 
@@ -68,9 +69,9 @@ contains
       call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
         u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('Coulomb')
-      ! Coulomb-type sliding law
-      call calc_sliding_law_Coulomb( mesh, geom, bed_roughness, u_base_a, v_base_a, &
-        effective_pressure, till_yield_stress, basal_friction_coefficient)
+      allocate(type_sliding_law_Coulomb :: sliding_law)
+      call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
+        u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('Budd')
       ! Regularised Coulomb-type sliding law
       call calc_sliding_law_Budd( mesh, geom, bed_roughness, u_base_a, v_base_a, &
@@ -99,66 +100,6 @@ contains
 
 ! == Different sliding laws
 ! =========================
-
-  subroutine calc_sliding_law_Coulomb( mesh, geom, bed_roughness, u_a, v_a, &
-    effective_pressure, till_yield_stress, basal_friction_coefficient)
-    ! Coulomb-type sliding law
-
-    ! In/output variables:
-    type(type_mesh),                        intent(in   ) :: mesh
-    class(atype_ice_geometry_model_data),   intent(in   ) :: geom
-    type(type_bed_roughness_model),         intent(in   ) :: bed_roughness
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(in   ) :: u_a, v_a
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(in   ) :: effective_pressure
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(  out) :: till_yield_stress
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(  out) :: basal_friction_coefficient
-
-    ! Local variables:
-    character(len=*), parameter            :: routine_name = 'calc_sliding_law_Coulomb'
-    real(dp), dimension(mesh%vi1:mesh%vi2) :: bed_roughness_applied
-    integer                                :: vi
-    real(dp)                               :: uabs
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    ! == Bed roughness
-    ! ================
-
-    ! Compute bed roughness based on till friction angle
-
-    ! Scale bed roughness based on grounded area fractions
-    call apply_grounded_fractions_to_bed_roughness( mesh, geom, &
-      bed_roughness%till_friction_angle, bed_roughness_applied)
-
-    ! == Till yield stress
-    ! ====================
-
-    ! Calculate the till yield stress from the effective pressure and bed roughness
-    till_yield_stress = effective_pressure * tand( bed_roughness_applied)
-
-    ! == Extend till yield stress over ice-free land neighbours
-    ! =========================================================
-
-    call extend_till_yield_stress_to_neighbours( mesh, geom, till_yield_stress)
-
-    ! == Basal friction field
-    ! =======================
-
-    ! Calculate beta
-    do vi = mesh%vi1, mesh%vi2
-
-      ! Include a normalisation term following Bueler & Brown (2009) to prevent divide-by-zero errors.
-      uabs = sqrt( C%slid_delta_v**2 + u_a( vi)**2 + v_a( vi)**2)
-
-      basal_friction_coefficient( vi) = till_yield_stress( vi) / uabs
-
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_sliding_law_Coulomb
 
   subroutine calc_sliding_law_Budd( mesh, geom, bed_roughness, u_a, v_a, &
     effective_pressure, till_yield_stress, basal_friction_coefficient)

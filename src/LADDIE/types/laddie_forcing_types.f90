@@ -7,7 +7,7 @@ module laddie_forcing_types
 
   use precisions                                             , only: dp
   use mpi_f08                                                , only: MPI_WIN
-  use transect_types                                         , only: atype_transect
+  use transects_basic, only: atype_transect
 
   implicit none
 

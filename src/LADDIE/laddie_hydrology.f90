@@ -96,7 +96,8 @@ contains
     end select
 
     ! Create transect vertices on 500m resolution to ensure the transect is fully connected
-    call calc_transect_vertices_from_waypoints( transect, waypoints, 100._dp)
+    transect%dx = 100._dp  ! NOTE - TijnB, dec. 2026: your comment says 500 m but your code does 100 m, is this a problem?
+    call transect%calc_vertices_from_waypoints( waypoints)
 
     index_point = 1
     ! Find vertex in mesh that contains vertex in transect

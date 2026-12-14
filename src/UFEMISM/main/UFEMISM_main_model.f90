@@ -54,7 +54,7 @@ MODULE UFEMISM_main_model
   use ice_mass_and_fluxes_ROI, only: calc_ice_mass_and_fluxes_ROI
   use tracer_tracking_model_main, only: initialise_tracer_tracking_model, run_tracer_tracking_model, &
     remap_tracer_tracking_model
-  use transects_main, only: initialise_transects, write_to_transect_netcdf_output_files
+  use transects_main, only: initialise_transects, write_to_transect_netcdf_output_files, update_transects_after_mesh_update
   use checksum_mod, only: checksum
 
   IMPLICIT NONE
@@ -310,7 +310,8 @@ CONTAINS
       CALL write_to_main_regional_output_file_mesh( region)
 
       ! Write to the transect output files
-      call write_to_transect_netcdf_output_files( region)
+      call write_to_transect_netcdf_output_files( &
+        region%mesh, region%ice, region%ice%geom, region%ice%vel, region%BMB, region%transects, region%time)
 
       ! Write to the regional scalar output file
       call write_to_scalar_regional_output_file( region)
@@ -692,7 +693,7 @@ CONTAINS
     CALL create_restart_file_GIA_model    ( region%mesh, region%GIA    , region%name)
 
     ! Initialise the output transects
-    call initialise_transects( region)
+    call initialise_transects( region%mesh, region%name, region%transects)
 
     ! Create the scalar regional output file
     CALL create_scalar_regional_output_file( region)
@@ -1294,6 +1295,8 @@ CONTAINS
     call remap_tracer_tracking_model( region%mesh, mesh_new, region%tracer_tracking, region%time)
 
     call remap_ISMIP_output( region%mesh, mesh_new, region%ice%geom, region%ismip_output)
+
+    call update_transects_after_mesh_update( region%transects, mesh_new)
 
     ! Set all model component timers so that they will all be run right after the mesh update
     region%ice%t_Hi_next  = region%time

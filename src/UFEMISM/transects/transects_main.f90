@@ -8,22 +8,18 @@ module transects_main
   use precisions, only: dp
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, crash
   use model_configuration, only: C
-  use region_types, only: type_model_region
   use mesh_basic, only: type_mesh
   use ice_model_data, only: atype_ice_model_data
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use ice_velocity_model_data, only: atype_ice_velocity_model_data
-  use transect_types, only: atype_transect, type_transect
+  use transects_basic, only: atype_transect
   use UPSY_main, only: UPSY
   use netcdf_io_main
   use netcdf, only: NF90_UNLIMITED
-  use netcdf_write_field_transect
-  use remapping_transects, only: map_from_mesh_vertices_to_transect_2D, map_from_mesh_vertices_to_transect_3D, &
-    map_from_mesh_triangles_to_transect_2D, map_from_mesh_triangles_to_transect_3D
   use parameters, only: ice_density
   use mesh_zeta, only: vertical_average
   use ice_geometry_basics, only: thickness_above_floatation
-  use mpi_distributed_memory, only: gather_to_all
+  use mpi_distributed_memory, only: gather_to_all, gather_to_primary
   use interpolation, only: linint_points
   use netcdf, only: NF90_DOUBLE
   USE BMB_model_types, ONLY: type_BMB_model
@@ -32,49 +28,112 @@ module transects_main
 
   private
 
-  public :: initialise_transects, write_to_transect_netcdf_output_files, initialise_transect_waypoints_from_file, calc_transect_vertices_from_waypoints
+  public :: initialise_transects, write_to_transect_netcdf_output_files, initialise_transect_waypoints_from_file, &
+    type_transect_UFEMISM, update_transects_after_mesh_update
+
+  type type_transect_UFEMISM_netcdf
+    !< NetCDF ids for a UFEMISM transect output file
+
+    character(len=1024) :: filename
+
+    integer :: id_dim_n
+    integer :: id_dim_two
+    integer :: id_dim_zeta
+    integer :: id_dim_time
+
+    integer :: id_var_V
+    integer :: id_var_zeta
+    integer :: id_var_time
+
+    integer :: id_var_Hi
+    integer :: id_var_Hb
+    integer :: id_var_Hs
+    integer :: id_var_Hib
+    integer :: id_var_SL
+    integer :: id_var_Hi_eff
+    integer :: id_var_Ti
+    integer :: id_var_u_3D
+    integer :: id_var_v_3D
+    integer :: id_var_w_3D
+    integer :: id_var_u_par_3D
+    integer :: id_var_u_ort_3D
+    integer :: id_var_du_dx_3D
+    integer :: id_var_dv_dy_3D
+    integer :: id_var_dw_dz_3D
+
+    integer :: id_var_ice_mass_flux
+    integer :: id_var_GL_dist_from_start
+    integer :: id_var_GL_dist_from_end
+    integer :: id_var_CF_dist_from_start
+    integer :: id_var_CF_dist_from_end
+    integer :: id_var_CF_Hi_eff_from_start
+    integer :: id_var_CF_Hi_eff_from_end
+    integer :: id_var_basal_mass_balance
+
+  end type type_transect_UFEMISM_netcdf
+
+  type, extends( atype_transect) :: type_transect_UFEMISM
+
+      ! Vertical coordinate
+      integer                               :: nz
+      real(dp), dimension(:  ), allocatable :: zeta
+
+      ! Weights for calculating parallel/orthogonal velocity components
+      real(dp), dimension(:  ), allocatable :: wu_u_par, wv_u_par
+      real(dp), dimension(:  ), allocatable :: wu_u_ort, wv_u_ort
+
+      ! NetCDF output file
+      type(type_transect_UFEMISM_netcdf)    :: nc
+
+    contains
+
+      procedure, public :: initialise => initialise_transect
+
+  end type type_transect_UFEMISM
 
 contains
 
-  subroutine initialise_transects( region)
+  subroutine initialise_transects( mesh, region_name, transects)
 
     ! In/output variables
-    type(type_model_region), intent(inout) :: region
+    type(type_mesh),                                        intent(in   ) :: mesh
+    character(len=*),                                       intent(in   ) :: region_name
+    type(type_transect_UFEMISM), dimension(:), allocatable, intent(  out) :: transects
 
     ! Local variables:
-    character(len=1024), parameter                 :: routine_name = 'initialise_transects'
-    character(len=1024)                            :: transects_str
+    character(len=*), parameter                    :: routine_name = 'initialise_transects'
+    character(len=:), allocatable                  :: transects_str
     character(len=1024), dimension(:), allocatable :: transect_strs
     integer                                        :: it
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    select case (region%name)
+    select case (region_name)
     case default
-      call crash('Unknown region "' // trim(region%name) // '"')
+      call crash('Unknown region "' // trim( region_name) // '"')
     case ('NAM')
-      transects_str = C%transects_NAM
+      transects_str = trim( C%transects_NAM)
     case ('EAS')
-      transects_str = C%transects_EAS
+      transects_str = trim( C%transects_EAS)
     case ('GRL')
-      transects_str = C%transects_GRL
+      transects_str = trim( C%transects_GRL)
     case ('ANT')
-      transects_str = C%transects_ANT
+      transects_str = trim( C%transects_ANT)
     end select
 
     if (transects_str == '') then
-      allocate( region%transects( 0))
+      allocate( transects( 0))
       call finalise_routine( routine_name)
       return
     end if
 
     call UPSY%stru%separate_strings_by_double_vertical_bars( transects_str, transect_strs)
 
-    allocate( region%transects( size(transect_strs)))
+    allocate( transects( size(transect_strs)))
 
-    do it = 1, size(region%transects)
-      call initialise_transect( region%mesh, region%transects(it), transect_strs(it))
+    do it = 1, size( transects)
+      call transects(it)%initialise( mesh, transect_strs(it))
     end do
 
     ! Finalise routine path
@@ -82,102 +141,73 @@ contains
 
   end subroutine initialise_transects
 
-  subroutine initialise_transect( mesh, transect, transect_str)
+  subroutine initialise_transect( self, mesh, transect_str)
 
     ! In/output variables
-    type(type_mesh),     intent(in   ) :: mesh
-    type(type_transect), intent(  out) :: transect
-    character(len=*),    intent(in   ) :: transect_str
+    class(type_transect_UFEMISM), intent(inout) :: self
+    type(type_mesh),              intent(in   ) :: mesh
+    character(len=*),             intent(in   ) :: transect_str
 
     ! Local variables:
-    character(len=1024), parameter        :: routine_name = 'initialise_transect'
-    character(len=1024)                   :: source, name, filename
+    character(len=*), parameter           :: routine_name = 'initialise_transect'
+    character(len=:), allocatable         :: source, filename
     real(dp), dimension(:,:), allocatable :: waypoints
-    real(dp)                              :: dx
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    call parse_transect_str( transect_str, source, name, filename, dx)
-
-    transect%name = name
-    transect%dx   = dx
+    call self%parse_str( transect_str, source, filename)
 
     if (par%primary) write(0,*) '  Initialising output transect ', &
-      UPSY%stru%colour_string( trim( transect%name),'light blue'), '...'
+      UPSY%stru%colour_string( trim( self%name),'light blue'), '...'
 
     select case (source)
     case default
       call crash('invalid transect source "' // trim( source) // '"')
     case ('hardcoded')
-      call initialise_transect_waypoints_hardcoded( mesh, name, waypoints)
+      call initialise_transect_waypoints_hardcoded( mesh, self%name, waypoints)
     case ('read_from_file')
       call initialise_transect_waypoints_from_file( filename, waypoints)
     end select
 
-    call calc_transect_vertices_from_waypoints( transect, waypoints, dx)
+    call self%calc_vertices_from_waypoints( waypoints)
 
-    transect%nz = mesh%nz
-    allocate( transect%zeta( mesh%nz))
-    transect%zeta = mesh%zeta
+    call self%calc_mapping_operators( mesh)
 
-    call calc_velocity_weights( transect)
+    self%nz = mesh%nz
+    allocate( self%zeta( mesh%nz))
+    self%zeta = mesh%zeta
 
-    call create_transect_netcdf_output_file( transect)
+    call calc_velocity_weights( self)
+
+    call create_transect_netcdf_output_file( self)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine initialise_transect
 
-  subroutine parse_transect_str( transect_str, source, name, filename, dx)
+  subroutine update_transects_after_mesh_update( transects, mesh_new)
 
-    ! The transect should be specified by a name (either one of the hard-coded options,
-    ! or a direction to an external file), and a resolution, e.g.:
-    !
-    !   positiveyaxis,dx=5e3
-    !
-    ! This indicates using the hard-coded option "positiveyaxis" with a resolution of 5 km
-    !
-    !   file:transect_MISMIP+_crossshelf.cfg,dx=2e3
-    !
-    ! This indicates using the external file "transect_MISMIP+_crossshelf.cfg, with a resolution of 2 km
-
-    ! In/output variables:
-    character(len=*), intent(in   ) :: transect_str
-    character(len=*), intent(  out) :: source, name, filename
-    real(dp),         intent(  out) :: dx
+    ! In/output variables
+    type(type_transect_UFEMISM), dimension(:), intent(inout) :: transects
+    type(type_mesh),                           intent(in   ) :: mesh_new
 
     ! Local variables:
-    character(len=1024), parameter :: routine_name = 'parse_transect_str'
-    integer                        :: i
+    character(len=*), parameter :: routine_name = 'update_transects_after_mesh_update'
+    integer                     :: it
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    i = index( transect_str,',dx=')
-    if (i==0) call crash('invalid transect string "' // trim(transect_str) // '" - could not find resolution specification!')
-
-    name = transect_str( 1:i-1)
-    read( transect_str( i+4:len_trim(transect_str)),*) dx
-
-    ! Separate source and name (and filename)
-    i = index(name,'file:')
-    if (i==0) then
-      source = 'hardcoded'
-    elseif (i==1) then
-      source = 'read_from_file'
-      filename = name(6:len_trim(name))
-      i = index( filename,'/',back=.true.)
-      name = filename(i+1:len_trim(filename)-4)
-    else
-      call crash('invalid transect string "' // trim(transect_str))
-    end if
+    do it = 1, size( transects)
+      call transects(it)%calc_mapping_operators( mesh_new)
+    end do
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
-  end subroutine parse_transect_str
+  end subroutine update_transects_after_mesh_update
 
   subroutine initialise_transect_waypoints_hardcoded( mesh, name, waypoints)
     !< The native transect options hard-coded in UFEMISM
@@ -188,7 +218,7 @@ contains
     real(dp), dimension(:,:), allocatable, intent(  out) :: waypoints
 
     ! Local variables:
-    character(len=1024), parameter :: routine_name = 'initialise_transect_waypoints_hardcoded'
+    character(len=*), parameter :: routine_name = 'initialise_transect_waypoints_hardcoded'
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -500,9 +530,9 @@ contains
     real(dp), dimension(:,:), allocatable, intent(  out) :: waypoints
 
     ! Local variables:
-    character(len=1024), parameter :: routine_name = 'initialise_transect_waypoints_from_file'
-    integer                        :: i, n_wp, ios, ierr
-    real(dp), dimension(2)         :: wp
+    character(len=*), parameter :: routine_name = 'initialise_transect_waypoints_from_file'
+    integer                     :: i, n_wp, ios, ierr
+    real(dp), dimension(2)      :: wp
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -542,81 +572,26 @@ contains
 
   end subroutine initialise_transect_waypoints_from_file
 
-  subroutine calc_transect_vertices_from_waypoints( transect, waypoints, dx)
-    !< Generate transect vertices spaced dx apart along waypoints
-
-    ! In/output variables:
-    class(atype_transect),    intent(inout) :: transect
-    real(dp), dimension(:,:), intent(in   ) :: waypoints
-    real(dp),                 intent(in   ) :: dx
-
-    ! Local variables:
-    character(len=1024), parameter         :: routine_name = 'calc_transect_vertices_from_waypoints'
-    real(dp), dimension(size(waypoints,1)) :: wp_dist_along_transect
-    integer                                :: i_wp, n_wp
-    integer                                :: i
-    real(dp)                               :: dist_along_transect, dist_between_waypoints, w
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    n_wp = size( waypoints,1)
-
-    ! Calculate distance along transect for all the waypoints
-    wp_dist_along_transect(1) = 0._dp
-    do i_wp = 2, n_wp
-      wp_dist_along_transect( i_wp) = wp_dist_along_transect( i_wp-1) + &
-        norm2( waypoints( i_wp,:) - waypoints( i_wp-1,:))
-    end do
-
-    ! Calculate number of transect vertices
-    transect%nV = floor( wp_dist_along_transect( n_wp) / dx)
-    allocate( transect%V( transect%nV,2))
-
-    ! Create transect vertices
-    do i = 1, transect%nV
-
-      dist_along_transect = real(i-1,dp) * dx
-      i_wp = 2
-      do while (wp_dist_along_transect( i_wp) < dist_along_transect)
-        i_wp = i_wp + 1
-      end do
-
-      dist_between_waypoints = dist_along_transect - wp_dist_along_transect( i_wp-1)
-      w = dist_between_waypoints / (wp_dist_along_transect( i_wp) - wp_dist_along_transect( i_wp-1))
-      transect%V( i,:) = (1._dp - w) * waypoints( i_wp-1,:) + w * waypoints( i_wp,:)
-
-    end do
-
-    ! Parallelisation
-    call partition_list( transect%nV, par%i, par%n, transect%vi1, transect%vi2)
-    transect%nV_loc = transect%vi2 + 1 - transect%vi1
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_transect_vertices_from_waypoints
-
   subroutine calc_velocity_weights( transect)
     ! Calculate the weights needed to calculate parallel/orthogonal velocity components
 
     ! In/output variables:
-    type(type_transect), intent(inout) :: transect
+    type(type_transect_UFEMISM), intent(inout) :: transect
 
     ! Local variables:
-    character(len=1024), parameter :: routine_name = 'calc_transect_vertices_from_waypoints'
-    integer                        :: i
-    real(dp), dimension(2)         :: d_par, d_ort
+    character(len=*), parameter :: routine_name = 'calc_velocity_weights'
+    integer                     :: i
+    real(dp), dimension(2)      :: d_par, d_ort
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    allocate( transect%wu_u_par( transect%vi1: transect%vi2), source = 0._dp)
-    allocate( transect%wv_u_par( transect%vi1: transect%vi2), source = 0._dp)
-    allocate( transect%wu_u_ort( transect%vi1: transect%vi2), source = 0._dp)
-    allocate( transect%wv_u_ort( transect%vi1: transect%vi2), source = 0._dp)
+    allocate( transect%wu_u_par( transect%pai%i1: transect%pai%i2), source = 0._dp)
+    allocate( transect%wv_u_par( transect%pai%i1: transect%pai%i2), source = 0._dp)
+    allocate( transect%wu_u_ort( transect%pai%i1: transect%pai%i2), source = 0._dp)
+    allocate( transect%wv_u_ort( transect%pai%i1: transect%pai%i2), source = 0._dp)
 
-    do i = transect%vi1, transect%vi2
+    do i = transect%pai%i1, transect%pai%i2
 
       ! Calculate unit vector in the along-transect direction d
       if (i == 1) then
@@ -646,13 +621,13 @@ contains
   subroutine create_transect_netcdf_output_file( transect)
 
     ! In/output variables:
-    type(type_transect), intent(inout) :: transect
+    type(type_transect_UFEMISM), intent(inout) :: transect
 
     ! Local variables:
-    character(len=1024), parameter :: routine_name = 'create_transect_netcdf_output_file'
-    character(len=1024)            :: filename
-    integer                        :: ncid
-    integer                        :: n, two, z, t
+    character(len=*), parameter   :: routine_name = 'create_transect_netcdf_output_file'
+    character(len=:), allocatable :: filename
+    integer                       :: ncid
+    integer                       :: n, two, z, t
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -791,21 +766,26 @@ contains
 
   end subroutine create_transect_netcdf_output_file
 
-  subroutine write_to_transect_netcdf_output_files( region)
+  subroutine write_to_transect_netcdf_output_files( mesh, ice, geom, vel, BMB, transects, time)
 
     ! In/output variables:
-    type(type_model_region), intent(in   ) :: region
+    type(type_mesh),                           intent(in) :: mesh
+    class(atype_ice_model_data),               intent(in) :: ice
+    class(atype_ice_geometry_model_data),      intent(in) :: geom
+    class(atype_ice_velocity_model_data),      intent(in) :: vel
+    type(type_BMB_model),                      intent(in) :: BMB
+    type(type_transect_UFEMISM), dimension(:), intent(in) :: transects
+    real(dp),                                  intent(in) :: time
 
     ! Local variables:
-    character(len=1024), parameter :: routine_name = 'write_to_transect_netcdf_output_files'
-    integer                        :: it
+    character(len=*), parameter :: routine_name = 'write_to_transect_netcdf_output_files'
+    integer                     :: it
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    do it = 1, size( region%transects)
-      call write_to_transect_netcdf_output_file( region%mesh, region%ice, region%ice%geom, region%ice%vel, region%BMB, &
-        region%transects( it), region%time)
+    do it = 1, size( transects)
+      call write_to_transect_netcdf_output_file( mesh, ice, geom, vel, BMB, transects( it), time)
     end do
 
     ! Finalise routine path
@@ -816,44 +796,44 @@ contains
   subroutine write_to_transect_netcdf_output_file( mesh, ice, geom, vel, BMB, transect, time)
 
     ! In/output variables:
-    type(type_mesh),                      intent(in   ) :: mesh
-    class(atype_ice_model_data),          intent(in   ) :: ice
-    class(atype_ice_geometry_model_data), intent(in   ) :: geom
-    class(atype_ice_velocity_model_data), intent(in   ) :: vel
-    type(type_BMB_model),                 intent(in   ) :: BMB
-    type(type_transect),                  intent(in   ) :: transect
-    real(dp),                             intent(in   ) :: time
+    type(type_mesh),                      intent(in) :: mesh
+    class(atype_ice_model_data),          intent(in) :: ice
+    class(atype_ice_geometry_model_data), intent(in) :: geom
+    class(atype_ice_velocity_model_data), intent(in) :: vel
+    type(type_BMB_model),                 intent(in) :: BMB
+    type(type_transect_UFEMISM),          intent(in) :: transect
+    real(dp),                             intent(in) :: time
 
     ! Local variables:
-    character(len=1024), parameter                      :: routine_name = 'write_to_transect_netcdf_output_file'
-    character(len=1024)                                 :: filename
-    integer                                             :: ncid, k
-    real(dp), dimension(transect%vi1:transect%vi2     ) :: tHi_partial
-    real(dp), dimension(transect%vi1:transect%vi2     ) :: tHb_partial
-    real(dp), dimension(transect%vi1:transect%vi2     ) :: tHs_partial
-    real(dp), dimension(transect%vi1:transect%vi2     ) :: tHib_partial
-    real(dp), dimension(transect%vi1:transect%vi2     ) :: tSL_partial
-    real(dp), dimension(transect%vi1:transect%vi2     ) :: tHi_eff_partial
-    real(dp), dimension(transect%vi1:transect%vi2     ) :: tBMB_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tTi_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tu_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tv_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tw_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tu_par_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tu_ort_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tdu_dx_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tdv_dy_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tdw_dz_partial
-    ! real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tage_partial
-    real(dp)                                            :: ice_mass_flux
-    real(dp), dimension(C%nz)                           :: u_ort_prof
-    integer                                             :: i, ierr
-    real(dp)                                            :: GL_dist_from_start
-    real(dp)                                            :: GL_dist_from_end
-    real(dp)                                            :: CF_dist_from_start
-    real(dp)                                            :: CF_dist_from_end
-    real(dp)                                            :: Hi_eff_CF_from_start
-    real(dp)                                            :: Hi_eff_CF_from_end
+    character(len=*), parameter           :: routine_name = 'write_to_transect_netcdf_output_file'
+    character(len=:), allocatable         :: filename
+    integer                               :: ncid, k
+    real(dp), dimension(:  ), allocatable :: tHi_partial
+    real(dp), dimension(:  ), allocatable :: tHb_partial
+    real(dp), dimension(:  ), allocatable :: tHs_partial
+    real(dp), dimension(:  ), allocatable :: tHib_partial
+    real(dp), dimension(:  ), allocatable :: tSL_partial
+    real(dp), dimension(:  ), allocatable :: tHi_eff_partial
+    real(dp), dimension(:  ), allocatable :: tBMB_partial
+    real(dp), dimension(:,:), allocatable :: tTi_partial
+    real(dp), dimension(:,:), allocatable :: tu_partial
+    real(dp), dimension(:,:), allocatable :: tv_partial
+    real(dp), dimension(:,:), allocatable :: tw_partial
+    real(dp), dimension(:,:), allocatable :: tu_par_partial
+    real(dp), dimension(:,:), allocatable :: tu_ort_partial
+    real(dp), dimension(:,:), allocatable :: tdu_dx_partial
+    real(dp), dimension(:,:), allocatable :: tdv_dy_partial
+    real(dp), dimension(:,:), allocatable :: tdw_dz_partial
+    ! real(dp), dimension(:,:), allocatable :: tage_partial
+    real(dp)                              :: ice_mass_flux
+    real(dp), dimension(C%nz)             :: u_ort_prof
+    integer                               :: i, ierr
+    real(dp)                              :: GL_dist_from_start
+    real(dp)                              :: GL_dist_from_end
+    real(dp)                              :: CF_dist_from_start
+    real(dp)                              :: CF_dist_from_end
+    real(dp)                              :: Hi_eff_CF_from_start
+    real(dp)                              :: Hi_eff_CF_from_end
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -863,21 +843,38 @@ contains
     if (par%primary) write(0,*) '  Writing to transect output file "', &
       UPSY%stru%colour_string( trim( filename), 'light blue'), '"...'
 
+    allocate( tHi_partial    ( transect%pai%i1:transect%pai%i2               ))
+    allocate( tHb_partial    ( transect%pai%i1:transect%pai%i2               ))
+    allocate( tHs_partial    ( transect%pai%i1:transect%pai%i2               ))
+    allocate( tHib_partial   ( transect%pai%i1:transect%pai%i2               ))
+    allocate( tSL_partial    ( transect%pai%i1:transect%pai%i2               ))
+    allocate( tHi_eff_partial( transect%pai%i1:transect%pai%i2               ))
+    allocate( tBMB_partial   ( transect%pai%i1:transect%pai%i2               ))
+    allocate( tTi_partial    ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+    allocate( tu_partial     ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+    allocate( tv_partial     ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+    allocate( tw_partial     ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+    allocate( tu_par_partial ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+    allocate( tu_ort_partial ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+    allocate( tdu_dx_partial ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+    allocate( tdv_dy_partial ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+    allocate( tdw_dz_partial ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+
     ! Map ice model data to transect
-    call map_from_mesh_vertices_to_transect_2D ( mesh, transect, geom%Hi,       tHi_partial,     'trilin')
-    call map_from_mesh_vertices_to_transect_2D ( mesh, transect, geom%Hb,       tHb_partial,     'trilin')
-    call map_from_mesh_vertices_to_transect_2D ( mesh, transect, geom%Hs,       tHs_partial,     'trilin')
-    call map_from_mesh_vertices_to_transect_2D ( mesh, transect, geom%Hib,      tHib_partial,    'trilin')
-    call map_from_mesh_vertices_to_transect_2D ( mesh, transect, geom%SL,       tSL_partial,     'trilin')
-    call map_from_mesh_vertices_to_transect_2D ( mesh, transect, geom%Hi_eff,   tHi_eff_partial, 'nearest_neighbour')
-    call map_from_mesh_vertices_to_transect_2D ( mesh, transect, BMB%BMB,      tBMB_partial,    'trilin')
-    call map_from_mesh_vertices_to_transect_3D ( mesh, transect, ice%Ti,       tTi_partial,     'trilin')
-    call map_from_mesh_triangles_to_transect_3D( mesh, transect, vel%u_3D_b,   tu_partial)
-    call map_from_mesh_triangles_to_transect_3D( mesh, transect, vel%v_3D_b,   tv_partial)
-    call map_from_mesh_vertices_to_transect_3D ( mesh, transect, vel%w_3D,     tw_partial,      'trilin')
-    call map_from_mesh_vertices_to_transect_3D(  mesh, transect, vel%du_dx_3D, tdu_dx_partial,  'trilin')
-    call map_from_mesh_vertices_to_transect_3D(  mesh, transect, vel%dv_dy_3D, tdv_dy_partial,  'trilin')
-    call map_from_mesh_vertices_to_transect_3D(  mesh, transect, vel%dw_dz_3D, tdw_dz_partial,  'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hi,      tHi_partial,     'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hb,      tHb_partial,     'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hs,      tHs_partial,     'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hib,     tHib_partial,    'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%SL,      tSL_partial,     'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hi_eff,  tHi_eff_partial, 'nearest_neighbour')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, BMB%BMB,      tBMB_partial,    'trilin')
+    call transect%map_from_mesh_vertices_to_transect_3D ( mesh, ice%Ti,       tTi_partial,     'trilin')
+    call transect%map_from_mesh_triangles_to_transect_3D( mesh, vel%u_3D_b,   tu_partial,      'linear')
+    call transect%map_from_mesh_triangles_to_transect_3D( mesh, vel%v_3D_b,   tv_partial,      'linear')
+    call transect%map_from_mesh_vertices_to_transect_3D ( mesh, vel%w_3D,     tw_partial,      'trilin')
+    call transect%map_from_mesh_vertices_to_transect_3D ( mesh, vel%du_dx_3D, tdu_dx_partial,  'trilin')
+    call transect%map_from_mesh_vertices_to_transect_3D ( mesh, vel%dv_dy_3D, tdv_dy_partial,  'trilin')
+    call transect%map_from_mesh_vertices_to_transect_3D ( mesh, vel%dw_dz_3D, tdw_dz_partial,  'trilin')
 
     ! Calculate parallel/orthogonal velocity components
     do k = 1, transect%nz
@@ -887,7 +884,7 @@ contains
 
     ! Integrate ice mass flux across transect
     ice_mass_flux = 0._dp
-    do i = transect%vi1, transect%vi2
+    do i = transect%pai%i1, transect%pai%i2
       u_ort_prof = tu_ort_partial( i,:)
       ice_mass_flux =  ice_mass_flux + &
         tHi_partial( i) * transect%dx * vertical_average( transect%zeta, u_ort_prof) * ice_density
@@ -941,31 +938,31 @@ contains
     Hi_eff_CF_from_start, Hi_eff_CF_from_end)
 
     ! In/output variables:
-    type(type_transect),                            intent(in   ) :: transect
-    real(dp), dimension(transect%vi1:transect%vi2), intent(in   ) :: tHi_partial
-    real(dp), dimension(transect%vi1:transect%vi2), intent(in   ) :: tHb_partial
-    real(dp), dimension(transect%vi1:transect%vi2), intent(in   ) :: tSL_partial
-    real(dp), dimension(transect%vi1:transect%vi2), intent(in   ) :: tHi_eff_partial
-    real(dp),                                       intent(  out) :: GL_dist_from_start
-    real(dp),                                       intent(  out) :: GL_dist_from_end
-    real(dp),                                       intent(  out) :: CF_dist_from_start
-    real(dp),                                       intent(  out) :: CF_dist_from_end
-    real(dp),                                       intent(  out) :: Hi_eff_CF_from_start
-    real(dp),                                       intent(  out) :: Hi_eff_CF_from_end
+    type(type_transect_UFEMISM),                          intent(in   ) :: transect
+    real(dp), dimension(transect%pai%i1:transect%pai%i2), intent(in   ) :: tHi_partial
+    real(dp), dimension(transect%pai%i1:transect%pai%i2), intent(in   ) :: tHb_partial
+    real(dp), dimension(transect%pai%i1:transect%pai%i2), intent(in   ) :: tSL_partial
+    real(dp), dimension(transect%pai%i1:transect%pai%i2), intent(in   ) :: tHi_eff_partial
+    real(dp),                                             intent(  out) :: GL_dist_from_start
+    real(dp),                                             intent(  out) :: GL_dist_from_end
+    real(dp),                                             intent(  out) :: CF_dist_from_start
+    real(dp),                                             intent(  out) :: CF_dist_from_end
+    real(dp),                                             intent(  out) :: Hi_eff_CF_from_start
+    real(dp),                                             intent(  out) :: Hi_eff_CF_from_end
 
     ! Local variables:
-    character(len=1024), parameter                 :: routine_name = 'calc_GL_CF_along_transect'
-    real(dp), dimension(transect%vi1:transect%vi2) :: tTAF_partial
-    real(dp), dimension(transect%nV)               :: tTAF_tot
-    integer                                        :: i, il, ir
-    real(dp)                                       :: TAF_left, TAF_right, dist_left, dist_right
-    real(dp), dimension(transect%nV)               :: tHi_eff_tot
+    character(len=*), parameter                          :: routine_name = 'calc_GL_CF_along_transect'
+    real(dp), dimension(transect%pai%i1:transect%pai%i2) :: tTAF_partial
+    real(dp), dimension(transect%nV)                     :: tTAF_tot
+    integer                                              :: i, il, ir
+    real(dp)                                             :: TAF_left, TAF_right, dist_left, dist_right
+    real(dp), dimension(transect%nV)                     :: tHi_eff_tot
 
     ! Add routine to path
     call init_routine( routine_name)
 
     ! Locate the grounding line from either end of the transect
-    do i = transect%vi1, transect%vi2
+    do i = transect%pai%i1, transect%pai%i2
       tTAF_partial( i) = thickness_above_floatation( tHi_partial( i), tHb_partial( i), tSL_partial( i))
     end do
     call gather_to_all( tTAF_partial, tTAF_tot)
@@ -1031,5 +1028,99 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_GL_CF_along_transect
+
+  subroutine write_to_field_multopt_transect_dp_2D( transect, filename, ncid, field_name_options, d_transect_partial)
+    !< Write a 2-D data field defined on a transect to a NetCDF file variable
+
+    ! Write to the last time frame of the variable
+
+    ! In/output variables:
+    type(type_transect_UFEMISM), intent(in   ) :: transect
+    character(len=*),            intent(in   ) :: filename
+    integer,                     intent(in   ) :: ncid
+    character(len=*),            intent(in   ) :: field_name_options
+    real(dp), dimension(:),      intent(in   ) :: d_transect_partial
+
+    ! ! Local variables:
+    character(len=*), parameter           :: routine_name = 'write_to_field_multopt_transect_dp_2D'
+    integer                               :: id_var, id_dim_time, ti
+    character(len=1024)                   :: var_name
+    real(dp), dimension(:  ), allocatable :: d_transect
+    real(dp), dimension(:,:), allocatable :: d_transect_with_time
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    ! Inquire the variable
+    call inquire_var_multopt( filename, ncid, field_name_options, id_var, var_name = var_name)
+    if (id_var == -1) call crash('no variables for name options "' // trim( field_name_options) // '" were found in file "' // trim( filename) // '"!')
+
+    ! Gather data to the primary
+    if (par%primary) allocate( d_transect( transect%nV))
+    call gather_to_primary( d_transect_partial, d_transect)
+
+    ! Add "pretend" time dimension
+    if (par%primary) then
+      allocate( d_transect_with_time( transect%nV,1))
+      d_transect_with_time( :,1) = d_transect
+    end if
+
+    ! Inquire length of time dimension
+    call inquire_dim_multopt( filename, ncid, field_name_options_time, id_dim_time, dim_length = ti)
+
+    ! Write data to the variable
+    call write_var_primary( filename, ncid, id_var, d_transect_with_time, start = (/ 1, ti /), count = (/ transect%nV, 1 /) )
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine write_to_field_multopt_transect_dp_2D
+
+  subroutine write_to_field_multopt_transect_dp_3D( transect, filename, ncid, field_name_options, d_transect_partial)
+    !< Write a 3-D data field defined on a transect to a NetCDF file variable
+
+    ! Write to the last time frame of the variable
+
+    ! In/output variables:
+    type(type_transect_UFEMISM), intent(in   ) :: transect
+    character(len=*),            intent(in   ) :: filename
+    integer,                     intent(in   ) :: ncid
+    character(len=*),            intent(in   ) :: field_name_options
+    real(dp), dimension(:,:),    intent(in   ) :: d_transect_partial
+
+    ! ! Local variables:
+    character(len=*), parameter             :: routine_name = 'write_to_field_multopt_transect_dp_3D'
+    integer                                 :: id_var, id_dim_time, ti
+    character(len=1024)                     :: var_name
+    real(dp), dimension(:,:  ), allocatable :: d_transect
+    real(dp), dimension(:,:,:), allocatable :: d_transect_with_time
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    ! Inquire the variable
+    call inquire_var_multopt( filename, ncid, field_name_options, id_var, var_name = var_name)
+    if (id_var == -1) call crash('no variables for name options "' // trim( field_name_options) // '" were found in file "' // trim( filename) // '"!')
+
+    ! Gather data to the primary
+    if (par%primary) allocate( d_transect( transect%nV, size( d_transect_partial,2)))
+    call gather_to_primary( d_transect_partial, d_transect)
+
+    ! Add "pretend" time dimension
+    if (par%primary) then
+      allocate( d_transect_with_time( transect%nV, size( d_transect_partial,2), 1))
+      d_transect_with_time( :,:,1) = d_transect
+    end if
+
+    ! Inquire length of time dimension
+    call inquire_dim_multopt( filename, ncid, field_name_options_time, id_dim_time, dim_length = ti)
+
+    ! Write data to the variable
+    call write_var_primary( filename, ncid, id_var, d_transect_with_time, start = (/ 1, 1, ti /), count = (/ transect%nV, size( d_transect_partial,2), 1 /) )
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine write_to_field_multopt_transect_dp_3D
 
 end module transects_main

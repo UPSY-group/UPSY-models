@@ -20,7 +20,7 @@ MODULE region_types
   use bed_roughness_model_types, only: type_bed_roughness_model
   USE scalar_types                                           , ONLY: type_regional_scalars
   use tracer_tracking_model_types, only: type_tracer_tracking_model
-  use transect_types, only: type_transect
+  use transects_main, only: type_transect_UFEMISM
   use ismip_output_types, only: type_ismip_output
 
   IMPLICIT NONE
@@ -107,7 +107,7 @@ MODULE region_types
     CHARACTER(LEN=1024),         DIMENSION(100) :: output_filenames_scalar_ROI       ! Name of NetCDF output file for the region of interest (scalar version)
 
     ! Transects output
-    type(type_transect), dimension(:), allocatable :: transects
+    type(type_transect_UFEMISM), dimension(:), allocatable :: transects
 
   END TYPE type_model_region
 

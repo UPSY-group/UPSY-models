@@ -16,7 +16,7 @@ module transects_main
   use UPSY_main, only: UPSY
   use netcdf_io_main
   use netcdf, only: NF90_UNLIMITED
-  use remapping_transects, only: map_from_mesh_vertices_to_transect_2D, map_from_mesh_vertices_to_transect_3D, &
+  use transects_remapping, only: map_from_mesh_vertices_to_transect_2D, map_from_mesh_vertices_to_transect_3D, &
     map_from_mesh_triangles_to_transect_2D, map_from_mesh_triangles_to_transect_3D
   use parameters, only: ice_density
   use mesh_zeta, only: vertical_average
@@ -831,8 +831,8 @@ contains
     call map_from_mesh_vertices_to_transect_2D ( mesh, transect, geom%Hi_eff,   tHi_eff_partial, 'nearest_neighbour')
     call map_from_mesh_vertices_to_transect_2D ( mesh, transect, BMB%BMB,      tBMB_partial,    'trilin')
     call map_from_mesh_vertices_to_transect_3D ( mesh, transect, ice%Ti,       tTi_partial,     'trilin')
-    call map_from_mesh_triangles_to_transect_3D( mesh, transect, vel%u_3D_b,   tu_partial)
-    call map_from_mesh_triangles_to_transect_3D( mesh, transect, vel%v_3D_b,   tv_partial)
+    call map_from_mesh_triangles_to_transect_3D( mesh, transect, vel%u_3D_b,   tu_partial, 'linear')
+    call map_from_mesh_triangles_to_transect_3D( mesh, transect, vel%v_3D_b,   tv_partial, 'linear')
     call map_from_mesh_vertices_to_transect_3D ( mesh, transect, vel%w_3D,     tw_partial,      'trilin')
     call map_from_mesh_vertices_to_transect_3D(  mesh, transect, vel%du_dx_3D, tdu_dx_partial,  'trilin')
     call map_from_mesh_vertices_to_transect_3D(  mesh, transect, vel%dv_dy_3D, tdv_dy_partial,  'trilin')

@@ -1,4 +1,4 @@
-module remapping_transects
+module transects_remapping
 
   use precisions, only: dp
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, crash
@@ -534,4 +534,4 @@ contains
 
   end subroutine create_map_from_mesh_triangles_to_transect
 
-end module remapping_transects
+end module transects_remapping

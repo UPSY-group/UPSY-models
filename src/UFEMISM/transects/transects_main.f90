@@ -16,8 +16,6 @@ module transects_main
   use UPSY_main, only: UPSY
   use netcdf_io_main
   use netcdf, only: NF90_UNLIMITED
-  use transects_remapping, only: map_from_mesh_vertices_to_transect_2D, map_from_mesh_vertices_to_transect_3D, &
-    map_from_mesh_triangles_to_transect_2D, map_from_mesh_triangles_to_transect_3D
   use parameters, only: ice_density
   use mesh_zeta, only: vertical_average
   use ice_geometry_basics, only: thickness_above_floatation
@@ -823,20 +821,20 @@ contains
       UPSY%stru%colour_string( trim( filename), 'light blue'), '"...'
 
     ! Map ice model data to transect
-    call map_from_mesh_vertices_to_transect_2D ( mesh, transect, geom%Hi,       tHi_partial,     'trilin')
-    call map_from_mesh_vertices_to_transect_2D ( mesh, transect, geom%Hb,       tHb_partial,     'trilin')
-    call map_from_mesh_vertices_to_transect_2D ( mesh, transect, geom%Hs,       tHs_partial,     'trilin')
-    call map_from_mesh_vertices_to_transect_2D ( mesh, transect, geom%Hib,      tHib_partial,    'trilin')
-    call map_from_mesh_vertices_to_transect_2D ( mesh, transect, geom%SL,       tSL_partial,     'trilin')
-    call map_from_mesh_vertices_to_transect_2D ( mesh, transect, geom%Hi_eff,   tHi_eff_partial, 'nearest_neighbour')
-    call map_from_mesh_vertices_to_transect_2D ( mesh, transect, BMB%BMB,      tBMB_partial,    'trilin')
-    call map_from_mesh_vertices_to_transect_3D ( mesh, transect, ice%Ti,       tTi_partial,     'trilin')
-    call map_from_mesh_triangles_to_transect_3D( mesh, transect, vel%u_3D_b,   tu_partial, 'linear')
-    call map_from_mesh_triangles_to_transect_3D( mesh, transect, vel%v_3D_b,   tv_partial, 'linear')
-    call map_from_mesh_vertices_to_transect_3D ( mesh, transect, vel%w_3D,     tw_partial,      'trilin')
-    call map_from_mesh_vertices_to_transect_3D(  mesh, transect, vel%du_dx_3D, tdu_dx_partial,  'trilin')
-    call map_from_mesh_vertices_to_transect_3D(  mesh, transect, vel%dv_dy_3D, tdv_dy_partial,  'trilin')
-    call map_from_mesh_vertices_to_transect_3D(  mesh, transect, vel%dw_dz_3D, tdw_dz_partial,  'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hi,       tHi_partial,     'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hb,       tHb_partial,     'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hs,       tHs_partial,     'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hib,      tHib_partial,    'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%SL,       tSL_partial,     'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hi_eff,   tHi_eff_partial, 'nearest_neighbour')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, BMB%BMB,      tBMB_partial,    'trilin')
+    call transect%map_from_mesh_vertices_to_transect_3D ( mesh, ice%Ti,       tTi_partial,     'trilin')
+    call transect%map_from_mesh_triangles_to_transect_3D( mesh, vel%u_3D_b,   tu_partial, 'linear')
+    call transect%map_from_mesh_triangles_to_transect_3D( mesh, vel%v_3D_b,   tv_partial, 'linear')
+    call transect%map_from_mesh_vertices_to_transect_3D ( mesh, vel%w_3D,     tw_partial,      'trilin')
+    call transect%map_from_mesh_vertices_to_transect_3D(  mesh, vel%du_dx_3D, tdu_dx_partial,  'trilin')
+    call transect%map_from_mesh_vertices_to_transect_3D(  mesh, vel%dv_dy_3D, tdv_dy_partial,  'trilin')
+    call transect%map_from_mesh_vertices_to_transect_3D(  mesh, vel%dw_dz_3D, tdw_dz_partial,  'trilin')
 
     ! Calculate parallel/orthogonal velocity components
     do k = 1, transect%nz

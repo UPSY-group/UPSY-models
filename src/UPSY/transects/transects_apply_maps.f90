@@ -1,34 +1,18 @@
-module apply_maps_transects
-
-  use precisions, only: dp
-  use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
-  use mesh_basic, only: type_mesh
-  use transects_basic, only: atype_transect
-  use remapping_types, only: type_map
-  use petsc_basic, only: multiply_PETSc_matrix_with_vector_1D, multiply_PETSc_matrix_with_vector_2D
-
-  implicit none
-
-  private
-
-  public :: &
-    apply_map_mesh_vertices_to_transect_2D, apply_map_mesh_vertices_to_transect_3D, &
-    apply_map_mesh_triangles_to_transect_2D, apply_map_mesh_triangles_to_transect_3D
+submodule(transects_basic) transects_apply_maps
 
 contains
 
-  !> Map a 2-D data field from the vertices of a mesh to a transect
-  subroutine apply_map_mesh_vertices_to_transect_2D( mesh, transect, map, d_mesh_partial, d_transect_partial)
+  subroutine apply_map_mesh_vertices_to_transect_2D( self, mesh, map, d_mesh_partial, d_transect_partial)
 
     ! In/output variables
+    class(atype_transect),  intent(in)  :: self
     type(type_mesh),        intent(in)  :: mesh
-    class(atype_transect),  intent(in)  :: transect
     type(type_map),         intent(in)  :: map
     real(dp), dimension(:), intent(in)  :: d_mesh_partial
     real(dp), dimension(:), intent(out) :: d_transect_partial
 
     ! Local variables:
-    character(len=1024), parameter :: routine_name = 'apply_map_mesh_vertices_to_transect_2D'
+    character(len=*), parameter :: routine_name = 'apply_map_mesh_vertices_to_transect_2D'
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -41,18 +25,17 @@ contains
 
   end subroutine apply_map_mesh_vertices_to_transect_2D
 
-  !> Map a 3-D data field from the vertices of a mesh to a transect
-  subroutine apply_map_mesh_vertices_to_transect_3D( mesh, transect, map, d_mesh_partial, d_transect_partial)
+  subroutine apply_map_mesh_vertices_to_transect_3D( self, mesh, map, d_mesh_partial, d_transect_partial)
 
     ! In/output variables
+    class(atype_transect),    intent(in)  :: self
     type(type_mesh),          intent(in)  :: mesh
-    class(atype_transect),    intent(in)  :: transect
     type(type_map),           intent(in)  :: map
     real(dp), dimension(:,:), intent(in)  :: d_mesh_partial
     real(dp), dimension(:,:), intent(out) :: d_transect_partial
 
     ! Local variables:
-    character(len=1024), parameter                  :: routine_name = 'apply_map_mesh_vertices_to_transect_3D'
+    character(len=*), parameter :: routine_name = 'apply_map_mesh_vertices_to_transect_3D'
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -65,18 +48,17 @@ contains
 
   end subroutine apply_map_mesh_vertices_to_transect_3D
 
-  !> Map a 2-D data field from the vertices of a mesh to a transect
-  subroutine apply_map_mesh_triangles_to_transect_2D( mesh, transect, map, d_mesh_partial, d_transect_partial)
+  subroutine apply_map_mesh_triangles_to_transect_2D( self, mesh, map, d_mesh_partial, d_transect_partial)
 
     ! In/output variables
+    class(atype_transect),  intent(in)  :: self
     type(type_mesh),        intent(in)  :: mesh
-    class(atype_transect),  intent(in)  :: transect
     type(type_map),         intent(in)  :: map
     real(dp), dimension(:), intent(in)  :: d_mesh_partial
     real(dp), dimension(:), intent(out) :: d_transect_partial
 
     ! Local variables:
-    character(len=1024), parameter :: routine_name = 'apply_map_mesh_triangles_to_transect_2D'
+    character(len=*), parameter :: routine_name = 'apply_map_mesh_triangles_to_transect_2D'
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -89,18 +71,17 @@ contains
 
   end subroutine apply_map_mesh_triangles_to_transect_2D
 
-  !> Map a 2-D data field from the vertices of a mesh to a transect
-  subroutine apply_map_mesh_triangles_to_transect_3D( mesh, transect, map, d_mesh_partial, d_transect_partial)
+  subroutine apply_map_mesh_triangles_to_transect_3D( self, mesh, map, d_mesh_partial, d_transect_partial)
 
     ! In/output variables
+    class(atype_transect),    intent(in)  :: self
     type(type_mesh),          intent(in)  :: mesh
-    class(atype_transect),    intent(in)  :: transect
     type(type_map),           intent(in)  :: map
     real(dp), dimension(:,:), intent(in)  :: d_mesh_partial
     real(dp), dimension(:,:), intent(out) :: d_transect_partial
 
     ! Local variables:
-    character(len=1024), parameter :: routine_name = 'apply_map_mesh_triangles_to_transect_3D'
+    character(len=*), parameter :: routine_name = 'apply_map_mesh_triangles_to_transect_3D'
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -113,4 +94,4 @@ contains
 
   end subroutine apply_map_mesh_triangles_to_transect_3D
 
-end module apply_maps_transects
+end submodule transects_apply_maps

@@ -1,38 +1,12 @@
-module transects_remapping
-
-  use precisions, only: dp
-  use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, crash
-  use mesh_basic, only: type_mesh
-  use transects_basic, only: atype_transect
-  use remapping_types, only: type_map
-  use CSR_matrix_mod, only: type_CSR_matrix_dp
-  use petsc_basic, only: mat_CSR2petsc
-  use mesh_utilities, only: find_containing_triangle, find_containing_vertex
-  use plane_geometry, only: triangle_area
-  use apply_maps, only: Atlas
-  use apply_maps_transects, only: apply_map_mesh_vertices_to_transect_2D, apply_map_mesh_vertices_to_transect_3D, &
-    apply_map_mesh_triangles_to_transect_2D, apply_map_mesh_triangles_to_transect_3D
-  use dist_to_hybrid_mod, only: hybrid_to_dist
-
-  implicit none
-
-  private
-
-  public :: create_map_from_mesh_vertices_to_transect_trilin, &
-    create_map_from_mesh_vertices_to_transect_nearest_neighbour, &
-    create_map_from_mesh_triangles_to_transect, &
-    map_from_mesh_vertices_to_transect_2D, map_from_mesh_vertices_to_transect_3D, &
-    map_from_mesh_triangles_to_transect_2D, map_from_mesh_triangles_to_transect_3D
+submodule(transects_basic) transects_remapping
 
 contains
 
-  ! From a mesh to a transect
-  subroutine map_from_mesh_vertices_to_transect_2D( mesh, transect, d_mesh, d_transect_partial, method)
-    ! Map a 2-D data field from the vertices of a mesh to a transect
+  subroutine map_from_mesh_vertices_to_transect_2D( self, mesh, d_mesh, d_transect_partial, method)
 
     ! In/output variables
+    class(atype_transect),      intent(in   ) :: self
     type(type_mesh),            intent(in   ) :: mesh
-    class(atype_transect),      intent(in   ) :: transect
     real(dp), dimension(:    ), intent(in   ) :: d_mesh
     real(dp), dimension(:    ), intent(  out) :: d_transect_partial
     character(len=*), optional, intent(in   ) :: method
@@ -50,7 +24,7 @@ contains
     found_map = .false.
     do mi = 1, size( Atlas, 1)
       if (Atlas( mi)%name_src == trim( mesh%name) // '_vertices' .and. &
-          Atlas( mi)%name_dst == 'transect_' // trim( transect%name)) then
+          Atlas( mi)%name_dst == 'transect_' // trim( self%name)) then
         ! if so specified, look for a mapping object with the correct method
         if (present( method)) then
           if (Atlas( mi)%method /= method) cycle
@@ -71,9 +45,9 @@ contains
           case default
             call crash('invalid method "' // trim( method) // '"')
           case ('trilin')
-            call create_map_from_mesh_vertices_to_transect_trilin( mesh, transect, Atlas( mi))
+            call self%create_map_from_mesh_vertices_to_transect_trilin( mesh, Atlas( mi))
           case ('nearest_neighbour')
-            call create_map_from_mesh_vertices_to_transect_nearest_neighbour( mesh, transect, Atlas( mi))
+            call self%create_map_from_mesh_vertices_to_transect_nearest_neighbour( mesh, Atlas( mi))
           end select
           mi_valid = mi
           exit
@@ -94,7 +68,7 @@ contains
     end if
 
     ! Apply the appropriate mapping object
-    call apply_map_mesh_vertices_to_transect_2D( mesh, transect, &
+    call self%apply_map_mesh_vertices_to_transect_2D( mesh, &
       Atlas( mi), d_mesh_dist, d_transect_partial)
 
     ! Finalise routine path
@@ -102,12 +76,11 @@ contains
 
   end subroutine map_from_mesh_vertices_to_transect_2D
 
-  subroutine map_from_mesh_vertices_to_transect_3D( mesh, transect, d_mesh, d_transect_partial, method)
-    ! Map a 3-D data field from the vertices of a mesh to a transect
+  subroutine map_from_mesh_vertices_to_transect_3D( self, mesh, d_mesh, d_transect_partial, method)
 
     ! In/output variables
+    class(atype_transect),      intent(in   ) :: self
     type(type_mesh),            intent(in   ) :: mesh
-    class(atype_transect),      intent(in   ) :: transect
     real(dp), dimension(:,:  ), intent(in   ) :: d_mesh
     real(dp), dimension(:,:  ), intent(  out) :: d_transect_partial
     character(len=*), optional, intent(in   ) :: method
@@ -125,7 +98,7 @@ contains
     found_map = .false.
     do mi = 1, size( Atlas, 1)
       if (Atlas( mi)%name_src == trim( mesh%name) // '_vertices' .and. &
-          Atlas( mi)%name_dst == 'transect_' // trim( transect%name)) then
+          Atlas( mi)%name_dst == 'transect_' // trim( self%name)) then
         ! if so specified, look for a mapping object with the correct method
         if (present( method)) then
           if (Atlas( mi)%method /= method) cycle
@@ -142,7 +115,7 @@ contains
       do mi = 1, size( Atlas,1)
         if (.not. Atlas( mi)%is_in_use) then
           found_empty_page = .true.
-          call create_map_from_mesh_vertices_to_transect_trilin( mesh, transect, Atlas( mi))
+          call self%create_map_from_mesh_vertices_to_transect_trilin( mesh, Atlas( mi))
           mi_valid = mi
           exit
         end if
@@ -162,7 +135,7 @@ contains
     end if
 
     ! Apply the appropriate mapping object
-    call apply_map_mesh_vertices_to_transect_3D( mesh, transect, &
+    call self%apply_map_mesh_vertices_to_transect_3D( mesh, &
       Atlas( mi), d_mesh_dist, d_transect_partial)
 
     ! Finalise routine path
@@ -170,12 +143,11 @@ contains
 
   end subroutine map_from_mesh_vertices_to_transect_3D
 
-  subroutine map_from_mesh_triangles_to_transect_2D( mesh, transect, d_mesh, d_transect_partial, method)
-    ! Map a 2-D data field from the triangles of a mesh to a transect
+  subroutine map_from_mesh_triangles_to_transect_2D( self, mesh, d_mesh, d_transect_partial, method)
 
     ! In/output variables
+    class(atype_transect),      intent(in   ) :: self
     type(type_mesh),            intent(in   ) :: mesh
-    class(atype_transect),      intent(in   ) :: transect
     real(dp), dimension(:    ), intent(in   ) :: d_mesh
     real(dp), dimension(:    ), intent(  out) :: d_transect_partial
     character(len=*), optional, intent(in   ) :: method
@@ -193,7 +165,7 @@ contains
     found_map = .false.
     do mi = 1, size( Atlas, 1)
       if (Atlas( mi)%name_src == trim( mesh%name) // '_triangles' .and. &
-          Atlas( mi)%name_dst == 'transect_' // trim( transect%name)) then
+          Atlas( mi)%name_dst == 'transect_' // trim( self%name)) then
         ! if so specified, look for a mapping object with the correct method
         if (present( method)) then
           if (Atlas( mi)%method /= method) cycle
@@ -210,7 +182,7 @@ contains
       do mi = 1, size( Atlas,1)
         if (.not. Atlas( mi)%is_in_use) then
           found_empty_page = .true.
-          call create_map_from_mesh_triangles_to_transect( mesh, transect, Atlas( mi))
+          call self%create_map_from_mesh_triangles_to_transect( mesh,  Atlas( mi))
           mi_valid = mi
           exit
         end if
@@ -230,7 +202,7 @@ contains
     end if
 
     ! Apply the appropriate mapping object
-    call apply_map_mesh_triangles_to_transect_2D( mesh, transect, &
+    call self%apply_map_mesh_triangles_to_transect_2D( mesh, &
       Atlas( mi), d_mesh_dist, d_transect_partial)
 
     ! Finalise routine path
@@ -238,12 +210,11 @@ contains
 
   end subroutine map_from_mesh_triangles_to_transect_2D
 
-  subroutine map_from_mesh_triangles_to_transect_3D( mesh, transect, d_mesh, d_transect_partial, method)
-    ! Map a 2-D data field from the triangles of a mesh to a transect
+  subroutine map_from_mesh_triangles_to_transect_3D( self, mesh, d_mesh, d_transect_partial, method)
 
     ! In/output variables
+    class(atype_transect),      intent(in   ) :: self
     type(type_mesh),            intent(in   ) :: mesh
-    class(atype_transect),      intent(in   ) :: transect
     real(dp), dimension(:,:  ), intent(in   ) :: d_mesh
     real(dp), dimension(:,:  ), intent(  out) :: d_transect_partial
     character(len=*), optional, intent(in   ) :: method
@@ -261,7 +232,7 @@ contains
     found_map = .false.
     do mi = 1, size( Atlas, 1)
       if (Atlas( mi)%name_src == trim( mesh%name) // '_triangles' .and. &
-          Atlas( mi)%name_dst == 'transect_' // trim( transect%name)) then
+          Atlas( mi)%name_dst == 'transect_' // trim( self%name)) then
         ! if so specified, look for a mapping object with the correct method
         if (present( method)) then
           if (Atlas( mi)%method /= method) cycle
@@ -278,7 +249,7 @@ contains
       do mi = 1, size( Atlas,1)
         if (.not. Atlas( mi)%is_in_use) then
           found_empty_page = .true.
-          call create_map_from_mesh_triangles_to_transect( mesh, transect, Atlas( mi))
+          call self%create_map_from_mesh_triangles_to_transect( mesh, Atlas( mi))
           mi_valid = mi
           exit
         end if
@@ -298,7 +269,7 @@ contains
     end if
 
     ! Apply the appropriate mapping object
-    call apply_map_mesh_triangles_to_transect_3D( mesh, transect, &
+    call self%apply_map_mesh_triangles_to_transect_3D( mesh, &
       Atlas( mi), d_mesh_dist, d_transect_partial)
 
     ! Finalise routine path
@@ -306,23 +277,23 @@ contains
 
   end subroutine map_from_mesh_triangles_to_transect_3D
 
-  subroutine create_map_from_mesh_vertices_to_transect_trilin( mesh, transect, map)
+  subroutine create_map_from_mesh_vertices_to_transect_trilin( self, mesh, map)
 
     ! In/output variables
+    class(atype_transect), intent(in   ) :: self
     type(type_mesh),       intent(in   ) :: mesh
-    class(atype_transect), intent(in   ) :: transect
     type(type_map),        intent(inout) :: map
 
     ! Local variables:
-    character(len=1024), parameter  :: routine_name = 'create_map_from_mesh_vertices_to_transect_trilin'
-    integer                         :: ncols, nrows, nrows_loc, ncols_loc, nnz_per_row_max, nnz_est_proc
-    type(type_CSR_matrix_dp) :: M_CSR
-    integer                         :: i
-    real(dp), dimension(2)          :: p
-    integer                         :: ti, via, vib, vic
-    real(dp), dimension(2)          :: pa, pb, pc
-    real(dp)                        :: Atri_abp, Atri_bcp, Atri_cap, Atri_abc, wa, wb, wc
-    integer                         :: cola, colb, colc
+    character(len=*), parameter :: routine_name = 'create_map_from_mesh_vertices_to_transect_trilin'
+    integer                     :: ncols, nrows, nrows_loc, ncols_loc, nnz_per_row_max, nnz_est_proc
+    type(type_CSR_matrix_dp)    :: M_CSR
+    integer                     :: i
+    real(dp), dimension(2)      :: p
+    integer                     :: ti, via, vib, vic
+    real(dp), dimension(2)      :: pa, pb, pc
+    real(dp)                    :: Atri_abp, Atri_bcp, Atri_cap, Atri_abc, wa, wb, wc
+    integer                     :: cola, colb, colc
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -331,12 +302,12 @@ contains
     if (map%is_in_use) call crash('this map is already in use!')
     map%is_in_use = .true.
     map%name_src  = trim( mesh%name) // '_vertices'
-    map%name_dst  = 'transect_' // trim( transect%name)
+    map%name_dst  = 'transect_' // trim( self%name)
     map%method    = 'trilin'
 
     ! Matrix size
-    nrows           = transect%nV       ! to
-    nrows_loc       = transect%nV_loc
+    nrows           = self%nV       ! to
+    nrows_loc       = self%nV_loc
     ncols           = mesh%nV           ! from
     ncols_loc       = mesh%nV_loc
     nnz_per_row_max = 3
@@ -345,9 +316,9 @@ contains
     call M_CSR%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc)
 
     ti = 1
-    do i = transect%vi1, transect%vi2
+    do i = self%vi1, self%vi2
 
-      p = transect%V( i,:)
+      p = self%V( i,:)
       call find_containing_triangle( mesh, p, ti)
 
       ! Calculate the trilinear interpolation weights
@@ -390,11 +361,11 @@ contains
 
   end subroutine create_map_from_mesh_vertices_to_transect_trilin
 
-  subroutine create_map_from_mesh_vertices_to_transect_nearest_neighbour( mesh, transect, map)
+  subroutine create_map_from_mesh_vertices_to_transect_nearest_neighbour( self, mesh, map)
 
     ! In/output variables
+    class(atype_transect), intent(in   ) :: self
     type(type_mesh),       intent(in   ) :: mesh
-    class(atype_transect), intent(in   ) :: transect
     type(type_map),        intent(inout) :: map
 
     ! Local variables:
@@ -412,12 +383,12 @@ contains
     if (map%is_in_use) call crash('this map is already in use!')
     map%is_in_use = .true.
     map%name_src  = trim( mesh%name) // '_vertices'
-    map%name_dst  = 'transect_' // trim( transect%name)
+    map%name_dst  = 'transect_' // trim( self%name)
     map%method    = 'nearest_neighbour'
 
     ! Matrix size
-    nrows           = transect%nV       ! to
-    nrows_loc       = transect%nV_loc
+    nrows           = self%nV       ! to
+    nrows_loc       = self%nV_loc
     ncols           = mesh%nV           ! from
     ncols_loc       = mesh%nV_loc
     nnz_per_row_max = 3
@@ -426,9 +397,9 @@ contains
     call M_CSR%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc)
 
     vi = 1
-    do i = transect%vi1, transect%vi2
+    do i = self%vi1, self%vi2
 
-      p = transect%V( i,:)
+      p = self%V( i,:)
       call find_containing_vertex( mesh, p, vi)
 
       col = mesh%vi2n( vi)
@@ -448,11 +419,11 @@ contains
 
   end subroutine create_map_from_mesh_vertices_to_transect_nearest_neighbour
 
-  subroutine create_map_from_mesh_triangles_to_transect( mesh, transect, map)
+  subroutine create_map_from_mesh_triangles_to_transect( self, mesh, map)
 
     ! In/output variables
+    class(atype_transect), intent(in   ) :: self
     type(type_mesh),       intent(in   ) :: mesh
-    class(atype_transect), intent(in   ) :: transect
     type(type_map),        intent(inout) :: map
 
     ! Local variables:
@@ -472,12 +443,12 @@ contains
     if (map%is_in_use) call crash('this map is already in use!')
     map%is_in_use = .true.
     map%name_src  = trim( mesh%name) // '_triangles'
-    map%name_dst  = 'transect_' // trim( transect%name)
+    map%name_dst  = 'transect_' // trim( self%name)
     map%method    = 'trilin'
 
     ! Matrix size
-    nrows           = transect%nV       ! to
-    nrows_loc       = transect%nV_loc
+    nrows           = self%nV       ! to
+    nrows_loc       = self%nV_loc
     ncols           = mesh%nTri         ! from
     ncols_loc       = mesh%nTri_loc
     nnz_per_row_max = mesh%nC_mem
@@ -487,9 +458,9 @@ contains
 
     ! For all mesh_dst vertices, find the mesh_src vertex containing them
     vi = 1
-    do i = transect%vi1, transect%vi2
+    do i = self%vi1, self%vi2
 
-      p = transect%V( i,:)
+      p = self%V( i,:)
       call find_containing_vertex( mesh, p, vi)
 
       ww          = 0._dp
@@ -534,4 +505,4 @@ contains
 
   end subroutine create_map_from_mesh_triangles_to_transect
 
-end module transects_remapping
+end submodule transects_remapping

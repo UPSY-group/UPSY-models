@@ -6,6 +6,15 @@ module transects_basic
   use mpi_distributed_memory, only: partition_list
   use string_module, only: stru
   use crash_mod, only: crash
+  use mesh_basic, only: type_mesh
+  use remapping_types, only: type_map
+  use CSR_matrix_mod, only: type_CSR_matrix_dp
+  use petsc_basic, only: mat_CSR2petsc
+  use mesh_utilities, only: find_containing_triangle, find_containing_vertex
+  use plane_geometry, only: triangle_area
+  use apply_maps, only: Atlas
+  use dist_to_hybrid_mod, only: hybrid_to_dist
+  use petsc_basic, only: multiply_PETSc_matrix_with_vector_1D, multiply_PETSc_matrix_with_vector_2D
 
   implicit none
 
@@ -29,7 +38,108 @@ module transects_basic
       procedure, private :: parse_transect_str_dx
       procedure, private :: parse_transect_str_source
 
+      procedure, public  :: map_from_mesh_vertices_to_transect_2D
+      procedure, public  :: map_from_mesh_vertices_to_transect_3D
+      procedure, public  :: map_from_mesh_triangles_to_transect_2D
+      procedure, public  :: map_from_mesh_triangles_to_transect_3D
+
+      procedure, private :: apply_map_mesh_vertices_to_transect_2D
+      procedure, private :: apply_map_mesh_vertices_to_transect_3D
+      procedure, private :: apply_map_mesh_triangles_to_transect_2D
+      procedure, private :: apply_map_mesh_triangles_to_transect_3D
+
+      procedure, private :: create_map_from_mesh_vertices_to_transect_trilin
+      procedure, private :: create_map_from_mesh_vertices_to_transect_nearest_neighbour
+      procedure, private :: create_map_from_mesh_triangles_to_transect
+
   end type atype_transect
+
+  ! Interfaces for procedures defined in submodules
+  interface
+
+    module subroutine map_from_mesh_vertices_to_transect_2D( self, mesh, d_mesh, d_transect_partial, method)
+      class(atype_transect),      intent(in   ) :: self
+      type(type_mesh),            intent(in   ) :: mesh
+      real(dp), dimension(:    ), intent(in   ) :: d_mesh
+      real(dp), dimension(:    ), intent(  out) :: d_transect_partial
+      character(len=*), optional, intent(in   ) :: method
+    end subroutine map_from_mesh_vertices_to_transect_2D
+
+    module subroutine map_from_mesh_vertices_to_transect_3D( self, mesh, d_mesh, d_transect_partial, method)
+      class(atype_transect),      intent(in   ) :: self
+      type(type_mesh),            intent(in   ) :: mesh
+      real(dp), dimension(:,:  ), intent(in   ) :: d_mesh
+      real(dp), dimension(:,:  ), intent(  out) :: d_transect_partial
+      character(len=*), optional, intent(in   ) :: method
+    end subroutine map_from_mesh_vertices_to_transect_3D
+
+    module subroutine map_from_mesh_triangles_to_transect_2D( self, mesh, d_mesh, d_transect_partial, method)
+      class(atype_transect),      intent(in   ) :: self
+      type(type_mesh),            intent(in   ) :: mesh
+      real(dp), dimension(:    ), intent(in   ) :: d_mesh
+      real(dp), dimension(:    ), intent(  out) :: d_transect_partial
+      character(len=*), optional, intent(in   ) :: method
+    end subroutine map_from_mesh_triangles_to_transect_2D
+
+    module subroutine map_from_mesh_triangles_to_transect_3D( self, mesh, d_mesh, d_transect_partial, method)
+      class(atype_transect),      intent(in   ) :: self
+      type(type_mesh),            intent(in   ) :: mesh
+      real(dp), dimension(:,:  ), intent(in   ) :: d_mesh
+      real(dp), dimension(:,:  ), intent(  out) :: d_transect_partial
+      character(len=*), optional, intent(in   ) :: method
+    end subroutine map_from_mesh_triangles_to_transect_3D
+
+    module subroutine apply_map_mesh_vertices_to_transect_2D( self, mesh, map, d_mesh_partial, d_transect_partial)
+      class(atype_transect),  intent(in)  :: self
+      type(type_mesh),        intent(in)  :: mesh
+      type(type_map),         intent(in)  :: map
+      real(dp), dimension(:), intent(in)  :: d_mesh_partial
+      real(dp), dimension(:), intent(out) :: d_transect_partial
+    end subroutine apply_map_mesh_vertices_to_transect_2D
+
+    module subroutine apply_map_mesh_vertices_to_transect_3D( self, mesh, map, d_mesh_partial, d_transect_partial)
+      class(atype_transect),    intent(in)  :: self
+      type(type_mesh),          intent(in)  :: mesh
+      type(type_map),           intent(in)  :: map
+      real(dp), dimension(:,:), intent(in)  :: d_mesh_partial
+      real(dp), dimension(:,:), intent(out) :: d_transect_partial
+    end subroutine apply_map_mesh_vertices_to_transect_3D
+
+    module subroutine apply_map_mesh_triangles_to_transect_2D( self, mesh, map, d_mesh_partial, d_transect_partial)
+      class(atype_transect),  intent(in)  :: self
+      type(type_mesh),        intent(in)  :: mesh
+      type(type_map),         intent(in)  :: map
+      real(dp), dimension(:), intent(in)  :: d_mesh_partial
+      real(dp), dimension(:), intent(out) :: d_transect_partial
+    end subroutine apply_map_mesh_triangles_to_transect_2D
+
+    module subroutine apply_map_mesh_triangles_to_transect_3D( self, mesh, map, d_mesh_partial, d_transect_partial)
+      class(atype_transect),    intent(in)  :: self
+      type(type_mesh),          intent(in)  :: mesh
+      type(type_map),           intent(in)  :: map
+      real(dp), dimension(:,:), intent(in)  :: d_mesh_partial
+      real(dp), dimension(:,:), intent(out) :: d_transect_partial
+    end subroutine apply_map_mesh_triangles_to_transect_3D
+
+    module subroutine create_map_from_mesh_vertices_to_transect_trilin( self, mesh, map)
+      class(atype_transect), intent(in   ) :: self
+      type(type_mesh),       intent(in   ) :: mesh
+      type(type_map),        intent(inout) :: map
+    end subroutine create_map_from_mesh_vertices_to_transect_trilin
+
+    module subroutine create_map_from_mesh_vertices_to_transect_nearest_neighbour( self, mesh, map)
+      class(atype_transect), intent(in   ) :: self
+      type(type_mesh),       intent(in   ) :: mesh
+      type(type_map),        intent(inout) :: map
+    end subroutine create_map_from_mesh_vertices_to_transect_nearest_neighbour
+
+    module subroutine create_map_from_mesh_triangles_to_transect( self, mesh, map)
+      class(atype_transect), intent(in   ) :: self
+      type(type_mesh),       intent(in   ) :: mesh
+      type(type_map),        intent(inout) :: map
+    end subroutine create_map_from_mesh_triangles_to_transect
+
+  end interface
 
 contains
 

@@ -218,7 +218,7 @@ contains
     real(dp), dimension(:,:), allocatable, intent(  out) :: waypoints
 
     ! Local variables:
-    character(len=1024), parameter :: routine_name = 'initialise_transect_waypoints_hardcoded'
+    character(len=*), parameter :: routine_name = 'initialise_transect_waypoints_hardcoded'
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -530,9 +530,9 @@ contains
     real(dp), dimension(:,:), allocatable, intent(  out) :: waypoints
 
     ! Local variables:
-    character(len=1024), parameter :: routine_name = 'initialise_transect_waypoints_from_file'
-    integer                        :: i, n_wp, ios, ierr
-    real(dp), dimension(2)         :: wp
+    character(len=*), parameter :: routine_name = 'initialise_transect_waypoints_from_file'
+    integer                     :: i, n_wp, ios, ierr
+    real(dp), dimension(2)      :: wp
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -579,9 +579,9 @@ contains
     type(type_transect_UFEMISM), intent(inout) :: transect
 
     ! Local variables:
-    character(len=1024), parameter :: routine_name = 'calc_velocity_weights'
-    integer                        :: i
-    real(dp), dimension(2)         :: d_par, d_ort
+    character(len=*), parameter :: routine_name = 'calc_velocity_weights'
+    integer                     :: i
+    real(dp), dimension(2)      :: d_par, d_ort
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -1042,7 +1042,7 @@ contains
     real(dp), dimension(:),      intent(in   ) :: d_transect_partial
 
     ! ! Local variables:
-    character(len=1024), parameter        :: routine_name = 'write_to_field_multopt_transect_dp_2D'
+    character(len=*), parameter           :: routine_name = 'write_to_field_multopt_transect_dp_2D'
     integer                               :: id_var, id_dim_time, ti
     character(len=1024)                   :: var_name
     real(dp), dimension(:  ), allocatable :: d_transect
@@ -1089,7 +1089,7 @@ contains
     real(dp), dimension(:,:),    intent(in   ) :: d_transect_partial
 
     ! ! Local variables:
-    character(len=1024), parameter          :: routine_name = 'write_to_field_multopt_transect_dp_3D'
+    character(len=*), parameter             :: routine_name = 'write_to_field_multopt_transect_dp_3D'
     integer                                 :: id_var, id_dim_time, ti
     character(len=1024)                     :: var_name
     real(dp), dimension(:,:  ), allocatable :: d_transect

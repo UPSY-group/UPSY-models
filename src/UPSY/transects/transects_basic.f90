@@ -1,4 +1,4 @@
-module transect_types
+module transects_basic
 
   use precisions, only: dp
 
@@ -73,4 +73,4 @@ module transect_types
 
   end type type_transect
 
-end module transect_types
+end module transects_basic

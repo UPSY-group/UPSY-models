@@ -3,7 +3,7 @@ module apply_maps_transects
   use precisions, only: dp
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use mesh_basic, only: type_mesh
-  use transect_types, only: type_transect
+  use transects_basic, only: type_transect
   use remapping_types, only: type_map
   use petsc_basic, only: multiply_PETSc_matrix_with_vector_1D, multiply_PETSc_matrix_with_vector_2D
 

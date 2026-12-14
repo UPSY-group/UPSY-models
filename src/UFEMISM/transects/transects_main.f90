@@ -13,7 +13,7 @@ module transects_main
   use ice_model_data, only: atype_ice_model_data
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use ice_velocity_model_data, only: atype_ice_velocity_model_data
-  use transect_types, only: atype_transect, type_transect
+  use transects_basic, only: atype_transect, type_transect
   use UPSY_main, only: UPSY
   use netcdf_io_main
   use netcdf, only: NF90_UNLIMITED

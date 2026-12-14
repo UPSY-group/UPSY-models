@@ -20,7 +20,7 @@ MODULE region_types
   use bed_roughness_model_types, only: type_bed_roughness_model
   USE scalar_types                                           , ONLY: type_regional_scalars
   use tracer_tracking_model_types, only: type_tracer_tracking_model
-  use transect_types, only: type_transect
+  use transects_basic, only: type_transect
   use ismip_output_types, only: type_ismip_output
 
   IMPLICIT NONE

@@ -4,6 +4,8 @@ module transects_basic
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use mpi_basic, only: par
   use mpi_distributed_memory, only: partition_list
+  use string_module, only: stru
+  use crash_mod, only: crash
 
   implicit none
 
@@ -21,11 +23,105 @@ module transects_basic
 
     contains
 
-      procedure, public :: calc_vertices_from_waypoints => calc_transect_vertices_from_waypoints
+      procedure, public  :: parse_str  => parse_transect_str
+      procedure, public  :: calc_vertices_from_waypoints => calc_transect_vertices_from_waypoints
+
+      procedure, private :: parse_transect_str_dx
+      procedure, private :: parse_transect_str_source
 
   end type atype_transect
 
 contains
+
+  subroutine parse_transect_str( self, str, source, filename)
+
+    ! The transect should be specified by a name (either one of the hard-coded options,
+    ! or a direction to an external file), and a resolution, e.g.:
+    !
+    !   transect_str = 'positiveyaxis,dx=5e3'
+    !
+    ! This indicates using the hard-coded option "positiveyaxis" with a resolution of 5 km
+    !
+    !   transect_str = 'file:transect_MISMIP+_crossshelf.cfg,dx=2e3'
+    !
+    ! This indicates using the external file "transect_MISMIP+_crossshelf.cfg, with a resolution of 2 km
+
+    ! In/output variables:
+    class(atype_transect), intent(inout) :: self
+    character(len=*),      intent(in   ) :: str
+    character(len=*),      intent(  out) :: source
+    character(len=*),      intent(  out) :: filename
+
+    ! Local variables:
+    character(len=*), parameter   :: routine_name = 'parse_transect_str'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    call self%parse_transect_str_dx( str)
+    call self%parse_transect_str_source( str, source, filename)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine parse_transect_str
+
+  subroutine parse_transect_str_dx( self, str)
+
+    ! In/output variables:
+    class(atype_transect), intent(inout) :: self
+    character(len=*),      intent(in   ) :: str
+
+    ! Local variables:
+    character(len=*), parameter   :: routine_name = 'parse_transect_str'
+    integer                       :: i
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    i = index( str,',dx=')
+    if (i==0) call crash('invalid transect string "' // trim( str) // '" - could not find resolution specification!')
+    read( str( i+4:len_trim(str)),*) self%dx
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine parse_transect_str_dx
+
+  subroutine parse_transect_str_source( self, str, source, filename)
+
+    ! In/output variables:
+    class(atype_transect), intent(inout) :: self
+    character(len=*),      intent(in   ) :: str
+    character(len=*),      intent(  out) :: source
+    character(len=*),      intent(  out) :: filename
+
+    ! Local variables:
+    character(len=*), parameter   :: routine_name = 'parse_transect_str_source'
+    integer                       :: i
+    character(len=:), allocatable :: name_sans_dx
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    ! Separate source and name (and filename)
+    i = index( str,',dx=')
+    name_sans_dx = str( 1:i-1)
+    if (stru%startswith( name_sans_dx,'file:')) then
+      source = 'read_from_file'
+      filename = name_sans_dx( 6:len_trim( name_sans_dx))
+      i = index( filename,'/',back=.true.)
+      self%name = filename(i+1:len_trim(filename)-4)
+    else
+      source    = 'hardcoded'
+      filename  = ''
+      self%name = name_sans_dx
+    end if
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine parse_transect_str_source
 
   subroutine calc_transect_vertices_from_waypoints( self, waypoints, dx)
     !< Generate transect vertices spaced dx apart along waypoints

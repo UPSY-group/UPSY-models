@@ -76,16 +76,20 @@ module transects_main
 
   type, extends( atype_transect) :: type_transect_UFEMISM
 
-    ! Vertical coordinate
-    integer                               :: nz
-    real(dp), dimension(:  ), allocatable :: zeta
+      ! Vertical coordinate
+      integer                               :: nz
+      real(dp), dimension(:  ), allocatable :: zeta
 
-    ! Weights for calculating parallel/orthogonal velocity components
-    real(dp), dimension(:  ), allocatable :: wu_u_par, wv_u_par
-    real(dp), dimension(:  ), allocatable :: wu_u_ort, wv_u_ort
+      ! Weights for calculating parallel/orthogonal velocity components
+      real(dp), dimension(:  ), allocatable :: wu_u_par, wv_u_par
+      real(dp), dimension(:  ), allocatable :: wu_u_ort, wv_u_ort
 
-    ! NetCDF output file
-    type(type_transect_UFEMISM_netcdf)    :: nc
+      ! NetCDF output file
+      type(type_transect_UFEMISM_netcdf)    :: nc
+
+    contains
+
+      procedure, public :: initialise => initialise_transect
 
   end type type_transect_UFEMISM
 
@@ -99,8 +103,8 @@ contains
     type(type_transect_UFEMISM), dimension(:), allocatable, intent(  out) :: transects
 
     ! Local variables:
-    character(len=1024), parameter                 :: routine_name = 'initialise_transects'
-    character(len=1024)                            :: transects_str
+    character(len=*), parameter                    :: routine_name = 'initialise_transects'
+    character(len=:), allocatable                  :: transects_str
     character(len=1024), dimension(:), allocatable :: transect_strs
     integer                                        :: it
 
@@ -111,13 +115,13 @@ contains
     case default
       call crash('Unknown region "' // trim( region_name) // '"')
     case ('NAM')
-      transects_str = C%transects_NAM
+      transects_str = trim( C%transects_NAM)
     case ('EAS')
-      transects_str = C%transects_EAS
+      transects_str = trim( C%transects_EAS)
     case ('GRL')
-      transects_str = C%transects_GRL
+      transects_str = trim( C%transects_GRL)
     case ('ANT')
-      transects_str = C%transects_ANT
+      transects_str = trim( C%transects_ANT)
     end select
 
     if (transects_str == '') then
@@ -131,7 +135,7 @@ contains
     allocate( transects( size(transect_strs)))
 
     do it = 1, size( transects)
-      call initialise_transect( mesh, transects(it), transect_strs(it))
+      call transects(it)%initialise( mesh, transect_strs(it))
     end do
 
     ! Finalise routine path
@@ -139,102 +143,50 @@ contains
 
   end subroutine initialise_transects
 
-  subroutine initialise_transect( mesh, transect, transect_str)
+  subroutine initialise_transect( self, mesh, transect_str)
 
     ! In/output variables
-    type(type_mesh),             intent(in   ) :: mesh
-    type(type_transect_UFEMISM), intent(  out) :: transect
-    character(len=*),            intent(in   ) :: transect_str
+    class(type_transect_UFEMISM), intent(inout) :: self
+    type(type_mesh),              intent(in   ) :: mesh
+    character(len=*),             intent(in   ) :: transect_str
 
     ! Local variables:
-    character(len=1024), parameter        :: routine_name = 'initialise_transect'
-    character(len=1024)                   :: source, name, filename
+    character(len=*), parameter           :: routine_name = 'initialise_transect'
+    character(len=:), allocatable         :: source, filename
     real(dp), dimension(:,:), allocatable :: waypoints
     real(dp)                              :: dx
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    call parse_transect_str( transect_str, source, name, filename, dx)
-
-    transect%name = name
-    transect%dx   = dx
+    call self%parse_str( transect_str, source, filename)
 
     if (par%primary) write(0,*) '  Initialising output transect ', &
-      UPSY%stru%colour_string( trim( transect%name),'light blue'), '...'
+      UPSY%stru%colour_string( trim( self%name),'light blue'), '...'
 
     select case (source)
     case default
       call crash('invalid transect source "' // trim( source) // '"')
     case ('hardcoded')
-      call initialise_transect_waypoints_hardcoded( mesh, name, waypoints)
+      call initialise_transect_waypoints_hardcoded( mesh, self%name, waypoints)
     case ('read_from_file')
       call initialise_transect_waypoints_from_file( filename, waypoints)
     end select
 
-    call transect%calc_vertices_from_waypoints( waypoints, dx)
+    call self%calc_vertices_from_waypoints( waypoints, dx)
 
-    transect%nz = mesh%nz
-    allocate( transect%zeta( mesh%nz))
-    transect%zeta = mesh%zeta
+    self%nz = mesh%nz
+    allocate( self%zeta( mesh%nz))
+    self%zeta = mesh%zeta
 
-    call calc_velocity_weights( transect)
+    call calc_velocity_weights( self)
 
-    call create_transect_netcdf_output_file( transect)
+    call create_transect_netcdf_output_file( self)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine initialise_transect
-
-  subroutine parse_transect_str( transect_str, source, name, filename, dx)
-
-    ! The transect should be specified by a name (either one of the hard-coded options,
-    ! or a direction to an external file), and a resolution, e.g.:
-    !
-    !   positiveyaxis,dx=5e3
-    !
-    ! This indicates using the hard-coded option "positiveyaxis" with a resolution of 5 km
-    !
-    !   file:transect_MISMIP+_crossshelf.cfg,dx=2e3
-    !
-    ! This indicates using the external file "transect_MISMIP+_crossshelf.cfg, with a resolution of 2 km
-
-    ! In/output variables:
-    character(len=*), intent(in   ) :: transect_str
-    character(len=*), intent(  out) :: source, name, filename
-    real(dp),         intent(  out) :: dx
-
-    ! Local variables:
-    character(len=1024), parameter :: routine_name = 'parse_transect_str'
-    integer                        :: i
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    i = index( transect_str,',dx=')
-    if (i==0) call crash('invalid transect string "' // trim(transect_str) // '" - could not find resolution specification!')
-
-    name = transect_str( 1:i-1)
-    read( transect_str( i+4:len_trim(transect_str)),*) dx
-
-    ! Separate source and name (and filename)
-    i = index(name,'file:')
-    if (i==0) then
-      source = 'hardcoded'
-    elseif (i==1) then
-      source = 'read_from_file'
-      filename = name(6:len_trim(name))
-      i = index( filename,'/',back=.true.)
-      name = filename(i+1:len_trim(filename)-4)
-    else
-      call crash('invalid transect string "' // trim(transect_str))
-    end if
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine parse_transect_str
 
   subroutine initialise_transect_waypoints_hardcoded( mesh, name, waypoints)
     !< The native transect options hard-coded in UFEMISM

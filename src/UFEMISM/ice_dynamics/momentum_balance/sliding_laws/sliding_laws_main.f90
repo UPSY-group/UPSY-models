@@ -43,6 +43,7 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
+    ! Map velocities from the b-grid to the a-grid
     call map_b_a_2D( mesh, u_base_b, u_base_a)
     call map_b_a_2D( mesh, v_base_b, v_base_a)
 

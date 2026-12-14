@@ -1,4 +1,4 @@
-module sliding_laws
+module sliding_laws_main
 
   ! Contains all the different sliding laws.
 
@@ -734,4 +734,4 @@ contains
 
   end subroutine extend_till_yield_stress_to_neighbours
 
-end module sliding_laws
+end module sliding_laws_main

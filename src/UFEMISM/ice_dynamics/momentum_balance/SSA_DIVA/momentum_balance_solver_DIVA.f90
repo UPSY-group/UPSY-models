@@ -20,7 +20,7 @@ module momentum_balance_solver_DIVA
   use mpi_f08, only: MPI_COMM_WORLD, MPI_ALLREDUCE, MPI_DOUBLE_PRECISION, MPI_IN_PLACE, &
     MPI_LOR, MPI_LOGICAL, MPI_MIN, MPI_MAX
   use checksum_mod, only: checksum
-  use sliding_laws, only: calc_basal_friction_coefficient
+  use sliding_laws_main, only: calc_basal_friction_coefficient
   use mesh_zeta, only: integrate_from_zeta_is_one_to_zeta_is_zetap, vertical_average
   use constitutive_equation, only: calc_ice_rheology_Glen, calc_effective_viscosity_Glen_3D_uv_only
   use mesh_disc_apply_operators, only: map_a_b_2D, map_a_b_3D, ddx_a_b_2D, ddy_a_b_2D, &

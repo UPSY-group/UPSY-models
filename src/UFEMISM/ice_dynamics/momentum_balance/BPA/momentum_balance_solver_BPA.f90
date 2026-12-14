@@ -21,7 +21,7 @@ module momentum_balance_solver_BPA
     map_b_a_2D
   use mesh_disc_calc_matrix_operators_3D, only: calc_3D_matrix_operators_mesh
   use mesh_zeta, only: vertical_average
-  use sliding_laws, only: calc_basal_friction_coefficient
+  use sliding_laws_main, only: calc_basal_friction_coefficient
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use netcdf_io_main
   use mpi_distributed_memory, only: gather_to_all

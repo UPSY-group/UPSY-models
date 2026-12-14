@@ -15,7 +15,7 @@ module momentum_balance_solver_SSA
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use ice_velocity_model_basic, only: atype_ice_velocity_model
   use netcdf_io_main
-  use sliding_laws, only: calc_basal_friction_coefficient
+  use sliding_laws_main, only: calc_basal_friction_coefficient
   use mesh_disc_apply_operators, only: ddx_a_b_2D, ddy_a_b_2D, map_a_b_2D, ddx_b_a_2D, ddy_b_a_2D, map_b_a_2D
   use constitutive_equation, only: calc_ice_rheology_Glen, calc_effective_viscosity_Glen_2D
   use mesh_zeta, only: vertical_average

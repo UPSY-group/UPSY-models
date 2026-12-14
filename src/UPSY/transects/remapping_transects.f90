@@ -3,7 +3,7 @@ module remapping_transects
   use precisions, only: dp
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, crash
   use mesh_basic, only: type_mesh
-  use transects_basic, only: type_transect
+  use transects_basic, only: atype_transect
   use remapping_types, only: type_map
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use petsc_basic, only: mat_CSR2petsc
@@ -32,7 +32,7 @@ contains
 
     ! In/output variables
     type(type_mesh),            intent(in   ) :: mesh
-    type(type_transect),        intent(in   ) :: transect
+    class(atype_transect),      intent(in   ) :: transect
     real(dp), dimension(:    ), intent(in   ) :: d_mesh
     real(dp), dimension(:    ), intent(  out) :: d_transect_partial
     character(len=*), optional, intent(in   ) :: method
@@ -107,7 +107,7 @@ contains
 
     ! In/output variables
     type(type_mesh),            intent(in   ) :: mesh
-    type(type_transect),        intent(in   ) :: transect
+    class(atype_transect),      intent(in   ) :: transect
     real(dp), dimension(:,:  ), intent(in   ) :: d_mesh
     real(dp), dimension(:,:  ), intent(  out) :: d_transect_partial
     character(len=*), optional, intent(in   ) :: method
@@ -175,7 +175,7 @@ contains
 
     ! In/output variables
     type(type_mesh),            intent(in   ) :: mesh
-    type(type_transect),        intent(in   ) :: transect
+    class(atype_transect),      intent(in   ) :: transect
     real(dp), dimension(:    ), intent(in   ) :: d_mesh
     real(dp), dimension(:    ), intent(  out) :: d_transect_partial
     character(len=*), optional, intent(in   ) :: method
@@ -243,7 +243,7 @@ contains
 
     ! In/output variables
     type(type_mesh),            intent(in   ) :: mesh
-    type(type_transect),        intent(in   ) :: transect
+    class(atype_transect),      intent(in   ) :: transect
     real(dp), dimension(:,:  ), intent(in   ) :: d_mesh
     real(dp), dimension(:,:  ), intent(  out) :: d_transect_partial
     character(len=*), optional, intent(in   ) :: method
@@ -309,9 +309,9 @@ contains
   subroutine create_map_from_mesh_vertices_to_transect_trilin( mesh, transect, map)
 
     ! In/output variables
-    type(type_mesh),     intent(in   ) :: mesh
-    type(type_transect), intent(in   ) :: transect
-    type(type_map),      intent(inout) :: map
+    type(type_mesh),       intent(in   ) :: mesh
+    class(atype_transect), intent(in   ) :: transect
+    type(type_map),        intent(inout) :: map
 
     ! Local variables:
     character(len=1024), parameter  :: routine_name = 'create_map_from_mesh_vertices_to_transect_trilin'
@@ -393,9 +393,9 @@ contains
   subroutine create_map_from_mesh_vertices_to_transect_nearest_neighbour( mesh, transect, map)
 
     ! In/output variables
-    type(type_mesh),     intent(in   ) :: mesh
-    type(type_transect), intent(in   ) :: transect
-    type(type_map),      intent(inout) :: map
+    type(type_mesh),       intent(in   ) :: mesh
+    class(atype_transect), intent(in   ) :: transect
+    type(type_map),        intent(inout) :: map
 
     ! Local variables:
     character(len=1024), parameter  :: routine_name = 'create_map_from_mesh_vertices_to_transect_nearest_neighbour'
@@ -451,9 +451,9 @@ contains
   subroutine create_map_from_mesh_triangles_to_transect( mesh, transect, map)
 
     ! In/output variables
-    type(type_mesh),     intent(in   ) :: mesh
-    type(type_transect), intent(in   ) :: transect
-    type(type_map),      intent(inout) :: map
+    type(type_mesh),       intent(in   ) :: mesh
+    class(atype_transect), intent(in   ) :: transect
+    type(type_map),        intent(inout) :: map
 
     ! Local variables:
     character(len=1024), parameter   :: routine_name = 'create_map_from_mesh_triangles_to_transect'

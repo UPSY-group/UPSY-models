@@ -310,7 +310,8 @@ CONTAINS
       CALL write_to_main_regional_output_file_mesh( region)
 
       ! Write to the transect output files
-      call write_to_transect_netcdf_output_files( region)
+      call write_to_transect_netcdf_output_files( &
+        region%mesh, region%ice, region%ice%geom, region%ice%vel, region%BMB, region%transects, region%time)
 
       ! Write to the regional scalar output file
       call write_to_scalar_regional_output_file( region)
@@ -692,7 +693,7 @@ CONTAINS
     CALL create_restart_file_GIA_model    ( region%mesh, region%GIA    , region%name)
 
     ! Initialise the output transects
-    call initialise_transects( region)
+    call initialise_transects( region%mesh, region%name, region%transects)
 
     ! Create the scalar regional output file
     CALL create_scalar_regional_output_file( region)

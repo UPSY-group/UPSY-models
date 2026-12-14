@@ -129,10 +129,10 @@ contains
     ! This indicates using the external file "transect_MISMIP+_crossshelf.cfg, with a resolution of 2 km
 
     ! In/output variables:
-    class(atype_transect), intent(inout) :: self
-    character(len=*),      intent(in   ) :: str
-    character(len=*),      intent(  out) :: source
-    character(len=*),      intent(  out) :: filename
+    class(atype_transect),         intent(inout) :: self
+    character(len=*),              intent(in   ) :: str
+    character(len=:), allocatable, intent(  out) :: source
+    character(len=:), allocatable, intent(  out) :: filename
 
     ! Local variables:
     character(len=*), parameter   :: routine_name = 'parse_transect_str'
@@ -173,10 +173,10 @@ contains
   subroutine parse_transect_str_source( self, str, source, filename)
 
     ! In/output variables:
-    class(atype_transect), intent(inout) :: self
-    character(len=*),      intent(in   ) :: str
-    character(len=*),      intent(  out) :: source
-    character(len=*),      intent(  out) :: filename
+    class(atype_transect),         intent(inout) :: self
+    character(len=*),              intent(in   ) :: str
+    character(len=:), allocatable, intent(  out) :: source
+    character(len=:), allocatable, intent(  out) :: filename
 
     ! Local variables:
     character(len=*), parameter   :: routine_name = 'parse_transect_str_source'
@@ -205,13 +205,12 @@ contains
 
   end subroutine parse_transect_str_source
 
-  subroutine calc_transect_vertices_from_waypoints( self, waypoints, dx)
+  subroutine calc_transect_vertices_from_waypoints( self, waypoints)
     !< Generate transect vertices spaced dx apart along waypoints
 
     ! In/output variables:
     class(atype_transect),    intent(inout) :: self
     real(dp), dimension(:,:), intent(in   ) :: waypoints
-    real(dp),                 intent(in   ) :: dx
 
     ! Local variables:
     character(len=*), parameter            :: routine_name = 'calc_transect_vertices_from_waypoints'
@@ -233,13 +232,13 @@ contains
     end do
 
     ! Calculate number of transect vertices
-    self%nV = floor( wp_dist_along_transect( n_wp) / dx)
+    self%nV = floor( wp_dist_along_transect( n_wp) / self%dx)
     allocate( self%V( self%nV,2))
 
     ! Create transect vertices
     do i = 1, self%nV
 
-      dist_along_transect = real(i-1,dp) * dx
+      dist_along_transect = real(i-1,dp) * self%dx
       i_wp = 2
       do while (wp_dist_along_transect( i_wp) < dist_along_transect)
         i_wp = i_wp + 1
@@ -323,6 +322,10 @@ contains
     if (allocated( self%M_vertices_linear           )) deallocate( self%M_vertices_linear)
     if (allocated( self%M_vertices_nearest_neighbour)) deallocate( self%M_vertices_nearest_neighbour)
     if (allocated( self%M_triangles_linear          )) deallocate( self%M_triangles_linear)
+
+    allocate( self%M_vertices_linear)
+    allocate( self%M_vertices_nearest_neighbour)
+    allocate( self%M_triangles_linear)
 
     call self%create_map_from_mesh_vertices_to_transect_trilin           ( mesh, self%M_vertices_linear)
     call self%create_map_from_mesh_vertices_to_transect_nearest_neighbour( mesh, self%M_vertices_nearest_neighbour)

@@ -152,7 +152,6 @@ contains
     character(len=*), parameter           :: routine_name = 'initialise_transect'
     character(len=:), allocatable         :: source, filename
     real(dp), dimension(:,:), allocatable :: waypoints
-    real(dp)                              :: dx
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -171,7 +170,7 @@ contains
       call initialise_transect_waypoints_from_file( filename, waypoints)
     end select
 
-    call self%calc_vertices_from_waypoints( waypoints, dx)
+    call self%calc_vertices_from_waypoints( waypoints)
 
     call self%calc_mapping_operators( mesh)
 
@@ -603,10 +602,10 @@ contains
     type(type_transect_UFEMISM), intent(inout) :: transect
 
     ! Local variables:
-    character(len=1024), parameter :: routine_name = 'create_transect_netcdf_output_file'
-    character(len=1024)            :: filename
-    integer                        :: ncid
-    integer                        :: n, two, z, t
+    character(len=*), parameter   :: routine_name = 'create_transect_netcdf_output_file'
+    character(len=:), allocatable :: filename
+    integer                       :: ncid
+    integer                       :: n, two, z, t
 
     ! Add routine to path
     call init_routine( routine_name)

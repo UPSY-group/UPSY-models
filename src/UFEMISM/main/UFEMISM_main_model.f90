@@ -54,7 +54,7 @@ MODULE UFEMISM_main_model
   use ice_mass_and_fluxes_ROI, only: calc_ice_mass_and_fluxes_ROI
   use tracer_tracking_model_main, only: initialise_tracer_tracking_model, run_tracer_tracking_model, &
     remap_tracer_tracking_model
-  use transects_main, only: initialise_transects, write_to_transect_netcdf_output_files
+  use transects_main, only: initialise_transects, write_to_transect_netcdf_output_files, update_transects_after_mesh_update
   use checksum_mod, only: checksum
 
   IMPLICIT NONE
@@ -1295,6 +1295,8 @@ CONTAINS
     call remap_tracer_tracking_model( region%mesh, mesh_new, region%tracer_tracking, region%time)
 
     call remap_ISMIP_output( region%mesh, mesh_new, region%ice%geom, region%ismip_output)
+
+    call update_transects_after_mesh_update( region%transects, mesh_new)
 
     ! Set all model component timers so that they will all be run right after the mesh update
     region%ice%t_Hi_next  = region%time

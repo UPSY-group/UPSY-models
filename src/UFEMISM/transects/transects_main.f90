@@ -29,7 +29,7 @@ module transects_main
   private
 
   public :: initialise_transects, write_to_transect_netcdf_output_files, initialise_transect_waypoints_from_file, &
-    type_transect_UFEMISM
+    type_transect_UFEMISM, update_transects_after_mesh_update
 
   type type_transect_UFEMISM_netcdf
     !< NetCDF ids for a UFEMISM transect output file
@@ -186,6 +186,28 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine initialise_transect
+
+  subroutine update_transects_after_mesh_update( transects, mesh_new)
+
+    ! In/output variables
+    type(type_transect_UFEMISM), dimension(:), intent(inout) :: transects
+    type(type_mesh),                           intent(in   ) :: mesh_new
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'update_transects_after_mesh_update'
+    integer                     :: it
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    do it = 1, size( transects)
+      call transects(it)%calc_mapping_operators( mesh_new)
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine update_transects_after_mesh_update
 
   subroutine initialise_transect_waypoints_hardcoded( mesh, name, waypoints)
     !< The native transect options hard-coded in UFEMISM

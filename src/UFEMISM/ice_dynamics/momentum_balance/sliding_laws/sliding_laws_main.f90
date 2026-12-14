@@ -14,6 +14,8 @@ module sliding_laws_main
   use mpi_distributed_memory, only: gather_to_all
   use mpi_distributed_shared_memory, only: gather_dist_shared_to_all
   use Schoof_SSA_solution, only: Schoof2006_icestream
+  use sliding_laws_basic, only: atype_sliding_law
+  use sliding_law_no_sliding, only: type_sliding_law_no_sliding
 
   implicit none
 
@@ -39,6 +41,7 @@ contains
     ! Local variables:
     character(len=*), parameter            :: routine_name = 'calc_basal_friction_coefficient'
     real(dp), dimension(mesh%vi1:mesh%vi2) :: u_base_a, v_base_a
+    class(atype_sliding_law), allocatable  :: sliding_law
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -51,8 +54,9 @@ contains
     case default
       call crash('unknown choice_sliding_law "' // trim( C%choice_sliding_law) // '"')
     case ('no_sliding')
-      ! No sliding allowed (implemented directly in linear equations of momentum balance; choice of beta is trivial)
-      basal_friction_coefficient = 0._dp
+      allocate(type_sliding_law_no_sliding :: sliding_law)
+      call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
+        u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('idealised')
       ! Sliding laws for some idealised experiments
       call calc_sliding_law_idealised( mesh, geom, u_base_a, v_base_a, &

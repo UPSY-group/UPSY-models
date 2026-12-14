@@ -173,6 +173,8 @@ contains
 
     call self%calc_vertices_from_waypoints( waypoints, dx)
 
+    call self%calc_mapping_operators( mesh)
+
     self%nz = mesh%nz
     allocate( self%zeta( mesh%nz))
     self%zeta = mesh%zeta
@@ -563,12 +565,12 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    allocate( transect%wu_u_par( transect%vi1: transect%vi2), source = 0._dp)
-    allocate( transect%wv_u_par( transect%vi1: transect%vi2), source = 0._dp)
-    allocate( transect%wu_u_ort( transect%vi1: transect%vi2), source = 0._dp)
-    allocate( transect%wv_u_ort( transect%vi1: transect%vi2), source = 0._dp)
+    allocate( transect%wu_u_par( transect%pai%i1: transect%pai%i2), source = 0._dp)
+    allocate( transect%wv_u_par( transect%pai%i1: transect%pai%i2), source = 0._dp)
+    allocate( transect%wu_u_ort( transect%pai%i1: transect%pai%i2), source = 0._dp)
+    allocate( transect%wv_u_ort( transect%pai%i1: transect%pai%i2), source = 0._dp)
 
-    do i = transect%vi1, transect%vi2
+    do i = transect%pai%i1, transect%pai%i2
 
       ! Calculate unit vector in the along-transect direction d
       if (i == 1) then
@@ -782,35 +784,35 @@ contains
     real(dp),                             intent(in) :: time
 
     ! Local variables:
-    character(len=1024), parameter                      :: routine_name = 'write_to_transect_netcdf_output_file'
-    character(len=1024)                                 :: filename
-    integer                                             :: ncid, k
-    real(dp), dimension(transect%vi1:transect%vi2     ) :: tHi_partial
-    real(dp), dimension(transect%vi1:transect%vi2     ) :: tHb_partial
-    real(dp), dimension(transect%vi1:transect%vi2     ) :: tHs_partial
-    real(dp), dimension(transect%vi1:transect%vi2     ) :: tHib_partial
-    real(dp), dimension(transect%vi1:transect%vi2     ) :: tSL_partial
-    real(dp), dimension(transect%vi1:transect%vi2     ) :: tHi_eff_partial
-    real(dp), dimension(transect%vi1:transect%vi2     ) :: tBMB_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tTi_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tu_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tv_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tw_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tu_par_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tu_ort_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tdu_dx_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tdv_dy_partial
-    real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tdw_dz_partial
-    ! real(dp), dimension(transect%vi1:transect%vi2,C%nz) :: tage_partial
-    real(dp)                                            :: ice_mass_flux
-    real(dp), dimension(C%nz)                           :: u_ort_prof
-    integer                                             :: i, ierr
-    real(dp)                                            :: GL_dist_from_start
-    real(dp)                                            :: GL_dist_from_end
-    real(dp)                                            :: CF_dist_from_start
-    real(dp)                                            :: CF_dist_from_end
-    real(dp)                                            :: Hi_eff_CF_from_start
-    real(dp)                                            :: Hi_eff_CF_from_end
+    character(len=*), parameter           :: routine_name = 'write_to_transect_netcdf_output_file'
+    character(len=:), allocatable         :: filename
+    integer                               :: ncid, k
+    real(dp), dimension(:  ), allocatable :: tHi_partial
+    real(dp), dimension(:  ), allocatable :: tHb_partial
+    real(dp), dimension(:  ), allocatable :: tHs_partial
+    real(dp), dimension(:  ), allocatable :: tHib_partial
+    real(dp), dimension(:  ), allocatable :: tSL_partial
+    real(dp), dimension(:  ), allocatable :: tHi_eff_partial
+    real(dp), dimension(:  ), allocatable :: tBMB_partial
+    real(dp), dimension(:,:), allocatable :: tTi_partial
+    real(dp), dimension(:,:), allocatable :: tu_partial
+    real(dp), dimension(:,:), allocatable :: tv_partial
+    real(dp), dimension(:,:), allocatable :: tw_partial
+    real(dp), dimension(:,:), allocatable :: tu_par_partial
+    real(dp), dimension(:,:), allocatable :: tu_ort_partial
+    real(dp), dimension(:,:), allocatable :: tdu_dx_partial
+    real(dp), dimension(:,:), allocatable :: tdv_dy_partial
+    real(dp), dimension(:,:), allocatable :: tdw_dz_partial
+    ! real(dp), dimension(:,:), allocatable :: tage_partial
+    real(dp)                              :: ice_mass_flux
+    real(dp), dimension(C%nz)             :: u_ort_prof
+    integer                               :: i, ierr
+    real(dp)                              :: GL_dist_from_start
+    real(dp)                              :: GL_dist_from_end
+    real(dp)                              :: CF_dist_from_start
+    real(dp)                              :: CF_dist_from_end
+    real(dp)                              :: Hi_eff_CF_from_start
+    real(dp)                              :: Hi_eff_CF_from_end
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -820,21 +822,38 @@ contains
     if (par%primary) write(0,*) '  Writing to transect output file "', &
       UPSY%stru%colour_string( trim( filename), 'light blue'), '"...'
 
+    allocate( tHi_partial    ( transect%pai%i1:transect%pai%i2               ))
+    allocate( tHb_partial    ( transect%pai%i1:transect%pai%i2               ))
+    allocate( tHs_partial    ( transect%pai%i1:transect%pai%i2               ))
+    allocate( tHib_partial   ( transect%pai%i1:transect%pai%i2               ))
+    allocate( tSL_partial    ( transect%pai%i1:transect%pai%i2               ))
+    allocate( tHi_eff_partial( transect%pai%i1:transect%pai%i2               ))
+    allocate( tBMB_partial   ( transect%pai%i1:transect%pai%i2               ))
+    allocate( tTi_partial    ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+    allocate( tu_partial     ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+    allocate( tv_partial     ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+    allocate( tw_partial     ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+    allocate( tu_par_partial ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+    allocate( tu_ort_partial ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+    allocate( tdu_dx_partial ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+    allocate( tdv_dy_partial ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+    allocate( tdw_dz_partial ( transect%pai%i1:transect%pai%i2, 1:transect%nz))
+
     ! Map ice model data to transect
-    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hi,       tHi_partial,     'trilin')
-    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hb,       tHb_partial,     'trilin')
-    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hs,       tHs_partial,     'trilin')
-    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hib,      tHib_partial,    'trilin')
-    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%SL,       tSL_partial,     'trilin')
-    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hi_eff,   tHi_eff_partial, 'nearest_neighbour')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hi,      tHi_partial,     'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hb,      tHb_partial,     'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hs,      tHs_partial,     'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hib,     tHib_partial,    'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%SL,      tSL_partial,     'trilin')
+    call transect%map_from_mesh_vertices_to_transect_2D ( mesh, geom%Hi_eff,  tHi_eff_partial, 'nearest_neighbour')
     call transect%map_from_mesh_vertices_to_transect_2D ( mesh, BMB%BMB,      tBMB_partial,    'trilin')
     call transect%map_from_mesh_vertices_to_transect_3D ( mesh, ice%Ti,       tTi_partial,     'trilin')
-    call transect%map_from_mesh_triangles_to_transect_3D( mesh, vel%u_3D_b,   tu_partial, 'linear')
-    call transect%map_from_mesh_triangles_to_transect_3D( mesh, vel%v_3D_b,   tv_partial, 'linear')
+    call transect%map_from_mesh_triangles_to_transect_3D( mesh, vel%u_3D_b,   tu_partial,      'linear')
+    call transect%map_from_mesh_triangles_to_transect_3D( mesh, vel%v_3D_b,   tv_partial,      'linear')
     call transect%map_from_mesh_vertices_to_transect_3D ( mesh, vel%w_3D,     tw_partial,      'trilin')
-    call transect%map_from_mesh_vertices_to_transect_3D(  mesh, vel%du_dx_3D, tdu_dx_partial,  'trilin')
-    call transect%map_from_mesh_vertices_to_transect_3D(  mesh, vel%dv_dy_3D, tdv_dy_partial,  'trilin')
-    call transect%map_from_mesh_vertices_to_transect_3D(  mesh, vel%dw_dz_3D, tdw_dz_partial,  'trilin')
+    call transect%map_from_mesh_vertices_to_transect_3D ( mesh, vel%du_dx_3D, tdu_dx_partial,  'trilin')
+    call transect%map_from_mesh_vertices_to_transect_3D ( mesh, vel%dv_dy_3D, tdv_dy_partial,  'trilin')
+    call transect%map_from_mesh_vertices_to_transect_3D ( mesh, vel%dw_dz_3D, tdw_dz_partial,  'trilin')
 
     ! Calculate parallel/orthogonal velocity components
     do k = 1, transect%nz
@@ -844,7 +863,7 @@ contains
 
     ! Integrate ice mass flux across transect
     ice_mass_flux = 0._dp
-    do i = transect%vi1, transect%vi2
+    do i = transect%pai%i1, transect%pai%i2
       u_ort_prof = tu_ort_partial( i,:)
       ice_mass_flux =  ice_mass_flux + &
         tHi_partial( i) * transect%dx * vertical_average( transect%zeta, u_ort_prof) * ice_density
@@ -898,31 +917,31 @@ contains
     Hi_eff_CF_from_start, Hi_eff_CF_from_end)
 
     ! In/output variables:
-    type(type_transect_UFEMISM),                    intent(in   ) :: transect
-    real(dp), dimension(transect%vi1:transect%vi2), intent(in   ) :: tHi_partial
-    real(dp), dimension(transect%vi1:transect%vi2), intent(in   ) :: tHb_partial
-    real(dp), dimension(transect%vi1:transect%vi2), intent(in   ) :: tSL_partial
-    real(dp), dimension(transect%vi1:transect%vi2), intent(in   ) :: tHi_eff_partial
-    real(dp),                                       intent(  out) :: GL_dist_from_start
-    real(dp),                                       intent(  out) :: GL_dist_from_end
-    real(dp),                                       intent(  out) :: CF_dist_from_start
-    real(dp),                                       intent(  out) :: CF_dist_from_end
-    real(dp),                                       intent(  out) :: Hi_eff_CF_from_start
-    real(dp),                                       intent(  out) :: Hi_eff_CF_from_end
+    type(type_transect_UFEMISM),                          intent(in   ) :: transect
+    real(dp), dimension(transect%pai%i1:transect%pai%i2), intent(in   ) :: tHi_partial
+    real(dp), dimension(transect%pai%i1:transect%pai%i2), intent(in   ) :: tHb_partial
+    real(dp), dimension(transect%pai%i1:transect%pai%i2), intent(in   ) :: tSL_partial
+    real(dp), dimension(transect%pai%i1:transect%pai%i2), intent(in   ) :: tHi_eff_partial
+    real(dp),                                             intent(  out) :: GL_dist_from_start
+    real(dp),                                             intent(  out) :: GL_dist_from_end
+    real(dp),                                             intent(  out) :: CF_dist_from_start
+    real(dp),                                             intent(  out) :: CF_dist_from_end
+    real(dp),                                             intent(  out) :: Hi_eff_CF_from_start
+    real(dp),                                             intent(  out) :: Hi_eff_CF_from_end
 
     ! Local variables:
-    character(len=1024), parameter                 :: routine_name = 'calc_GL_CF_along_transect'
-    real(dp), dimension(transect%vi1:transect%vi2) :: tTAF_partial
-    real(dp), dimension(transect%nV)               :: tTAF_tot
-    integer                                        :: i, il, ir
-    real(dp)                                       :: TAF_left, TAF_right, dist_left, dist_right
-    real(dp), dimension(transect%nV)               :: tHi_eff_tot
+    character(len=*), parameter                          :: routine_name = 'calc_GL_CF_along_transect'
+    real(dp), dimension(transect%pai%i1:transect%pai%i2) :: tTAF_partial
+    real(dp), dimension(transect%nV)                     :: tTAF_tot
+    integer                                              :: i, il, ir
+    real(dp)                                             :: TAF_left, TAF_right, dist_left, dist_right
+    real(dp), dimension(transect%nV)                     :: tHi_eff_tot
 
     ! Add routine to path
     call init_routine( routine_name)
 
     ! Locate the grounding line from either end of the transect
-    do i = transect%vi1, transect%vi2
+    do i = transect%pai%i1, transect%pai%i2
       tTAF_partial( i) = thickness_above_floatation( tHi_partial( i), tHb_partial( i), tSL_partial( i))
     end do
     call gather_to_all( tTAF_partial, tTAF_tot)

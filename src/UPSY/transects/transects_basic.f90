@@ -7,14 +7,13 @@ module transects_basic
   use string_module, only: stru
   use crash_mod, only: crash
   use mesh_basic, only: type_mesh
-  use remapping_types, only: type_map
   use CSR_matrix_mod, only: type_CSR_matrix_dp
-  use petsc_basic, only: mat_CSR2petsc
   use mesh_utilities, only: find_containing_triangle, find_containing_vertex
   use plane_geometry, only: triangle_area
-  use apply_maps, only: Atlas
-  use dist_to_hybrid_mod, only: hybrid_to_dist
-  use petsc_basic, only: multiply_PETSc_matrix_with_vector_1D, multiply_PETSc_matrix_with_vector_2D
+  use CSR_matrix_vector_multiplication, only: multiply_CSR_matrix_with_vector_1D_wrapper, &
+    multiply_CSR_matrix_with_vector_2D_wrapper
+  use parallel_array_info_type, only: type_par_arr_info
+  use mpi_f08, only: MPI_ALLREDUCE, MPI_INTEGER, MPI_MIN, MPI_MAX
 
   implicit none
 
@@ -27,13 +26,22 @@ module transects_basic
       ! Transect geometry
       character(len=:), allocatable         :: name
       real(dp)                              :: dx
-      integer                               :: nV, vi1, vi2, nV_loc
+      integer                               :: nV
       real(dp), dimension(:,:), allocatable :: V
+
+      ! Parallelisation
+      type(type_par_arr_info)               :: pai
+
+      ! Mapping operators from the parent mesh to the transect
+      type(type_CSR_matrix_dp), allocatable :: M_vertices_linear
+      type(type_CSR_matrix_dp), allocatable :: M_vertices_nearest_neighbour
+      type(type_CSR_matrix_dp), allocatable :: M_triangles_linear
 
     contains
 
       procedure, public  :: parse_str  => parse_transect_str
       procedure, public  :: calc_vertices_from_waypoints => calc_transect_vertices_from_waypoints
+      procedure, private :: setup_parallelisation => setup_transect_parallelisation
 
       procedure, private :: parse_transect_str_dx
       procedure, private :: parse_transect_str_source
@@ -43,6 +51,7 @@ module transects_basic
       procedure, public  :: map_from_mesh_triangles_to_transect_2D
       procedure, public  :: map_from_mesh_triangles_to_transect_3D
 
+      procedure, public  :: calc_mapping_operators
       procedure, private :: create_map_from_mesh_vertices_to_transect_trilin
       procedure, private :: create_map_from_mesh_vertices_to_transect_nearest_neighbour
       procedure, private :: create_map_from_mesh_triangles_to_transect
@@ -52,54 +61,54 @@ module transects_basic
   ! Interfaces for procedures defined in submodules
   interface
 
-    module subroutine map_from_mesh_vertices_to_transect_2D( self, mesh, d_mesh, d_transect_partial, method)
-      class(atype_transect),      intent(in   ) :: self
-      type(type_mesh),            intent(in   ) :: mesh
-      real(dp), dimension(:    ), intent(in   ) :: d_mesh
-      real(dp), dimension(:    ), intent(  out) :: d_transect_partial
-      character(len=*), optional, intent(in   ) :: method
+    module subroutine map_from_mesh_vertices_to_transect_2D( self, mesh, d_mesh, d_transect, method)
+      class(atype_transect),  intent(in   ) :: self
+      type(type_mesh),        intent(in   ) :: mesh
+      real(dp), dimension(:), intent(in   ) :: d_mesh
+      real(dp), dimension(:), intent(  out) :: d_transect
+      character(len=*),       intent(in   ) :: method
     end subroutine map_from_mesh_vertices_to_transect_2D
 
-    module subroutine map_from_mesh_vertices_to_transect_3D( self, mesh, d_mesh, d_transect_partial, method)
-      class(atype_transect),      intent(in   ) :: self
-      type(type_mesh),            intent(in   ) :: mesh
-      real(dp), dimension(:,:  ), intent(in   ) :: d_mesh
-      real(dp), dimension(:,:  ), intent(  out) :: d_transect_partial
-      character(len=*), optional, intent(in   ) :: method
+    module subroutine map_from_mesh_vertices_to_transect_3D( self, mesh, d_mesh, d_transect, method)
+      class(atype_transect),    intent(in   ) :: self
+      type(type_mesh),          intent(in   ) :: mesh
+      real(dp), dimension(:,:), intent(in   ) :: d_mesh
+      real(dp), dimension(:,:), intent(  out) :: d_transect
+      character(len=*),         intent(in   ) :: method
     end subroutine map_from_mesh_vertices_to_transect_3D
 
-    module subroutine map_from_mesh_triangles_to_transect_2D( self, mesh, d_mesh, d_transect_partial, method)
-      class(atype_transect),      intent(in   ) :: self
-      type(type_mesh),            intent(in   ) :: mesh
-      real(dp), dimension(:    ), intent(in   ) :: d_mesh
-      real(dp), dimension(:    ), intent(  out) :: d_transect_partial
-      character(len=*), optional, intent(in   ) :: method
+    module subroutine map_from_mesh_triangles_to_transect_2D( self, mesh, d_mesh, d_transect, method)
+      class(atype_transect),  intent(in   ) :: self
+      type(type_mesh),        intent(in   ) :: mesh
+      real(dp), dimension(:), intent(in   ) :: d_mesh
+      real(dp), dimension(:), intent(  out) :: d_transect
+      character(len=*),       intent(in   ) :: method
     end subroutine map_from_mesh_triangles_to_transect_2D
 
-    module subroutine map_from_mesh_triangles_to_transect_3D( self, mesh, d_mesh, d_transect_partial, method)
-      class(atype_transect),      intent(in   ) :: self
-      type(type_mesh),            intent(in   ) :: mesh
-      real(dp), dimension(:,:  ), intent(in   ) :: d_mesh
-      real(dp), dimension(:,:  ), intent(  out) :: d_transect_partial
-      character(len=*), optional, intent(in   ) :: method
+    module subroutine map_from_mesh_triangles_to_transect_3D( self, mesh, d_mesh, d_transect, method)
+      class(atype_transect),    intent(in   ) :: self
+      type(type_mesh),          intent(in   ) :: mesh
+      real(dp), dimension(:,:), intent(in   ) :: d_mesh
+      real(dp), dimension(:,:), intent(  out) :: d_transect
+      character(len=*),         intent(in   ) :: method
     end subroutine map_from_mesh_triangles_to_transect_3D
 
-    module subroutine create_map_from_mesh_vertices_to_transect_trilin( self, mesh, map)
-      class(atype_transect), intent(in   ) :: self
-      type(type_mesh),       intent(in   ) :: mesh
-      type(type_map),        intent(inout) :: map
+    module subroutine create_map_from_mesh_vertices_to_transect_trilin( self, mesh, M_CSR)
+      class(atype_transect),    intent(in   ) :: self
+      type(type_mesh),          intent(in   ) :: mesh
+      type(type_CSR_matrix_dp), intent(  out) :: M_CSR
     end subroutine create_map_from_mesh_vertices_to_transect_trilin
 
-    module subroutine create_map_from_mesh_vertices_to_transect_nearest_neighbour( self, mesh, map)
-      class(atype_transect), intent(in   ) :: self
-      type(type_mesh),       intent(in   ) :: mesh
-      type(type_map),        intent(inout) :: map
+    module subroutine create_map_from_mesh_vertices_to_transect_nearest_neighbour( self, mesh, M_CSR)
+      class(atype_transect),    intent(in   ) :: self
+      type(type_mesh),          intent(in   ) :: mesh
+      type(type_CSR_matrix_dp), intent(  out) :: M_CSR
     end subroutine create_map_from_mesh_vertices_to_transect_nearest_neighbour
 
-    module subroutine create_map_from_mesh_triangles_to_transect( self, mesh, map)
-      class(atype_transect), intent(in   ) :: self
-      type(type_mesh),       intent(in   ) :: mesh
-      type(type_map),        intent(inout) :: map
+    module subroutine create_map_from_mesh_triangles_to_transect( self, mesh, M_CSR)
+      class(atype_transect),    intent(in   ) :: self
+      type(type_mesh),          intent(in   ) :: mesh
+      type(type_CSR_matrix_dp), intent(  out) :: M_CSR
     end subroutine create_map_from_mesh_triangles_to_transect
 
   end interface
@@ -243,12 +252,85 @@ contains
     end do
 
     ! Parallelisation
-    call partition_list( self%nV, par%i, par%n, self%vi1, self%vi2)
-    self%nV_loc = self%vi2 + 1 - self%vi1
+    call self%setup_parallelisation()
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine calc_transect_vertices_from_waypoints
+
+  subroutine setup_transect_parallelisation( self)
+
+    ! In/output variables
+    class(atype_transect), intent(inout) :: self
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'setup_transect_parallelisation'
+    integer                     :: n1, n2, ierr
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    ! Parallel array info
+    self%pai%n = self%nV
+
+    call partition_list( self%nV, par%i, par%n, n1, n2)
+    self%pai%i1    = n1
+    self%pai%i2    = n2
+    self%pai%n_loc = n2 + 1 - n1
+
+    call MPI_ALLREDUCE( self%pai%i1, self%pai%i1_node, 1, MPI_INTEGER, MPI_MIN, par%mpi_comm_node, ierr)
+    call MPI_ALLREDUCE( self%pai%i2, self%pai%i2_node, 1, MPI_INTEGER, MPI_MAX, par%mpi_comm_node, ierr)
+    self%pai%n_node = self%pai%i2_node + 1 - self%pai%i1_node
+
+    self%pai%i1_nih = self%pai%i1_node
+    self%pai%i2_nih = self%pai%i2_node
+    self%pai%n_nih  = self%pai%n_node
+
+    self%pai%i1_hle = 0
+    self%pai%i2_hle = -1
+    self%pai%n_hle  = 0
+
+    self%pai%i1_hli = 0
+    self%pai%i2_hli = -1
+    self%pai%n_hli  = 0
+
+    self%pai%i1_hre = 0
+    self%pai%i2_hre = -1
+    self%pai%n_hre  = 0
+
+    self%pai%i1_hri = 0
+    self%pai%i2_hri = -1
+    self%pai%n_hri  = 0
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine setup_transect_parallelisation
+
+  subroutine calc_mapping_operators( self, mesh)
+
+    ! In/output variables:
+    class(atype_transect), intent(inout) :: self
+    type(type_mesh),       intent(in   ) :: mesh
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'calc_mapping_operators'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    if (allocated( self%M_vertices_linear           )) deallocate( self%M_vertices_linear)
+    if (allocated( self%M_vertices_nearest_neighbour)) deallocate( self%M_vertices_nearest_neighbour)
+    if (allocated( self%M_triangles_linear          )) deallocate( self%M_triangles_linear)
+
+    call self%create_map_from_mesh_vertices_to_transect_trilin           ( mesh, self%M_vertices_linear)
+    call self%create_map_from_mesh_vertices_to_transect_nearest_neighbour( mesh, self%M_vertices_nearest_neighbour)
+    call self%create_map_from_mesh_triangles_to_transect                 ( mesh, self%M_triangles_linear)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_mapping_operators
 
 end module transects_basic

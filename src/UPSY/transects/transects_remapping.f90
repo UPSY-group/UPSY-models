@@ -2,288 +2,138 @@ submodule(transects_basic) transects_remapping
 
 contains
 
-  subroutine map_from_mesh_vertices_to_transect_2D( self, mesh, d_mesh, d_transect_partial, method)
+  subroutine map_from_mesh_vertices_to_transect_2D( self, mesh, d_mesh, d_transect, method)
 
     ! In/output variables
-    class(atype_transect),      intent(in   ) :: self
-    type(type_mesh),            intent(in   ) :: mesh
-    real(dp), dimension(:    ), intent(in   ) :: d_mesh
-    real(dp), dimension(:    ), intent(  out) :: d_transect_partial
-    character(len=*), optional, intent(in   ) :: method
+    class(atype_transect),  intent(in   ) :: self
+    type(type_mesh),        intent(in   ) :: mesh
+    real(dp), dimension(:), intent(in   ) :: d_mesh
+    real(dp), dimension(:), intent(  out) :: d_transect
+    character(len=*),       intent(in   ) :: method
 
     ! Local variables:
-    character(len=*), parameter         :: routine_name = 'map_from_mesh_vertices_to_transect_2D'
-    integer                             :: mi, mi_valid
-    logical                             :: found_map, found_empty_page
-    real(dp), dimension(:), allocatable :: d_mesh_dist
+    character(len=*), parameter :: routine_name = 'map_from_mesh_vertices_to_transect_2D'
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Browse the Atlas to see if an appropriate mapping object already exists.
-    found_map = .false.
-    do mi = 1, size( Atlas, 1)
-      if (Atlas( mi)%name_src == trim( mesh%name) // '_vertices' .and. &
-          Atlas( mi)%name_dst == 'transect_' // trim( self%name)) then
-        ! if so specified, look for a mapping object with the correct method
-        if (present( method)) then
-          if (Atlas( mi)%method /= method) cycle
-        end if
-        found_map = .true.
-        mi_valid  = mi
-        exit
-      end if
-    end do
-
-    ! if no appropriate mapping object could be found, create one.
-    if (.not. found_map) then
-      found_empty_page = .false.
-      do mi = 1, size( Atlas,1)
-        if (.not. Atlas( mi)%is_in_use) then
-          found_empty_page = .true.
-          select case (method)
-          case default
-            call crash('invalid method "' // trim( method) // '"')
-          case ('trilin')
-            call self%create_map_from_mesh_vertices_to_transect_trilin( mesh, Atlas( mi))
-          case ('nearest_neighbour')
-            call self%create_map_from_mesh_vertices_to_transect_nearest_neighbour( mesh, Atlas( mi))
-          end select
-          mi_valid = mi
-          exit
-        end if
-      end do
-      ! Safety
-      if (.not. found_empty_page) call crash('No more room in Atlas - assign more memory!')
-    end if
-
-    ! Handle both distributed and hybrid distributed/shared memory fields
-    if (size( d_mesh,1) == mesh%pai_V%n_loc) then
-      allocate( d_mesh_dist( mesh%vi1:mesh%vi2), source = d_mesh)
-    elseif (size( d_mesh,1) == mesh%pai_V%n_nih) then
-      allocate( d_mesh_dist( mesh%vi1:mesh%vi2), source = 0._dp)
-      call hybrid_to_dist( mesh%pai_V, d_mesh, d_mesh_dist)
-    else
-      call crash('invalid size for d_mesh')
-    end if
-
     ! Perform the actual remapping operation as a sparse matrix multiplication
-    call multiply_PETSc_matrix_with_vector_1D( Atlas( mi)%M, d_mesh_dist, d_transect_partial)
+    select case (method)
+    case default
+      call crash('unknown transect remapping method "' // trim( method) // '"')
+    case ('trilin')
+      call multiply_CSR_matrix_with_vector_1D_wrapper( self%M_vertices_linear, &
+        mesh%pai_V, d_mesh, self%pai, d_transect)
+    case ('nearest_neighbour')
+      call multiply_CSR_matrix_with_vector_1D_wrapper( self%M_vertices_nearest_neighbour, &
+        mesh%pai_V, d_mesh, self%pai, d_transect)
+    end select
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine map_from_mesh_vertices_to_transect_2D
 
-  subroutine map_from_mesh_vertices_to_transect_3D( self, mesh, d_mesh, d_transect_partial, method)
+  subroutine map_from_mesh_vertices_to_transect_3D( self, mesh, d_mesh, d_transect, method)
 
     ! In/output variables
-    class(atype_transect),      intent(in   ) :: self
-    type(type_mesh),            intent(in   ) :: mesh
-    real(dp), dimension(:,:  ), intent(in   ) :: d_mesh
-    real(dp), dimension(:,:  ), intent(  out) :: d_transect_partial
-    character(len=*), optional, intent(in   ) :: method
+    class(atype_transect),    intent(in   ) :: self
+    type(type_mesh),          intent(in   ) :: mesh
+    real(dp), dimension(:,:), intent(in   ) :: d_mesh
+    real(dp), dimension(:,:), intent(  out) :: d_transect
+    character(len=*),         intent(in   ) :: method
 
     ! Local variables:
-    character(len=*), parameter           :: routine_name = 'map_from_mesh_vertices_to_transect_3D'
-    integer                               :: mi, mi_valid
-    logical                               :: found_map, found_empty_page
-    real(dp), dimension(:,:), allocatable :: d_mesh_dist
+    character(len=*), parameter :: routine_name = 'map_from_mesh_vertices_to_transect_3D'
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Browse the Atlas to see if an appropriate mapping object already exists.
-    found_map = .false.
-    do mi = 1, size( Atlas, 1)
-      if (Atlas( mi)%name_src == trim( mesh%name) // '_vertices' .and. &
-          Atlas( mi)%name_dst == 'transect_' // trim( self%name)) then
-        ! if so specified, look for a mapping object with the correct method
-        if (present( method)) then
-          if (Atlas( mi)%method /= method) cycle
-        end if
-        found_map = .true.
-        mi_valid  = mi
-        exit
-      end if
-    end do
-
-    ! if no appropriate mapping object could be found, create one.
-    if (.not. found_map) then
-      found_empty_page = .false.
-      do mi = 1, size( Atlas,1)
-        if (.not. Atlas( mi)%is_in_use) then
-          found_empty_page = .true.
-          call self%create_map_from_mesh_vertices_to_transect_trilin( mesh, Atlas( mi))
-          mi_valid = mi
-          exit
-        end if
-      end do
-      ! Safety
-      if (.not. found_empty_page) call crash('No more room in Atlas - assign more memory!')
-    end if
-
-    ! Handle both distributed and hybrid distributed/shared memory fields
-    if (size( d_mesh,1) == mesh%pai_V%n_loc) then
-      allocate( d_mesh_dist( mesh%vi1:mesh%vi2, 1:size( d_mesh,2)), source = d_mesh)
-    elseif (size( d_mesh,1) == mesh%pai_V%n_nih) then
-      allocate( d_mesh_dist( mesh%vi1:mesh%vi2, 1:size( d_mesh,2)), source = 0._dp)
-      call hybrid_to_dist( mesh%pai_V, size( d_mesh,2), d_mesh, d_mesh_dist)
-    else
-      call crash('invalid size for d_mesh')
-    end if
-
     ! Perform the actual remapping operation as a sparse matrix multiplication
-    call multiply_PETSc_matrix_with_vector_2D( Atlas( mi)%M, d_mesh_dist, d_transect_partial)
+    select case (method)
+    case default
+      call crash('unknown transect remapping method "' // trim( method) // '"')
+    case ('trilin')
+      call multiply_CSR_matrix_with_vector_2D_wrapper( self%M_vertices_linear, &
+        mesh%pai_V, d_mesh, self%pai, d_transect)
+    case ('nearest_neighbour')
+      call multiply_CSR_matrix_with_vector_2D_wrapper( self%M_vertices_nearest_neighbour, &
+        mesh%pai_V, d_mesh, self%pai, d_transect)
+    end select
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine map_from_mesh_vertices_to_transect_3D
 
-  subroutine map_from_mesh_triangles_to_transect_2D( self, mesh, d_mesh, d_transect_partial, method)
+  subroutine map_from_mesh_triangles_to_transect_2D( self, mesh, d_mesh, d_transect, method)
 
     ! In/output variables
-    class(atype_transect),      intent(in   ) :: self
-    type(type_mesh),            intent(in   ) :: mesh
-    real(dp), dimension(:    ), intent(in   ) :: d_mesh
-    real(dp), dimension(:    ), intent(  out) :: d_transect_partial
-    character(len=*), optional, intent(in   ) :: method
+    class(atype_transect),  intent(in   ) :: self
+    type(type_mesh),        intent(in   ) :: mesh
+    real(dp), dimension(:), intent(in   ) :: d_mesh
+    real(dp), dimension(:), intent(  out) :: d_transect
+    character(len=*),       intent(in   ) :: method
 
     ! Local variables:
-    character(len=*), parameter         :: routine_name = 'map_from_mesh_triangles_to_transect_2D'
-    integer                             :: mi, mi_valid
-    logical                             :: found_map, found_empty_page
-    real(dp), dimension(:), allocatable :: d_mesh_dist
+    character(len=*), parameter :: routine_name = 'map_from_mesh_triangles_to_transect_2D'
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Browse the Atlas to see if an appropriate mapping object already exists.
-    found_map = .false.
-    do mi = 1, size( Atlas, 1)
-      if (Atlas( mi)%name_src == trim( mesh%name) // '_triangles' .and. &
-          Atlas( mi)%name_dst == 'transect_' // trim( self%name)) then
-        ! if so specified, look for a mapping object with the correct method
-        if (present( method)) then
-          if (Atlas( mi)%method /= method) cycle
-        end if
-        found_map = .true.
-        mi_valid  = mi
-        exit
-      end if
-    end do
-
-    ! if no appropriate mapping object could be found, create one.
-    if (.not. found_map) then
-      found_empty_page = .false.
-      do mi = 1, size( Atlas,1)
-        if (.not. Atlas( mi)%is_in_use) then
-          found_empty_page = .true.
-          call self%create_map_from_mesh_triangles_to_transect( mesh,  Atlas( mi))
-          mi_valid = mi
-          exit
-        end if
-      end do
-      ! Safety
-      if (.not. found_empty_page) call crash('No more room in Atlas - assign more memory!')
-    end if
-
-    ! Handle both distributed and hybrid distributed/shared memory fields
-    if (size( d_mesh,1) == mesh%pai_Tri%n_loc) then
-      allocate( d_mesh_dist( mesh%ti1:mesh%ti2), source = d_mesh)
-    elseif (size( d_mesh,1) == mesh%pai_Tri%n_nih) then
-      allocate( d_mesh_dist( mesh%ti1:mesh%ti2), source = 0._dp)
-      call hybrid_to_dist( mesh%pai_Tri, d_mesh, d_mesh_dist)
-    else
-      call crash('invalid size for d_mesh')
-    end if
-
     ! Perform the actual remapping operation as a sparse matrix multiplication
-    call multiply_PETSc_matrix_with_vector_1D( Atlas( mi)%M, d_mesh_dist, d_transect_partial)
+    select case (method)
+    case default
+      call crash('unknown transect remapping method "' // trim( method) // '"')
+    case ('linear')
+      call multiply_CSR_matrix_with_vector_1D_wrapper( self%M_triangles_linear, &
+        mesh%pai_Tri, d_mesh, self%pai, d_transect)
+    end select
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine map_from_mesh_triangles_to_transect_2D
 
-  subroutine map_from_mesh_triangles_to_transect_3D( self, mesh, d_mesh, d_transect_partial, method)
+  subroutine map_from_mesh_triangles_to_transect_3D( self, mesh, d_mesh, d_transect, method)
 
     ! In/output variables
-    class(atype_transect),      intent(in   ) :: self
-    type(type_mesh),            intent(in   ) :: mesh
-    real(dp), dimension(:,:  ), intent(in   ) :: d_mesh
-    real(dp), dimension(:,:  ), intent(  out) :: d_transect_partial
-    character(len=*), optional, intent(in   ) :: method
+    class(atype_transect),    intent(in   ) :: self
+    type(type_mesh),          intent(in   ) :: mesh
+    real(dp), dimension(:,:), intent(in   ) :: d_mesh
+    real(dp), dimension(:,:), intent(  out) :: d_transect
+    character(len=*),         intent(in   ) :: method
 
     ! Local variables:
-    character(len=*), parameter           :: routine_name = 'map_from_mesh_triangles_to_transect_3D'
-    integer                               :: mi, mi_valid
-    logical                               :: found_map, found_empty_page
-    real(dp), dimension(:,:), allocatable :: d_mesh_dist
+    character(len=*), parameter :: routine_name = 'map_from_mesh_triangles_to_transect_3D'
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Browse the Atlas to see if an appropriate mapping object already exists.
-    found_map = .false.
-    do mi = 1, size( Atlas, 1)
-      if (Atlas( mi)%name_src == trim( mesh%name) // '_triangles' .and. &
-          Atlas( mi)%name_dst == 'transect_' // trim( self%name)) then
-        ! if so specified, look for a mapping object with the correct method
-        if (present( method)) then
-          if (Atlas( mi)%method /= method) cycle
-        end if
-        found_map = .true.
-        mi_valid  = mi
-        exit
-      end if
-    end do
-
-    ! if no appropriate mapping object could be found, create one.
-    if (.not. found_map) then
-      found_empty_page = .false.
-      do mi = 1, size( Atlas,1)
-        if (.not. Atlas( mi)%is_in_use) then
-          found_empty_page = .true.
-          call self%create_map_from_mesh_triangles_to_transect( mesh, Atlas( mi))
-          mi_valid = mi
-          exit
-        end if
-      end do
-      ! Safety
-      if (.not. found_empty_page) call crash('No more room in Atlas - assign more memory!')
-    end if
-
-    ! Handle both distributed and hybrid distributed/shared memory fields
-    if (size( d_mesh,1) == mesh%pai_Tri%n_loc) then
-      allocate( d_mesh_dist( mesh%ti1:mesh%ti2, 1:size( d_mesh,2)), source = d_mesh)
-    elseif (size( d_mesh,1) == mesh%pai_Tri%n_nih) then
-      allocate( d_mesh_dist( mesh%ti1:mesh%ti2, 1:size( d_mesh,2)), source = 0._dp)
-      call hybrid_to_dist( mesh%pai_Tri, size( d_mesh,2), d_mesh, d_mesh_dist)
-    else
-      call crash('invalid size for d_mesh')
-    end if
-
     ! Perform the actual remapping operation as a sparse matrix multiplication
-    call multiply_PETSc_matrix_with_vector_2D( Atlas( mi)%M, d_mesh_dist, d_transect_partial)
+    select case (method)
+    case default
+      call crash('unknown transect remapping method "' // trim( method) // '"')
+    case ('linear')
+      call multiply_CSR_matrix_with_vector_2D_wrapper( self%M_triangles_linear, &
+        mesh%pai_Tri, d_mesh, self%pai, d_transect)
+    end select
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine map_from_mesh_triangles_to_transect_3D
 
-  subroutine create_map_from_mesh_vertices_to_transect_trilin( self, mesh, map)
+  subroutine create_map_from_mesh_vertices_to_transect_trilin( self, mesh, M_CSR)
 
     ! In/output variables
-    class(atype_transect), intent(in   ) :: self
-    type(type_mesh),       intent(in   ) :: mesh
-    type(type_map),        intent(inout) :: map
+    class(atype_transect),    intent(in   ) :: self
+    type(type_mesh),          intent(in   ) :: mesh
+    type(type_CSR_matrix_dp), intent(  out) :: M_CSR
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'create_map_from_mesh_vertices_to_transect_trilin'
     integer                     :: ncols, nrows, nrows_loc, ncols_loc, nnz_per_row_max, nnz_est_proc
-    type(type_CSR_matrix_dp)    :: M_CSR
     integer                     :: i
     real(dp), dimension(2)      :: p
     integer                     :: ti, via, vib, vic
@@ -294,16 +144,9 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Initialise map metadata
-    if (map%is_in_use) call crash('this map is already in use!')
-    map%is_in_use = .true.
-    map%name_src  = trim( mesh%name) // '_vertices'
-    map%name_dst  = 'transect_' // trim( self%name)
-    map%method    = 'trilin'
-
     ! Matrix size
     nrows           = self%nV       ! to
-    nrows_loc       = self%nV_loc
+    nrows_loc       = self%pai%n_loc
     ncols           = mesh%nV           ! from
     ncols_loc       = mesh%nV_loc
     nnz_per_row_max = 3
@@ -312,7 +155,7 @@ contains
     call M_CSR%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc)
 
     ti = 1
-    do i = self%vi1, self%vi2
+    do i = self%pai%i1, self%pai%i2
 
       p = self%V( i,:)
       call find_containing_triangle( mesh, p, ti)
@@ -349,42 +192,31 @@ contains
 
     call M_CSR%finalise
 
-    ! Convert matrices from Fortran to PETSc types
-    call mat_CSR2petsc( M_CSR, map%M)
-
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine create_map_from_mesh_vertices_to_transect_trilin
 
-  subroutine create_map_from_mesh_vertices_to_transect_nearest_neighbour( self, mesh, map)
+  subroutine create_map_from_mesh_vertices_to_transect_nearest_neighbour( self, mesh, M_CSR)
 
     ! In/output variables
-    class(atype_transect), intent(in   ) :: self
-    type(type_mesh),       intent(in   ) :: mesh
-    type(type_map),        intent(inout) :: map
+    class(atype_transect),    intent(in   ) :: self
+    type(type_mesh),          intent(in   ) :: mesh
+    type(type_CSR_matrix_dp), intent(  out) :: M_CSR
 
     ! Local variables:
-    character(len=1024), parameter  :: routine_name = 'create_map_from_mesh_vertices_to_transect_nearest_neighbour'
-    integer                         :: ncols, nrows, nrows_loc, ncols_loc, nnz_per_row_max, nnz_est_proc
-    type(type_CSR_matrix_dp) :: M_CSR
-    integer                         :: i
-    real(dp), dimension(2)          :: p
-    integer                         :: vi, col
+    character(len=*), parameter :: routine_name = 'create_map_from_mesh_vertices_to_transect_nearest_neighbour'
+    integer                     :: ncols, nrows, nrows_loc, ncols_loc, nnz_per_row_max, nnz_est_proc
+    integer                     :: i
+    real(dp), dimension(2)      :: p
+    integer                     :: vi, col
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Initialise map metadata
-    if (map%is_in_use) call crash('this map is already in use!')
-    map%is_in_use = .true.
-    map%name_src  = trim( mesh%name) // '_vertices'
-    map%name_dst  = 'transect_' // trim( self%name)
-    map%method    = 'nearest_neighbour'
-
     ! Matrix size
     nrows           = self%nV       ! to
-    nrows_loc       = self%nV_loc
+    nrows_loc       = self%pai%n_loc
     ncols           = mesh%nV           ! from
     ncols_loc       = mesh%nV_loc
     nnz_per_row_max = 3
@@ -393,7 +225,7 @@ contains
     call M_CSR%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc)
 
     vi = 1
-    do i = self%vi1, self%vi2
+    do i = self%pai%i1, self%pai%i2
 
       p = self%V( i,:)
       call find_containing_vertex( mesh, p, vi)
@@ -407,25 +239,21 @@ contains
 
     call M_CSR%finalise
 
-    ! Convert matrices from Fortran to PETSc types
-    call mat_CSR2petsc( M_CSR, map%M)
-
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine create_map_from_mesh_vertices_to_transect_nearest_neighbour
 
-  subroutine create_map_from_mesh_triangles_to_transect( self, mesh, map)
+  subroutine create_map_from_mesh_triangles_to_transect( self, mesh, M_CSR)
 
     ! In/output variables
-    class(atype_transect), intent(in   ) :: self
-    type(type_mesh),       intent(in   ) :: mesh
-    type(type_map),        intent(inout) :: map
+    class(atype_transect),    intent(in   ) :: self
+    type(type_mesh),          intent(in   ) :: mesh
+    type(type_CSR_matrix_dp), intent(  out) :: M_CSR
 
     ! Local variables:
-    character(len=1024), parameter   :: routine_name = 'create_map_from_mesh_triangles_to_transect'
+    character(len=*), parameter      :: routine_name = 'create_map_from_mesh_triangles_to_transect'
     integer                          :: ncols, nrows, nrows_loc, ncols_loc, nnz_per_row_max, nnz_est_proc
-    type(type_CSR_matrix_dp)  :: M_CSR
     integer                          :: i
     real(dp), dimension(2)           :: p
     integer                          :: vi, iti, ti, iti_nearest
@@ -435,16 +263,9 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Initialise map metadata
-    if (map%is_in_use) call crash('this map is already in use!')
-    map%is_in_use = .true.
-    map%name_src  = trim( mesh%name) // '_triangles'
-    map%name_dst  = 'transect_' // trim( self%name)
-    map%method    = 'trilin'
-
     ! Matrix size
     nrows           = self%nV       ! to
-    nrows_loc       = self%nV_loc
+    nrows_loc       = self%pai%n_loc
     ncols           = mesh%nTri         ! from
     ncols_loc       = mesh%nTri_loc
     nnz_per_row_max = mesh%nC_mem
@@ -454,7 +275,7 @@ contains
 
     ! For all mesh_dst vertices, find the mesh_src vertex containing them
     vi = 1
-    do i = self%vi1, self%vi2
+    do i = self%pai%i1, self%pai%i2
 
       p = self%V( i,:)
       call find_containing_vertex( mesh, p, vi)
@@ -492,9 +313,6 @@ contains
     end do
 
     call M_CSR%finalise
-
-    ! Convert matrices from Fortran to PETSc types
-    call mat_CSR2petsc( M_CSR, map%M)
 
     ! Finalise routine path
     call finalise_routine( routine_name)

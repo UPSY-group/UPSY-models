@@ -67,9 +67,8 @@ contains
       call crash('invalid size for d_mesh')
     end if
 
-    ! Apply the appropriate mapping object
-    call self%apply_map_mesh_vertices_to_transect_2D( mesh, &
-      Atlas( mi), d_mesh_dist, d_transect_partial)
+    ! Perform the actual remapping operation as a sparse matrix multiplication
+    call multiply_PETSc_matrix_with_vector_1D( Atlas( mi)%M, d_mesh_dist, d_transect_partial)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -134,9 +133,8 @@ contains
       call crash('invalid size for d_mesh')
     end if
 
-    ! Apply the appropriate mapping object
-    call self%apply_map_mesh_vertices_to_transect_3D( mesh, &
-      Atlas( mi), d_mesh_dist, d_transect_partial)
+    ! Perform the actual remapping operation as a sparse matrix multiplication
+    call multiply_PETSc_matrix_with_vector_2D( Atlas( mi)%M, d_mesh_dist, d_transect_partial)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -201,9 +199,8 @@ contains
       call crash('invalid size for d_mesh')
     end if
 
-    ! Apply the appropriate mapping object
-    call self%apply_map_mesh_triangles_to_transect_2D( mesh, &
-      Atlas( mi), d_mesh_dist, d_transect_partial)
+    ! Perform the actual remapping operation as a sparse matrix multiplication
+    call multiply_PETSc_matrix_with_vector_1D( Atlas( mi)%M, d_mesh_dist, d_transect_partial)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -268,9 +265,8 @@ contains
       call crash('invalid size for d_mesh')
     end if
 
-    ! Apply the appropriate mapping object
-    call self%apply_map_mesh_triangles_to_transect_3D( mesh, &
-      Atlas( mi), d_mesh_dist, d_transect_partial)
+    ! Perform the actual remapping operation as a sparse matrix multiplication
+    call multiply_PETSc_matrix_with_vector_2D( Atlas( mi)%M, d_mesh_dist, d_transect_partial)
 
     ! Finalise routine path
     call finalise_routine( routine_name)

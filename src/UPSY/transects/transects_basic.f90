@@ -43,11 +43,6 @@ module transects_basic
       procedure, public  :: map_from_mesh_triangles_to_transect_2D
       procedure, public  :: map_from_mesh_triangles_to_transect_3D
 
-      procedure, private :: apply_map_mesh_vertices_to_transect_2D
-      procedure, private :: apply_map_mesh_vertices_to_transect_3D
-      procedure, private :: apply_map_mesh_triangles_to_transect_2D
-      procedure, private :: apply_map_mesh_triangles_to_transect_3D
-
       procedure, private :: create_map_from_mesh_vertices_to_transect_trilin
       procedure, private :: create_map_from_mesh_vertices_to_transect_nearest_neighbour
       procedure, private :: create_map_from_mesh_triangles_to_transect
@@ -88,38 +83,6 @@ module transects_basic
       real(dp), dimension(:,:  ), intent(  out) :: d_transect_partial
       character(len=*), optional, intent(in   ) :: method
     end subroutine map_from_mesh_triangles_to_transect_3D
-
-    module subroutine apply_map_mesh_vertices_to_transect_2D( self, mesh, map, d_mesh_partial, d_transect_partial)
-      class(atype_transect),  intent(in)  :: self
-      type(type_mesh),        intent(in)  :: mesh
-      type(type_map),         intent(in)  :: map
-      real(dp), dimension(:), intent(in)  :: d_mesh_partial
-      real(dp), dimension(:), intent(out) :: d_transect_partial
-    end subroutine apply_map_mesh_vertices_to_transect_2D
-
-    module subroutine apply_map_mesh_vertices_to_transect_3D( self, mesh, map, d_mesh_partial, d_transect_partial)
-      class(atype_transect),    intent(in)  :: self
-      type(type_mesh),          intent(in)  :: mesh
-      type(type_map),           intent(in)  :: map
-      real(dp), dimension(:,:), intent(in)  :: d_mesh_partial
-      real(dp), dimension(:,:), intent(out) :: d_transect_partial
-    end subroutine apply_map_mesh_vertices_to_transect_3D
-
-    module subroutine apply_map_mesh_triangles_to_transect_2D( self, mesh, map, d_mesh_partial, d_transect_partial)
-      class(atype_transect),  intent(in)  :: self
-      type(type_mesh),        intent(in)  :: mesh
-      type(type_map),         intent(in)  :: map
-      real(dp), dimension(:), intent(in)  :: d_mesh_partial
-      real(dp), dimension(:), intent(out) :: d_transect_partial
-    end subroutine apply_map_mesh_triangles_to_transect_2D
-
-    module subroutine apply_map_mesh_triangles_to_transect_3D( self, mesh, map, d_mesh_partial, d_transect_partial)
-      class(atype_transect),    intent(in)  :: self
-      type(type_mesh),          intent(in)  :: mesh
-      type(type_map),           intent(in)  :: map
-      real(dp), dimension(:,:), intent(in)  :: d_mesh_partial
-      real(dp), dimension(:,:), intent(out) :: d_transect_partial
-    end subroutine apply_map_mesh_triangles_to_transect_3D
 
     module subroutine create_map_from_mesh_vertices_to_transect_trilin( self, mesh, map)
       class(atype_transect), intent(in   ) :: self

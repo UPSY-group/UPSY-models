@@ -25,7 +25,7 @@ module sliding_law_no_sliding
 contains
 
   subroutine calc_basal_friction_coefficient( self, geom, bed_roughness, &
-    u_base_a, v_base_a, effective_pressure, basal_friction_coefficient)
+    u_base_a, v_base_a, effective_pressure, till_yield_stress, basal_friction_coefficient)
 
     ! In/output variables:
     class(type_sliding_law_no_sliding),               intent(in   ) :: self
@@ -34,6 +34,7 @@ contains
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: u_base_a
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: v_base_a
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: effective_pressure
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: till_yield_stress
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: basal_friction_coefficient
 
     ! Local variables:

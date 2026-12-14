@@ -79,7 +79,7 @@ contains
     end select
 
     sliding_law%mesh => mesh
-    call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
+    call sliding_law%calc_basal_friction_coefficient_vel_on_a( geom, bed_roughness, &
       u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
 
     ! Limit basal friction coefficient to improve stability

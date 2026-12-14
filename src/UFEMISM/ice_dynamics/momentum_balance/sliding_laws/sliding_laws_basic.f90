@@ -21,7 +21,8 @@ module sliding_laws_basic
 
     contains
 
-      procedure(calc_basal_friction_coefficient_ifc), deferred, public :: calc_basal_friction_coefficient
+      procedure(calc_basal_friction_coefficient_vel_on_a_ifc), deferred, public :: &
+        calc_basal_friction_coefficient_vel_on_a
 
       procedure, public :: apply_grounded_fractions_to_bed_roughness
       procedure, public :: extend_till_yield_stress_to_neighbours
@@ -36,7 +37,7 @@ module sliding_laws_basic
 
   abstract interface
 
-    subroutine calc_basal_friction_coefficient_ifc( self, geom, bed_roughness, &
+    subroutine calc_basal_friction_coefficient_vel_on_a_ifc( self, geom, bed_roughness, &
       u_base_a, v_base_a, effective_pressure, till_yield_stress, basal_friction_coefficient)
       import atype_sliding_law, atype_ice_geometry_model_data, type_bed_roughness_model, dp
       class(atype_sliding_law),                         intent(in   ) :: self
@@ -47,7 +48,7 @@ module sliding_laws_basic
       real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: effective_pressure
       real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: till_yield_stress
       real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: basal_friction_coefficient
-    end subroutine calc_basal_friction_coefficient_ifc
+    end subroutine calc_basal_friction_coefficient_vel_on_a_ifc
 
     function get_sliding_law_name_ifc( self) result( sliding_law_name)
       import atype_sliding_law

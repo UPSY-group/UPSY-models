@@ -21,7 +21,7 @@ module sliding_law_idealised
     contains
 
       procedure, public :: get_sliding_law_name
-      procedure, public :: calc_basal_friction_coefficient
+      procedure, public :: calc_basal_friction_coefficient_vel_on_a => calc_basal_friction_coefficient
 
       procedure, private :: calc_basal_friction_coefficient_idealised_SSA_icestream
       procedure, private :: calc_basal_friction_coefficient_idealised_ISMIP_HOM_C

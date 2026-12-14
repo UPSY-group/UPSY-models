@@ -19,7 +19,7 @@ module sliding_law_Schoof2005
     contains
 
       procedure, public :: get_sliding_law_name
-      procedure, public :: calc_basal_friction_coefficient
+      procedure, public :: calc_basal_friction_coefficient_vel_on_a => calc_basal_friction_coefficient
 
   end type type_sliding_law_Schoof2005
 

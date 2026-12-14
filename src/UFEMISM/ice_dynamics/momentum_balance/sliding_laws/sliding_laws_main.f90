@@ -16,6 +16,7 @@ module sliding_laws_main
   use Schoof_SSA_solution, only: Schoof2006_icestream
   use sliding_laws_basic, only: atype_sliding_law
   use sliding_law_no_sliding, only: type_sliding_law_no_sliding
+  use sliding_law_idealised, only: type_sliding_law_idealised
 
   implicit none
 
@@ -58,9 +59,9 @@ contains
       call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
         u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('idealised')
-      ! Sliding laws for some idealised experiments
-      call calc_sliding_law_idealised( mesh, geom, u_base_a, v_base_a, &
-        till_yield_stress, basal_friction_coefficient)
+      allocate(type_sliding_law_idealised :: sliding_law)
+      call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
+        u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('Weertman')
       ! Weertman-type ("power law") sliding law
       call calc_sliding_law_Weertman( mesh, geom, bed_roughness, u_base_a, v_base_a, basal_friction_coefficient)
@@ -443,171 +444,6 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_sliding_law_ZoetIverson
-
-  subroutine calc_sliding_law_idealised( mesh, geom, u_a, v_a, &
-    till_yield_stress, basal_friction_coefficient)
-    ! Sliding laws for some idealised experiments
-
-    ! In/output variables:
-    type(type_mesh),                        intent(in   ) :: mesh
-    class(atype_ice_geometry_model_data),   intent(in   ) :: geom
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(in   ) :: u_a, v_a
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(  out) :: till_yield_stress
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(  out) :: basal_friction_coefficient
-
-    ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_sliding_law_idealised'
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    ! Use the specified idealised sliding law
-    select case (C%choice_idealised_sliding_law)
-    case default
-      call crash('unknown choice_idealised_sliding_law "' // trim( C%choice_idealised_sliding_law) // '"')
-    case ('SSA_icestream')
-      call calc_sliding_law_idealised_SSA_icestream( mesh, u_a, v_a, &
-        till_yield_stress, basal_friction_coefficient)
-    case ('ISMIP-HOM_C')
-      ! ISMIP-HOM experiment C
-      call calc_sliding_law_idealised_ISMIP_HOM_C( mesh, basal_friction_coefficient)
-    case ('ISMIP-HOM_D')
-      ! ISMIP-HOM experiment D
-      call calc_sliding_law_idealised_ISMIP_HOM_D( mesh, basal_friction_coefficient)
-    case ('ISMIP-HOM_E')
-      ! ISMIP-HOM experiment E
-      call crash('the Glacier Arolla experiment is not implemented in UFEMISM')
-    case ('ISMIP-HOM_F')
-      ! ISMIP-HOM experiment F
-      call calc_sliding_law_idealised_ISMIP_HOM_F( mesh, basal_friction_coefficient)
-    end select
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_sliding_law_idealised
-
-  subroutine calc_sliding_law_idealised_SSA_icestream( mesh, u_a, v_a, &
-    till_yield_stress, basal_friction_coefficient)
-    ! Sliding laws for some idealised experiments
-    !
-    ! SSA_icestream
-
-    ! In/output variables:
-    type(type_mesh),                        intent(in   ) :: mesh
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(in   ) :: u_a, v_a
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(  out) :: till_yield_stress
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(  out) :: basal_friction_coefficient
-
-    ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_sliding_law_idealised_SSA_icestream'
-    integer                     :: vi
-    real(dp)                    :: y, u, uabs
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    do vi = mesh%vi1, mesh%vi2
-
-      y = mesh%V( vi,2)
-      call Schoof2006_icestream( C%uniform_Glens_flow_factor, C%Glens_flow_law_exponent, C%refgeo_idealised_SSA_icestream_Hi, &
-        C%refgeo_idealised_SSA_icestream_dhdx, C%refgeo_idealised_SSA_icestream_L, C%refgeo_idealised_SSA_icestream_m, &
-        y, u, till_yield_stress( vi))
-
-      ! Include a normalisation term following Bueler & Brown (2009) to prevent divide-by-zero errors.
-      uabs = sqrt( C%slid_delta_v**2 + u_a( vi)**2 + v_a( vi)**2)
-
-      basal_friction_coefficient( vi) = till_yield_stress( vi) / uabs
-
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_sliding_law_idealised_SSA_icestream
-
-  subroutine calc_sliding_law_idealised_ISMIP_HOM_C( mesh, basal_friction_coefficient)
-    ! Sliding laws for some idealised experiments
-    !
-    ! ISMIP-HOM experiment C
-
-    ! In/output variables:
-    type(type_mesh),                        intent(in   ) :: mesh
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(  out) :: basal_friction_coefficient
-
-    ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_sliding_law_idealised_ISMIP_HOM_C'
-    integer                     :: vi
-    real(dp)                    :: x,y
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    do vi = mesh%vi1, mesh%vi2
-      x = mesh%V( vi,1)
-      y = mesh%V( vi,2)
-      basal_friction_coefficient( vi) = 1000._dp + &
-        1000._dp * sin( 2._dp * pi * x / C%refgeo_idealised_ISMIP_HOM_L) * &
-                   sin( 2._dp * pi * y / C%refgeo_idealised_ISMIP_HOM_L)
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_sliding_law_idealised_ISMIP_HOM_C
-
-  subroutine calc_sliding_law_idealised_ISMIP_HOM_D( mesh, basal_friction_coefficient)
-    ! Sliding laws for some idealised experiments
-    !
-    ! ISMIP-HOM experiment D
-
-    ! In/output variables:
-    type(type_mesh),                        intent(in   ) :: mesh
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(  out) :: basal_friction_coefficient
-
-    ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_sliding_law_idealised_ISMIP_HOM_D'
-    integer                     :: vi
-    real(dp)                    :: x
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    do vi = mesh%vi1, mesh%vi2
-      x = mesh%V( vi,1)
-      basal_friction_coefficient( vi) = 1000._dp + &
-        1000._dp * sin( 2._dp * pi * x / C%refgeo_idealised_ISMIP_HOM_L)
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_sliding_law_idealised_ISMIP_HOM_D
-
-  subroutine calc_sliding_law_idealised_ISMIP_HOM_F( mesh, basal_friction_coefficient)
-    ! Sliding laws for some idealised experiments
-    !
-    ! ISMIP-HOM experiment F
-
-    ! In/output variables:
-    type(type_mesh),                        intent(in   ) :: mesh
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(  out) :: basal_friction_coefficient
-
-    ! Local variables:
-    character(len=1024), parameter :: routine_name = 'calc_sliding_law_idealised_ISMIP_HOM_F'
-    integer                        :: vi
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    do vi = mesh%vi1, mesh%vi2
-      basal_friction_coefficient( vi) = (C%uniform_Glens_flow_factor * 1000._dp)**(-1._dp)
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_sliding_law_idealised_ISMIP_HOM_F
 
 ! == Utilities
 ! ============

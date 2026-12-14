@@ -16,7 +16,7 @@ module sliding_laws_basic
 
     contains
 
-      procedure(calc_basal_friction_coefficient_ifc), deferred :: calc_basal_friction_coefficient
+      procedure(calc_basal_friction_coefficient_ifc), deferred, public :: calc_basal_friction_coefficient
 
       procedure, public                             :: get_model_name
       procedure(get_sliding_law_name_ifc), deferred :: get_sliding_law_name

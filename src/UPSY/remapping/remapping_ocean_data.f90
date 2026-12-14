@@ -1,34 +1,20 @@
-module remapping_main
-
-  use precisions, only: dp
-  use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
-  use mesh_basic, only: type_mesh
-  use interpolation, only: remap_cons_2nd_order_1D
-  use apply_maps, only: Atlas
-  use parameters, only: NaN
-
-  implicit none
-
-  private
-
-  public :: Atlas
-  public :: map_from_vertical_to_vertical_2D_ocean
+submodule( remapping_basic) remapping_ocean_data
 
 contains
 
-  ! From a vertical grid to another within the same mesh
   subroutine map_from_vertical_to_vertical_2D_ocean( mesh, vert_src, vert_dst, d_src_partial, d_dst_partial)
-    ! Map mesh data between vertical grids
+    !< Map a 3-D ocean data field on a mesh from one vertical coordinate
+    !< to another, including masking
 
     ! Input variables:
-    type(type_mesh),                                       intent(in)  :: mesh
-    real(dp), dimension(:),                                intent(in)  :: vert_src
-    real(dp), dimension(:),                                intent(in)  :: vert_dst
-    real(dp), dimension(mesh%vi1:mesh%vi2,size(vert_src)), intent(in)  :: d_src_partial
-    real(dp), dimension(mesh%vi1:mesh%vi2,size(vert_dst)), intent(out) :: d_dst_partial
+    type(type_mesh),                                       intent(in   ) :: mesh
+    real(dp), dimension(:),                                intent(in   ) :: vert_src
+    real(dp), dimension(:),                                intent(in   ) :: vert_dst
+    real(dp), dimension(mesh%vi1:mesh%vi2,size(vert_src)), intent(in   ) :: d_src_partial
+    real(dp), dimension(mesh%vi1:mesh%vi2,size(vert_dst)), intent(  out) :: d_dst_partial
 
     ! Local variables:
-    character(len=1024), parameter     :: routine_name = 'map_from_vertical_to_vertical_2D_ocean'
+    character(len=*), parameter        :: routine_name = 'map_from_vertical_to_vertical_2D_ocean'
     integer                            :: vi, k
     logical                            :: got_ocean
     integer, dimension(:), allocatable :: z_mask_old, z_mask_new
@@ -136,4 +122,4 @@ contains
 
   end subroutine map_from_vertical_to_vertical_2D_ocean
 
-end module remapping_main
+end submodule remapping_ocean_data

@@ -36,12 +36,13 @@ module remapping_basic
   use mesh_utilities, only: calc_Voronoi_cell
   use remapping_utilities, only: allocate_remapping_CSR_matrix, calc_line_integral_matrices
   use projections_main, only: atype_projection
+  use interpolation, only: remap_cons_2nd_order_1D
 
   implicit none
 
   private
 
-  public :: type_remapping, type_map, remap_and_reallocate, &
+  public :: type_remapping, type_map, remap_and_reallocate, remapping, &
     Atlas, find_in_or_add_map_to_Atlas, clear_all_maps_involving_this_mesh
 
   ! Type of a remapping object
@@ -74,6 +75,7 @@ module remapping_basic
   type :: type_remapping
       type(type_remapping_method_factory) :: method
     contains
+
       generic,   public :: remap => &
         remap_2D, &
         remap_3D, &
@@ -81,6 +83,8 @@ module remapping_basic
       procedure, public, nopass :: remap_2D
       procedure, public, nopass :: remap_3D
       procedure, public, nopass :: remap_2D_to_3D
+
+      procedure, public, nopass :: map_from_vertical_to_vertical_2D_ocean
 
       generic,   public :: remap_and_reallocate => &
         remap_and_reallocate_dist_2D, &
@@ -91,7 +95,11 @@ module remapping_basic
       procedure, public, nopass :: remap_and_reallocate_dist_3D
       procedure, public, nopass :: remap_and_reallocate_hybrid_2D
       procedure, public, nopass :: remap_and_reallocate_hybrid_3D
+
   end type type_remapping
+
+  ! Remapping object
+  type(type_remapping) :: remapping
 
   ! Collection of all the maps that have already been calculated
   type(type_map), dimension(:), allocatable, target :: Atlas
@@ -170,6 +178,14 @@ module remapping_basic
       real(dp), dimension(:),   intent(in   ) :: d_src
       real(dp), dimension(:,:), intent(  out) :: d_dst
     end subroutine apply_map_2D_to_3D
+
+    module subroutine map_from_vertical_to_vertical_2D_ocean( mesh, vert_src, vert_dst, d_src_partial, d_dst_partial)
+      type(type_mesh),                                       intent(in   ) :: mesh
+      real(dp), dimension(:),                                intent(in   ) :: vert_src
+      real(dp), dimension(:),                                intent(in   ) :: vert_dst
+      real(dp), dimension(mesh%vi1:mesh%vi2,size(vert_src)), intent(in   ) :: d_src_partial
+      real(dp), dimension(mesh%vi1:mesh%vi2,size(vert_dst)), intent(  out) :: d_dst_partial
+    end subroutine map_from_vertical_to_vertical_2D_ocean
 
   end interface
 

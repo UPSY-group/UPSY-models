@@ -6,6 +6,7 @@ module sliding_law_Tsai2015
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use bed_roughness_model_types, only: type_bed_roughness_model
   use model_configuration, only: C
+  use parameters, only: NaN
 
   implicit none
 
@@ -56,6 +57,8 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
+    till_yield_stress( self%mesh%vi1:self%mesh%vi2) = NaN
+
     ! Scale bed roughness based on grounded area fractions
     call self%apply_grounded_fractions_to_bed_roughness( geom, &
       bed_roughness%alpha_sq, alpha_sq_applied)
@@ -68,7 +71,7 @@ contains
       ! Include a normalisation term following Bueler & Brown (2009) to prevent divide-by-zero errors.
       uabs = sqrt( C%slid_delta_v**2 + u_base_a( vi)**2 + v_base_a( vi)**2)
 
-      ! Asay-Davis et al. (2016), Eq. 7; replacing beta_sq by the bed roughness field from above
+      ! Asay-Davis et al. (2016), Eq. 7
       basal_friction_coefficient( vi) = min( alpha_sq_applied( vi) * effective_pressure( vi), &
         beta_sq_applied( vi) * uabs ** (1._dp / C%slid_Weertman_m)) * uabs**(-1._dp)
 

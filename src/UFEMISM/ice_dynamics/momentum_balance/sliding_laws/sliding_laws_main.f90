@@ -20,6 +20,7 @@ module sliding_laws_main
   use sliding_law_Weertman, only: type_sliding_law_Weertman
   use sliding_law_Coulomb, only: type_sliding_law_Coulomb
   use sliding_law_Budd, only: type_sliding_law_Budd
+  use sliding_law_Tsai2015, only: type_sliding_law_Tsai2015
 
   implicit none
 
@@ -78,9 +79,9 @@ contains
       call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
         u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('Tsai2015')
-      ! Modified power-law relation according to Tsai et al. (2015)
-      call calc_sliding_law_Tsai2015( mesh, geom, bed_roughness, u_base_a, v_base_a, &
-        effective_pressure, basal_friction_coefficient)
+      allocate(type_sliding_law_Tsai2015 :: sliding_law)
+      call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
+        u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('Schoof2005')
       ! Modified power-law relation according to Schoof (2005)
       call calc_sliding_law_Schoof2005( mesh, geom, bed_roughness, u_base_a, v_base_a, &
@@ -101,64 +102,6 @@ contains
 
 ! == Different sliding laws
 ! =========================
-
-  subroutine calc_sliding_law_Tsai2015( mesh, geom, bed_roughness, u_a, v_a, &
-    effective_pressure, basal_friction_coefficient)
-    ! Modified power-law relation according to Tsai et al. (2015)
-    ! (implementation based on equations provided by Asay-Davis et al., 2016)
-    !
-    ! Asay-Davis et al.: Experimental design for three interrelated marine ice sheet and ocean model
-    ! intercomparison projects: MISMIP v. 3 (MISMIP+), ISOMIP v. 2 (ISOMIP+) and MISOMIP v. 1 (MISOMIP1),
-    ! Geoscientific Model Development 9, 2471-2497, 2016
-    !
-    ! Tsai et al.: Marine ice-sheet profiles and stability under Coulomb basal conditions,
-    ! Journal of Glaciology 61, 205–215, doi:10.3189/2015JoG14J221, 2015.
-
-    ! In/output variables:
-    type(type_mesh),                        intent(in   ) :: mesh
-    class(atype_ice_geometry_model_data),   intent(in   ) :: geom
-    type(type_bed_roughness_model),         intent(in   ) :: bed_roughness
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(in   ) :: u_a, v_a
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(in   ) :: effective_pressure
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(  out) :: basal_friction_coefficient
-
-    ! Local variables:
-    character(len=*), parameter            :: routine_name = 'calc_sliding_law_Tsai2015'
-    real(dp), dimension(mesh%vi1:mesh%vi2) :: bed_roughness_applied
-    integer                                :: vi
-    real(dp)                               :: uabs
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    ! == Bed roughness
-    ! ================
-
-    ! Assume that bed roughness is represented by the beta_sq field
-
-    ! Scale bed roughness based on grounded area fractions
-    call apply_grounded_fractions_to_bed_roughness( mesh, geom, &
-      bed_roughness%beta_sq, bed_roughness_applied)
-
-    ! == Basal friction field
-    ! =======================
-
-    ! Calculate beta
-    do vi = mesh%vi1, mesh%vi2
-
-      ! Include a normalisation term following Bueler & Brown (2009) to prevent divide-by-zero errors.
-      uabs = sqrt( C%slid_delta_v**2 + u_a( vi)**2 + v_a( vi)**2)
-
-      ! Asay-Davis et al. (2016), Eq. 7; replacing beta_sq by the bed roughness field from above
-      basal_friction_coefficient( vi) = min( bed_roughness%alpha_sq( vi) * effective_pressure( vi), &
-        bed_roughness_applied( vi) * uabs ** (1._dp / C%slid_Weertman_m)) * uabs**(-1._dp)
-
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_sliding_law_Tsai2015
 
   subroutine calc_sliding_law_Schoof2005( mesh, geom, bed_roughness, u_a, v_a, &
     effective_pressure, basal_friction_coefficient)

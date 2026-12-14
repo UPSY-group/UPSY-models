@@ -905,7 +905,6 @@ contains
     character(len=*), parameter                      :: routine_name = 'calc_applied_basal_friction_coefficient'
     integer                                          :: ti
     real(dp), dimension(self%mesh%ti1:self%mesh%ti2) :: u_base_b, v_base_b
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: u_base_a, v_base_a
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -916,11 +915,7 @@ contains
 
     ! Calculate the basal friction coefficient beta_b for the current velocity solution
     ! This is where the sliding law is called!
-
-    ! Map velocities to the a-grid
-    call map_b_a_2D( self%mesh, u_base_b, u_base_a)
-    call map_b_a_2D( self%mesh, v_base_b, v_base_a)
-    call calc_basal_friction_coefficient( self%mesh, geom, bed_roughness, u_base_a, v_base_a, &
+    call calc_basal_friction_coefficient( self%mesh, geom, bed_roughness, u_base_b, v_base_b, &
       ice%effective_pressure, ice%till_yield_stress, ice%basal_friction_coefficient)
 
     ! Map basal friction coefficient beta_b to the b-grid

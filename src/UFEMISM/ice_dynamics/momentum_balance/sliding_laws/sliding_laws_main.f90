@@ -14,7 +14,6 @@ module sliding_laws_main
   use mpi_distributed_memory, only: gather_to_all
   use mpi_distributed_shared_memory, only: gather_dist_shared_to_all
   use Schoof_SSA_solution, only: Schoof2006_icestream
-  use ice_geometry_model_data, only: atype_ice_geometry_model_data
 
   implicit none
 
@@ -24,7 +23,7 @@ module sliding_laws_main
 
 contains
 
-  subroutine calc_basal_friction_coefficient( mesh, geom, bed_roughness, u_a, v_a, &
+  subroutine calc_basal_friction_coefficient( mesh, geom, bed_roughness, u_base_b, v_base_b, &
     effective_pressure, till_yield_stress, basal_friction_coefficient)
     ! Calculate the effective basal friction coefficient using the specified sliding law
 
@@ -32,16 +31,20 @@ contains
     type(type_mesh),                        intent(in   ) :: mesh
     class(atype_ice_geometry_model_data),   intent(in   ) :: geom
     type(type_bed_roughness_model),         intent(in   ) :: bed_roughness
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(in   ) :: u_a, v_a
+    real(dp), dimension(mesh%ti1:mesh%ti2), intent(in   ) :: u_base_b, v_base_b
     real(dp), dimension(mesh%vi1:mesh%vi2), intent(in   ) :: effective_pressure
     real(dp), dimension(mesh%vi1:mesh%vi2), intent(  out) :: till_yield_stress
     real(dp), dimension(mesh%vi1:mesh%vi2), intent(  out) :: basal_friction_coefficient
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_basal_friction_coefficient'
+    character(len=*), parameter            :: routine_name = 'calc_basal_friction_coefficient'
+    real(dp), dimension(mesh%vi1:mesh%vi2) :: u_base_a, v_base_a
 
     ! Add routine to path
     call init_routine( routine_name)
+
+    call map_b_a_2D( mesh, u_base_b, u_base_a)
+    call map_b_a_2D( mesh, v_base_b, v_base_a)
 
     select case (C%choice_sliding_law)
     case default
@@ -51,30 +54,30 @@ contains
       basal_friction_coefficient = 0._dp
     case ('idealised')
       ! Sliding laws for some idealised experiments
-      call calc_sliding_law_idealised( mesh, geom, u_a, v_a, &
+      call calc_sliding_law_idealised( mesh, geom, u_base_a, v_base_a, &
         till_yield_stress, basal_friction_coefficient)
     case ('Weertman')
       ! Weertman-type ("power law") sliding law
-      call calc_sliding_law_Weertman( mesh, geom, bed_roughness, u_a, v_a, basal_friction_coefficient)
+      call calc_sliding_law_Weertman( mesh, geom, bed_roughness, u_base_a, v_base_a, basal_friction_coefficient)
     case ('Coulomb')
       ! Coulomb-type sliding law
-      call calc_sliding_law_Coulomb( mesh, geom, bed_roughness, u_a, v_a, &
+      call calc_sliding_law_Coulomb( mesh, geom, bed_roughness, u_base_a, v_base_a, &
         effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('Budd')
       ! Regularised Coulomb-type sliding law
-      call calc_sliding_law_Budd( mesh, geom, bed_roughness, u_a, v_a, &
+      call calc_sliding_law_Budd( mesh, geom, bed_roughness, u_base_a, v_base_a, &
         effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('Tsai2015')
       ! Modified power-law relation according to Tsai et al. (2015)
-      call calc_sliding_law_Tsai2015( mesh, geom, bed_roughness, u_a, v_a, &
+      call calc_sliding_law_Tsai2015( mesh, geom, bed_roughness, u_base_a, v_base_a, &
         effective_pressure, basal_friction_coefficient)
     case ('Schoof2005')
       ! Modified power-law relation according to Schoof (2005)
-      call calc_sliding_law_Schoof2005( mesh, geom, bed_roughness, u_a, v_a, &
+      call calc_sliding_law_Schoof2005( mesh, geom, bed_roughness, u_base_a, v_base_a, &
         effective_pressure, basal_friction_coefficient)
     case ('Zoet-Iverson')
       ! Zoet-Iverson sliding law (Zoet & Iverson, 2020)
-      call calc_sliding_law_ZoetIverson( mesh, geom, bed_roughness, u_a, v_a, &
+      call calc_sliding_law_ZoetIverson( mesh, geom, bed_roughness, u_base_a, v_base_a, &
         effective_pressure, till_yield_stress, basal_friction_coefficient)
     end select
 

@@ -819,19 +819,15 @@ contains
     type(type_bed_roughness_model),           intent(in   ) :: bed_roughness
 
     ! Local variables:
-    character(len=*), parameter                      :: routine_name = 'calc_effective_basal_friction_coefficient'
-    integer                                          :: vi,ti
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: u_base_a
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: v_base_a
+    character(len=*), parameter :: routine_name = 'calc_effective_basal_friction_coefficient'
+    integer                     :: vi,ti
 
     ! Add routine to path
     call init_routine( routine_name)
 
     ! Calculate the basal friction coefficient beta_b for the current velocity solution
     ! This is where the sliding law is called!
-    call map_b_a_2D( self%mesh, self%u_base_b, u_base_a)
-    call map_b_a_2D( self%mesh, self%v_base_b, v_base_a)
-    call calc_basal_friction_coefficient( self%mesh, geom, bed_roughness, u_base_a, v_base_a, &
+    call calc_basal_friction_coefficient( self%mesh, geom, bed_roughness, self%u_base_b, self%v_base_b, &
       ice%effective_pressure, ice%till_yield_stress, ice%basal_friction_coefficient)
 
     ! Calculate beta_eff on the a-grid

@@ -62,37 +62,24 @@ contains
       call crash('unknown choice_sliding_law "' // trim( C%choice_sliding_law) // '"')
     case ('no_sliding')
       allocate(type_sliding_law_no_sliding :: sliding_law)
-      call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
-        u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('idealised')
       allocate(type_sliding_law_idealised :: sliding_law)
-      call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
-        u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('Weertman')
       allocate(type_sliding_law_Weertman :: sliding_law)
-      call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
-        u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('Coulomb')
       allocate(type_sliding_law_Coulomb :: sliding_law)
-      call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
-        u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('Budd')
       allocate(type_sliding_law_Budd :: sliding_law)
-      call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
-        u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('Tsai2015')
       allocate(type_sliding_law_Tsai2015 :: sliding_law)
-      call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
-        u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('Schoof2005')
       allocate(type_sliding_law_Schoof2005 :: sliding_law)
-      call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
-        u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     case ('Zoet-Iverson')
       allocate(type_sliding_law_Zoet_Iverson :: sliding_law)
-      call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
-        u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
     end select
+
+    call sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, &
+      u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
 
     ! Limit basal friction coefficient to improve stability
     basal_friction_coefficient = min( C%slid_beta_max, basal_friction_coefficient)
@@ -101,138 +88,5 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_basal_friction_coefficient
-
-! == Utilities
-! ============
-
-  subroutine apply_grounded_fractions_to_bed_roughness( mesh, geom, bed_roughness, bed_roughness_applied)
-    ! Scale bed roughness based on grounded area fractions
-
-    ! In/output variables:
-    type(type_mesh),                        intent(in   ) :: mesh
-    class(atype_ice_geometry_model_data),   intent(in   ) :: geom
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(in   ) :: bed_roughness
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(  out) :: bed_roughness_applied
-
-    ! Local variables:
-    character(len=1024), parameter:: routine_name = 'apply_grounded_fractions_to_bed_roughness'
-    integer                       :: vi
-    real(dp)                      :: weight_gr, exponent_hi, exponent_hs, exponent_gr
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    ! Check if this is actually wanted
-    if (.not. C%do_subgrid_friction_on_A_grid) then
-      bed_roughness_applied = bed_roughness
-      call finalise_routine( routine_name)
-      return
-    end if
-
-    do vi = mesh%vi1, mesh%vi2
-
-      ! Initialise grounded area fraction weight
-      weight_gr = 1._dp
-
-      ! Compute exponent for this vertex's weight based on ice thickness
-      exponent_hi = log10( max( 1._dp, geom%Hi( vi)))
-      ! Compute exponent for this vertex's weight based on surface gradients
-      exponent_hs = geom%Hs_slope( vi) / 0.005_dp
-      ! Compute final exponent for this vertex's weight
-      exponent_gr = max( 0._dp, exponent_hi - exponent_hs)
-
-      ! Compute a weight based on the grounded area fractions
-      if (geom%mask_gl_gr( vi)) then
-        weight_gr = geom%fraction_gr( vi)**exponent_gr
-
-      elseif (geom%mask_cf_gr( vi)) then
-        weight_gr = geom%fraction_gr( vi)**exponent_gr
-
-      elseif (geom%mask_gl_fl( vi)) then
-        weight_gr = geom%fraction_gr( vi)**exponent_gr
-
-      elseif (geom%mask_grounded_ice( vi)) then
-        weight_gr = 1._dp
-
-      elseif (geom%mask_floating_ice( vi)) then
-        weight_gr = 0._dp
-
-      elseif (geom%mask_icefree_ocean( vi)) then
-        weight_gr = 0._dp
-
-      end if
-
-      ! Just in case
-      weight_gr = min( 1._dp, max( 0._dp, weight_gr))
-
-      ! Compute till friction angle accounting for grounded area fractions
-      bed_roughness_applied( vi) = bed_roughness(vi) * weight_gr
-
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine apply_grounded_fractions_to_bed_roughness
-
-  subroutine extend_till_yield_stress_to_neighbours( mesh, geom, till_yield_stress)
-    ! Extend till yield stress over ice-free land neighbours
-
-    ! In/output variables:
-    type(type_mesh),                        intent(in   ) :: mesh
-    class(atype_ice_geometry_model_data),   intent(in   ) :: geom
-    real(dp), dimension(mesh%vi1:mesh%vi2), intent(inout) :: till_yield_stress
-
-    ! Local variables:
-    character(len=1024), parameter :: routine_name = 'extend_till_yield_stress_to_neighbours'
-    integer                        :: vi, ci, vc
-    real(dp)                       :: min_neighbour
-    logical,  dimension(mesh%nV)   :: mask_grounded_ice_tot
-    real(dp), dimension(mesh%nV)   :: till_yield_stress_tot
-    logical                        :: found_grounded_neighbour
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    ! Gather data from all processes
-    call gather_dist_shared_to_all( mesh%pai_V, geom%mask_grounded_ice, mask_grounded_ice_tot)
-    call gather_to_all( till_yield_stress, till_yield_stress_tot)
-
-    do vi = mesh%vi1, mesh%vi2
-
-      ! Skip if not ice-free land
-      if (.not. geom%mask_icefree_land( vi)) cycle
-
-      ! Initialise
-      found_grounded_neighbour = .false.
-
-      ! Initialise with default values and assume a till yield
-      ! stress equivalent to a column of ice of 1000 metres
-      ! with no hydrology and maximum bed roughness.
-      min_neighbour = 1000._dp * ice_density * grav
-
-      ! Check grounded neighbours
-      do ci = 1, mesh%nC( vi)
-        vc = mesh%C( vi, ci)
-        if (mask_grounded_ice_tot( vc)) then
-          min_neighbour = min( min_neighbour, till_yield_stress_tot( vc))
-          found_grounded_neighbour = .true.
-        end if
-      end do
-
-      if (found_grounded_neighbour) then
-        ! Use the minimum value among neighbours
-        till_yield_stress( vi) = min_neighbour
-      else
-        ! Use a default minimum value to avoid 0 friction
-        till_yield_stress( vi) = C%Hi_min * ice_density * grav
-      end if
-
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine extend_till_yield_stress_to_neighbours
 
 end module sliding_laws_main

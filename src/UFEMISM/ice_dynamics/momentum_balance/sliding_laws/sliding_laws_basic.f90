@@ -1,10 +1,12 @@
 module sliding_laws_basic
 
   use precisions, only: dp
-  use call_stack_and_comp_time_tracking, only: crash
+  use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
+  use crash_mod, only: crash
   use models_basic, only: atype_model
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use bed_roughness_model_types, only: type_bed_roughness_model
+  use model_configuration, only: C
 
   implicit none
 
@@ -17,6 +19,8 @@ module sliding_laws_basic
     contains
 
       procedure(calc_basal_friction_coefficient_ifc), deferred, public :: calc_basal_friction_coefficient
+
+      procedure, public :: apply_grounded_fractions_to_bed_roughness
 
       procedure, public                             :: get_model_name
       procedure(get_sliding_law_name_ifc), deferred :: get_sliding_law_name
@@ -50,6 +54,76 @@ module sliding_laws_basic
   end interface
 
 contains
+
+  subroutine apply_grounded_fractions_to_bed_roughness( self, geom, bed_roughness, bed_roughness_applied)
+    ! Scale the bed roughness with the grounded fractions
+
+    ! In/output variables:
+    class(atype_sliding_law),                         intent(in   ) :: self
+    class(atype_ice_geometry_model_data),             intent(in   ) :: geom
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: bed_roughness
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: bed_roughness_applied
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'apply_grounded_fractions_to_bed_roughness'
+    integer                     :: vi
+    real(dp)                    :: weight_gr, exponent_hi, exponent_hs, exponent_gr
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    ! Check if this is actually wanted
+    if (.not. C%do_subgrid_friction_on_A_grid) then
+      bed_roughness_applied( self%mesh%vi1:self%mesh%vi2) = bed_roughness( self%mesh%vi1:self%mesh%vi2)
+      call finalise_routine( routine_name)
+      return
+    end if
+
+    do vi = self%mesh%vi1, self%mesh%vi2
+
+      ! Initialise grounded area fraction weight
+      weight_gr = 1._dp
+
+      ! Compute exponent for this vertex's weight based on ice thickness
+      exponent_hi = log10( max( 1._dp, geom%Hi( vi)))
+      ! Compute exponent for this vertex's weight based on surface gradients
+      exponent_hs = geom%Hs_slope( vi) / 0.005_dp
+      ! Compute final exponent for this vertex's weight
+      exponent_gr = max( 0._dp, exponent_hi - exponent_hs)
+
+      ! Compute a weight based on the grounded area fractions
+      if (geom%mask_gl_gr( vi)) then
+        weight_gr = geom%fraction_gr( vi)**exponent_gr
+
+      elseif (geom%mask_cf_gr( vi)) then
+        weight_gr = geom%fraction_gr( vi)**exponent_gr
+
+      elseif (geom%mask_gl_fl( vi)) then
+        weight_gr = geom%fraction_gr( vi)**exponent_gr
+
+      elseif (geom%mask_grounded_ice( vi)) then
+        weight_gr = 1._dp
+
+      elseif (geom%mask_floating_ice( vi)) then
+        weight_gr = 0._dp
+
+      elseif (geom%mask_icefree_ocean( vi)) then
+        weight_gr = 0._dp
+
+      end if
+
+      ! Just in case
+      weight_gr = min( 1._dp, max( 0._dp, weight_gr))
+
+      ! Compute till friction angle accounting for grounded area fractions
+      bed_roughness_applied( vi) = bed_roughness(vi) * weight_gr
+
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine apply_grounded_fractions_to_bed_roughness
 
   function get_model_name( self) result( model_name)
     class(atype_sliding_law), intent(in) :: self

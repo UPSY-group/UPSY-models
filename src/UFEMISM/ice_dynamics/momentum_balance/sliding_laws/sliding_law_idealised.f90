@@ -23,9 +23,9 @@ module sliding_law_idealised
       procedure, public :: get_sliding_law_name
       procedure, public :: calc_basal_friction_coefficient
 
-      procedure, private :: calc_sliding_law_idealised_SSA_icestream
-      procedure, private :: calc_sliding_law_idealised_ISMIP_HOM_C
-      procedure, private :: calc_sliding_law_idealised_ISMIP_HOM_D
+      procedure, private :: calc_basal_friction_coefficient_idealised_SSA_icestream
+      procedure, private :: calc_basal_friction_coefficient_idealised_ISMIP_HOM_C
+      procedure, private :: calc_basal_friction_coefficient_idealised_ISMIP_HOM_D
 
   end type type_sliding_law_idealised
 
@@ -45,7 +45,7 @@ contains
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: basal_friction_coefficient
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_basal_friction_coefficient'
+    character(len=*), parameter :: routine_name = 'calc_basal_friction_coefficient_idealised'
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -55,14 +55,14 @@ contains
     case default
       call crash('unknown choice_idealised_sliding_law "' // trim( C%choice_idealised_sliding_law) // '"')
     case ('SSA_icestream')
-      call self%calc_sliding_law_idealised_SSA_icestream( u_base_a, v_base_a, &
+      call self%calc_basal_friction_coefficient_idealised_SSA_icestream( u_base_a, v_base_a, &
         till_yield_stress, basal_friction_coefficient)
     case ('ISMIP-HOM_C')
       till_yield_stress( self%mesh%vi1:self%mesh%vi2) = NaN
-      call self%calc_sliding_law_idealised_ISMIP_HOM_C( basal_friction_coefficient)
+      call self%calc_basal_friction_coefficient_idealised_ISMIP_HOM_C( basal_friction_coefficient)
     case ('ISMIP-HOM_D')
       till_yield_stress( self%mesh%vi1:self%mesh%vi2) = NaN
-      call self%calc_sliding_law_idealised_ISMIP_HOM_D( basal_friction_coefficient)
+      call self%calc_basal_friction_coefficient_idealised_ISMIP_HOM_D( basal_friction_coefficient)
     case ('ISMIP-HOM_E')
       call crash('ISMIP-HOM experiment E is not implemented in UFEMISM')
     case ('ISMIP-HOM_F')
@@ -80,7 +80,7 @@ contains
     sliding_law_name = 'idealised'
   end function get_sliding_law_name
 
-  subroutine calc_sliding_law_idealised_SSA_icestream( self, u_base_a, v_base_a, &
+  subroutine calc_basal_friction_coefficient_idealised_SSA_icestream( self, u_base_a, v_base_a, &
     till_yield_stress, basal_friction_coefficient)
 
     ! In/output variables:
@@ -91,7 +91,7 @@ contains
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: basal_friction_coefficient
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_sliding_law_idealised_SSA_icestream'
+    character(len=*), parameter :: routine_name = 'calc_basal_friction_coefficient_idealised_SSA_icestream'
     integer                     :: vi
     real(dp)                    :: y, u, uabs
 
@@ -121,16 +121,16 @@ contains
     ! Finalise routine path
     call finalise_routine( routine_name)
 
-  end subroutine calc_sliding_law_idealised_SSA_icestream
+  end subroutine calc_basal_friction_coefficient_idealised_SSA_icestream
 
-  subroutine calc_sliding_law_idealised_ISMIP_HOM_C( self, basal_friction_coefficient)
+  subroutine calc_basal_friction_coefficient_idealised_ISMIP_HOM_C( self, basal_friction_coefficient)
 
     ! In/output variables:
     class(type_sliding_law_idealised),                intent(in   ) :: self
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: basal_friction_coefficient
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_sliding_law_idealised_ISMIP_HOM_C'
+    character(len=*), parameter :: routine_name = 'calc_basal_friction_coefficient_idealised_ISMIP_HOM_C'
     integer                     :: vi
     real(dp)                    :: x,y
 
@@ -148,16 +148,16 @@ contains
     ! Finalise routine path
     call finalise_routine( routine_name)
 
-  end subroutine calc_sliding_law_idealised_ISMIP_HOM_C
+  end subroutine calc_basal_friction_coefficient_idealised_ISMIP_HOM_C
 
-  subroutine calc_sliding_law_idealised_ISMIP_HOM_D( self, basal_friction_coefficient)
+  subroutine calc_basal_friction_coefficient_idealised_ISMIP_HOM_D( self, basal_friction_coefficient)
 
     ! In/output variables:
     class(type_sliding_law_idealised),                intent(in   ) :: self
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: basal_friction_coefficient
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_sliding_law_idealised_ISMIP_HOM_D'
+    character(len=*), parameter :: routine_name = 'calc_basal_friction_coefficient_idealised_ISMIP_HOM_D'
     integer                     :: vi
     real(dp)                    :: x
 
@@ -173,6 +173,6 @@ contains
     ! Finalise routine path
     call finalise_routine( routine_name)
 
-  end subroutine calc_sliding_law_idealised_ISMIP_HOM_D
+  end subroutine calc_basal_friction_coefficient_idealised_ISMIP_HOM_D
 
 end module sliding_law_idealised

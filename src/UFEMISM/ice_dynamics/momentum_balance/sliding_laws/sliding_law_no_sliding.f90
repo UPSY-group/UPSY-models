@@ -38,7 +38,7 @@ contains
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: basal_friction_coefficient
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_basal_friction_coefficient'
+    character(len=*), parameter :: routine_name = 'calc_basal_friction_coefficient_no_sliding'
 
     ! Add routine to path
     call init_routine( routine_name)

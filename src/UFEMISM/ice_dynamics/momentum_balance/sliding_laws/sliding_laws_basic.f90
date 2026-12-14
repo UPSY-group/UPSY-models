@@ -3,7 +3,6 @@ module sliding_laws_basic
   use precisions, only: dp
   use call_stack_and_comp_time_tracking, only: crash
   use models_basic, only: atype_model
-  use mesh_basic, only: type_mesh
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use bed_roughness_model_types, only: type_bed_roughness_model
 
@@ -26,11 +25,10 @@ module sliding_laws_basic
 
   abstract interface
 
-    subroutine calc_basal_friction_coefficient_ifc( self, mesh, geom, bed_roughness, &
+    subroutine calc_basal_friction_coefficient_ifc( self, geom, bed_roughness, &
       u_base_b, v_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
-      import atype_sliding_law, type_mesh, atype_ice_geometry_model_data, type_bed_roughness_model, dp
+      import atype_sliding_law, atype_ice_geometry_model_data, type_bed_roughness_model, dp
       class(atype_sliding_law),               intent(inout) :: self
-      type(type_mesh),                        intent(in   ) :: mesh
       class(atype_ice_geometry_model_data),   intent(in   ) :: geom
       type(type_bed_roughness_model),         intent(in   ) :: bed_roughness
       real(dp), dimension(mesh%ti1:mesh%ti2), intent(in   ) :: u_base_b

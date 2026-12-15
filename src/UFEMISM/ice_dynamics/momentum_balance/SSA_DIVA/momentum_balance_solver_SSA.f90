@@ -15,7 +15,6 @@ module momentum_balance_solver_SSA
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use ice_velocity_model_basic, only: atype_ice_velocity_model
   use netcdf_io_main
-  use sliding_laws, only: calc_basal_friction_coefficient
   use mesh_disc_apply_operators, only: ddx_a_b_2D, ddy_a_b_2D, map_a_b_2D, ddx_b_a_2D, ddy_b_a_2D, map_b_a_2D
   use constitutive_equation, only: calc_ice_rheology_Glen, calc_effective_viscosity_Glen_2D
   use mesh_zeta, only: vertical_average
@@ -534,19 +533,15 @@ contains
     type(type_bed_roughness_model),          intent(in   ) :: bed_roughness
 
     ! Local variables:
-    character(len=*), parameter                      :: routine_name = 'calc_applied_basal_friction_coefficient'
-    integer                                          :: ti
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: u_vav_a
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: v_vav_a
+    character(len=*), parameter :: routine_name = 'calc_applied_basal_friction_coefficient'
+    integer                     :: ti
 
     ! Add routine to path
     call init_routine( routine_name)
 
     ! Calculate the basal friction coefficient for the current velocity solution
     ! This is where the sliding law is called!
-    call map_b_a_2D( self%mesh, self%u_vav_b, u_vav_a)
-    call map_b_a_2D( self%mesh, self%v_vav_b, v_vav_a)
-    call calc_basal_friction_coefficient( self%mesh, geom, bed_roughness, u_vav_a, v_vav_a, &
+    call self%sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, self%u_vav_b, self%v_vav_b, &
       ice%effective_pressure, ice%till_yield_stress, ice%basal_friction_coefficient)
 
     ! Map the basal friction coefficient to the b-grid

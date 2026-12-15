@@ -160,8 +160,7 @@ row/column ordering) - a drop-in replacement. Internals:
    `MatDiagonalScale` + `MatScale` + `MatAXPY`, using `self%N_b` / `dN_dx_b` /
    `dN_dy_b` and `u_ii_term` (beta_b or beta_eff) as the diagonal fields
    (`vec_double2petsc`). The `-beta_b` diagonal term is added via
-   `MatDiagonalSet(..., ADD_VALUES)`. Supports both
-   `C%do_include_SSADIVA_crossterms` branches (full and "sans"). Returns the
+   `MatDiagonalSet(..., ADD_VALUES)`. Returns the
    four resulting `nTri x nTri` blocks as native PETSc `Mat`s (caller destroys
    them) - shared by the CSR assembler below and the fully-native pipeline
    further down this file.
@@ -582,7 +581,6 @@ confirmed). Full 1/2/4-rank sweep passing, `SNESConvergedReason=3` throughout.
 - **Reuse the existing assembly.** The per-row assembly in
   [`solve_linearised_SSA_DIVA_infinite_slab.f90`](src/UFEMISM/ice_dynamics/momentum_balance/SSA_DIVA/solve_linearised_SSA_DIVA_infinite_slab.f90)
   (`calc_SSA_DIVA_stiffness_matrix_row_free`,
-  `calc_SSA_DIVA_sans_stiffness_matrix_row_free`,
   `calc_SSA_DIVA_stiffness_matrix_row_BC`) is factored so both the legacy
   `solve_SSA_DIVA_linearised` and the new residual/Jacobian callbacks build the
   identical `A_CSR` / `bb`.
@@ -630,7 +628,7 @@ residual for those rows automatically — `F_i = (A u - b)_i` already encodes
 
    It holds the body of `solve_SSA_DIVA_linearised` from "Initialise the
    stiffness matrix" through `call A_CSR%finalise()` (the `do row_tiuv` loop
-   and its BC / free / sans branches), and also returns `uv_buv` — the current
+   and its BC / free branches), and also returns `uv_buv` — the current
    `[u_vav_b, v_vav_b]` packed into the `2*nTri` vector layout, i.e. the SNES
    initial guess. `A_CSR` / `bb` / `uv_buv` are `allocatable, intent(inout)` and
    are allocated inside. `solve_SSA_DIVA_linearised` is now `gather prev` →
@@ -853,8 +851,6 @@ existing `snes_set_jacobian` one, and make the callbacks `bind(C)` with
 - `SNESKSPSetUseEW` — inexact Newton; biggest expected KSP-work saving.
 - Line-search type: default `bt` (cubic backtracking); try `l2` / `cp` if it
   stalls.
-- `do_include_SSADIVA_crossterms` — the `sans` assembly (divide through by `N`)
-  is better conditioned; still valid as a residual.
 - Inner KSP tolerance floor — with EW on, `stress_balance_PETSc_rtol` becomes
   the loosest allowed, not the target.
 - Non-dimensional scaling of `F`: if `snes_rtol` behaves oddly, row-scale the

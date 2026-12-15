@@ -1204,13 +1204,7 @@ contains
       else
         ! No boundary conditions apply; solve the DIVA
 
-        if (C%do_include_SSADIVA_crossterms) then
-          ! Calculate matrix coefficients for the full DIVA
-          call self%DIVA%calc_SSA_DIVA_stiffness_matrix_row_free( self%DIVA%beta_eff_b, A_DIVA, b_DIVA, row_tiuv)
-        else
-          ! Calculate matrix coefficients for the DIVA sans the gradients of the effective viscosity (the "cross-terms")
-          call self%DIVA%calc_SSA_DIVA_sans_stiffness_matrix_row_free( self%DIVA%beta_eff_b, A_DIVA, b_DIVA, row_tiuv)
-        end if
+        call self%DIVA%calc_SSA_DIVA_stiffness_matrix_row_free( self%DIVA%beta_eff_b, A_DIVA, b_DIVA, row_tiuv)
 
       end if
 

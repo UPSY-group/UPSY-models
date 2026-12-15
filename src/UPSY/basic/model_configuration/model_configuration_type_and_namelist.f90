@@ -276,7 +276,6 @@ module model_configuration_type_and_namelist
     ! General
     character(len=1024) :: choice_stress_balance_approximation_config   = 'DIVA'                           ! Choice of stress balance approximation: "none" (= no flow, though geometry can still change due to mass balance), "SIA", "SSA", "SIA/SSA", "DIVA", "BPA", "SSA_FD_SNES" (finite-difference SSA solved with PetscSNES)
     character(len=1024) :: choice_hybrid_SIASSA_scheme_config           = 'add'                            ! Choice of scheme for combining SIA and SSA velocities in the hybrid approach
-    logical             :: do_include_SSADIVA_crossterms_config         = .true.                           ! Whether or not to include the gradients of the effective viscosity (the "cross-terms") in the solution of the SSA/DIVA
 
     ! Hybrid DIVA/BPA
     character(len=1024) :: choice_hybrid_DIVA_BPA_mask_NAM_config       = ''                               ! How to determine where to solve the DIVA and where the BPA in the hybrid DIVA/BPA for North America
@@ -1570,7 +1569,6 @@ module model_configuration_type_and_namelist
     ! General
     character(len=1024) :: choice_stress_balance_approximation
     character(len=1024) :: choice_hybrid_SIASSA_scheme
-    logical             :: do_include_SSADIVA_crossterms
 
     ! Hybrid DIVA/BPA
     character(len=1024) :: choice_hybrid_DIVA_BPA_mask_NAM
@@ -2796,7 +2794,6 @@ contains
       zeta_irregular_log_R_config                                 , &
       choice_stress_balance_approximation_config                  , &
       choice_hybrid_SIASSA_scheme_config                          , &
-      do_include_SSADIVA_crossterms_config                        , &
       choice_hybrid_DIVA_BPA_mask_NAM_config                      , &
       choice_hybrid_DIVA_BPA_mask_EAS_config                      , &
       choice_hybrid_DIVA_BPA_mask_GRL_config                      , &
@@ -3778,7 +3775,6 @@ contains
     ! General
     C%choice_stress_balance_approximation                    = choice_stress_balance_approximation_config
     C%choice_hybrid_SIASSA_scheme                            = choice_hybrid_SIASSA_scheme_config
-    C%do_include_SSADIVA_crossterms                          = do_include_SSADIVA_crossterms_config
 
     ! Hybrid DIVA/BPA
     C%choice_hybrid_DIVA_BPA_mask_NAM                        = choice_hybrid_DIVA_BPA_mask_NAM_config

@@ -347,7 +347,7 @@ contains
     !< Build the four nTri x nTri blocks of the linearised SSA/DIVA stiffness matrix
     !< (free/interior rows only - no boundary conditions), as native PETSc matrices
     !< (caller owns and must MatDestroy them). See the submodule header and
-    !< calc_SSA_DIVA_stiffness_matrix_row_free / calc_SSA_DIVA_sans_stiffness_matrix_row_free
+    !< calc_SSA_DIVA_stiffness_matrix_row_free
     !< for the coefficient formulas this reproduces. Shared by
     !< assemble_SSA_DIVA_linearised_matrix_eq_petsc_block (converts the blocks to CSR
     !< and re-interleaves) and the fully-native SSA_FD_SNES assembly (uses the blocks
@@ -376,66 +376,38 @@ contains
     call mat_CSR2petsc( self%mesh%M2_ddx_b_b,    Dx)
     call mat_CSR2petsc( self%mesh%M2_ddy_b_b,    Dy)
 
-    if (C%do_include_SSADIVA_crossterms) then
+    call vec_double2petsc( self%N_b,     N_vec)
+    call vec_double2petsc( self%dN_dx_b, Nx_vec)
+    call vec_double2petsc( self%dN_dy_b, Ny_vec)
 
-      call vec_double2petsc( self%N_b,     N_vec)
-      call vec_double2petsc( self%dN_dx_b, Nx_vec)
-      call vec_double2petsc( self%dN_dy_b, Ny_vec)
+    !   4 N d2u/dx2  + 4 dN/dx du/dx + N d2u/dy2 + dN/dy du/dy - beta_b u + ...
+    !   3 N d2v/dxdy + 2 dN/dx dv/dy +             dN/dy dv/dx = -tau_dx
+    call combine_diag_scaled( D2x,  N_vec,  4._dp, Auu)
+    call add_diag_scaled(     Auu,  Dx,     Nx_vec, 4._dp)
+    call add_diag_scaled(     Auu,  D2y,    N_vec,  1._dp)
+    call add_diag_scaled(     Auu,  Dy,     Ny_vec, 1._dp)
 
-      !   4 N d2u/dx2  + 4 dN/dx du/dx + N d2u/dy2 + dN/dy du/dy - beta_b u + ...
-      !   3 N d2v/dxdy + 2 dN/dx dv/dy +             dN/dy dv/dx = -tau_dx
-      call combine_diag_scaled( D2x,  N_vec,  4._dp, Auu)
-      call add_diag_scaled(     Auu,  Dx,     Nx_vec, 4._dp)
-      call add_diag_scaled(     Auu,  D2y,    N_vec,  1._dp)
-      call add_diag_scaled(     Auu,  Dy,     Ny_vec, 1._dp)
+    call combine_diag_scaled( D2xy, N_vec,  3._dp, Auv)
+    call add_diag_scaled(     Auv,  Dy,     Nx_vec, 2._dp)
+    call add_diag_scaled(     Auv,  Dx,     Ny_vec, 1._dp)
 
-      call combine_diag_scaled( D2xy, N_vec,  3._dp, Auv)
-      call add_diag_scaled(     Auv,  Dy,     Nx_vec, 2._dp)
-      call add_diag_scaled(     Auv,  Dx,     Ny_vec, 1._dp)
+    !   4 N d2v/dy2  + 4 dN/dy dv/dy + N d2v/dx2 + dN/dx dv/dx - beta_b v + ...
+    !   3 N d2u/dxdy + 2 dN/dy du/dx +             dN/dx du/dy = -tau_dy
+    call combine_diag_scaled( D2y,  N_vec,  4._dp, Avv)
+    call add_diag_scaled(     Avv,  Dy,     Ny_vec, 4._dp)
+    call add_diag_scaled(     Avv,  D2x,    N_vec,  1._dp)
+    call add_diag_scaled(     Avv,  Dx,     Nx_vec, 1._dp)
 
-      !   4 N d2v/dy2  + 4 dN/dy dv/dy + N d2v/dx2 + dN/dx dv/dx - beta_b v + ...
-      !   3 N d2u/dxdy + 2 dN/dy du/dx +             dN/dx du/dy = -tau_dy
-      call combine_diag_scaled( D2y,  N_vec,  4._dp, Avv)
-      call add_diag_scaled(     Avv,  Dy,     Ny_vec, 4._dp)
-      call add_diag_scaled(     Avv,  D2x,    N_vec,  1._dp)
-      call add_diag_scaled(     Avv,  Dx,     Nx_vec, 1._dp)
+    call combine_diag_scaled( D2xy, N_vec,  3._dp, Avu)
+    call add_diag_scaled(     Avu,  Dx,     Ny_vec, 2._dp)
+    call add_diag_scaled(     Avu,  Dy,     Nx_vec, 1._dp)
 
-      call combine_diag_scaled( D2xy, N_vec,  3._dp, Avu)
-      call add_diag_scaled(     Avu,  Dx,     Ny_vec, 2._dp)
-      call add_diag_scaled(     Avu,  Dy,     Nx_vec, 1._dp)
+    call VecDestroy( N_vec, ierr)
+    call VecDestroy( Nx_vec, ierr)
+    call VecDestroy( Ny_vec, ierr)
 
-      call VecDestroy( N_vec, ierr)
-      call VecDestroy( Nx_vec, ierr)
-      call VecDestroy( Ny_vec, ierr)
-
-      allocate( diag_term( self%mesh%ti1:self%mesh%ti2))
-      diag_term = -u_ii_term
-
-    else
-
-      !   4 d2u/dx2 + d2u/dy2 + 3 d2v/dxdy - beta_b u / N = -tau_dx / N
-      !   4 d2v/dy2 + d2v/dx2 + 3 d2u/dxdy - beta_b v / N = -tau_dy / N
-      block
-        real(dp), dimension(:), allocatable :: inv_N
-        allocate( inv_N( self%mesh%ti1:self%mesh%ti2))
-        inv_N = 1._dp / self%N_b
-        call vec_double2petsc( inv_N, N_vec)
-
-        call combine_diag_scaled( D2x,  N_vec, 4._dp, Auu)
-        call add_diag_scaled(     Auu,  D2y,   N_vec, 1._dp)
-        call combine_diag_scaled( D2xy, N_vec, 3._dp, Auv)
-
-        call combine_diag_scaled( D2y,  N_vec, 4._dp, Avv)
-        call add_diag_scaled(     Avv,  D2x,   N_vec, 1._dp)
-        call combine_diag_scaled( D2xy, N_vec, 3._dp, Avu)
-
-        call VecDestroy( N_vec, ierr)
-
-        allocate( diag_term( self%mesh%ti1:self%mesh%ti2))
-        diag_term = -u_ii_term * inv_N
-      end block
-
-    end if
+    allocate( diag_term( self%mesh%ti1:self%mesh%ti2))
+    diag_term = -u_ii_term
 
     ! Diagonal friction / beta_eff term: every triangle's own row already has a
     ! nonzero self-entry in the shared operators (the local stencil always

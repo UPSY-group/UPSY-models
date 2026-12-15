@@ -88,7 +88,6 @@ module momentum_balance_solver_SSADIVA
       procedure, public :: solve_SSA_DIVA_linearised
       procedure, public :: assemble_SSA_DIVA_linearised_matrix_eq
       procedure, public :: calc_SSA_DIVA_stiffness_matrix_row_free
-      procedure, public :: calc_SSA_DIVA_sans_stiffness_matrix_row_free
       procedure, public :: calc_SSA_DIVA_stiffness_matrix_row_BC
 
       ! The block builder underneath assemble_SSA_DIVA_linearised_matrix_eq_petsc_block,
@@ -133,14 +132,6 @@ module momentum_balance_solver_SSADIVA
       real(dp), dimension(A_CSR%i1:A_CSR%i2),             intent(inout) :: bb
       integer,                                            intent(in   ) :: row_tiuv
     end subroutine calc_SSA_DIVA_stiffness_matrix_row_free
-
-    module subroutine calc_SSA_DIVA_sans_stiffness_matrix_row_free( self, u_ii_term, A_CSR, bb, row_tiuv)
-      class(atype_momentum_balance_solver_SSADIVA), intent(in   ) :: self
-      real(dp), dimension(self%mesh%ti1:self%mesh%ti2),   intent(in   ) :: u_ii_term             ! Term to add to the diagonal; either the basal friction coefficient in the SSA, or beta_eff in the DIVA
-      type(type_CSR_matrix_dp),                           intent(inout) :: A_CSR
-      real(dp), dimension(A_CSR%i1:A_CSR%i2),             intent(inout) :: bb
-      integer,                                            intent(in   ) :: row_tiuv
-    end subroutine calc_SSA_DIVA_sans_stiffness_matrix_row_free
 
     module subroutine calc_SSA_DIVA_stiffness_matrix_row_BC( self, A_CSR, bb, row_tiuv, choice_BC_u, choice_BC_v)
       class(atype_momentum_balance_solver_SSADIVA), intent(in   ) :: self

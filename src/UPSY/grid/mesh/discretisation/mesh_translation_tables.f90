@@ -35,7 +35,6 @@ contains
     mesh%nnaksuv = mesh%nV   * (nz-1) * 2
 
     mesh%nnb     = mesh%nTri
-    mesh%nnbuv   = mesh%nTri          * 2
     mesh%nnbk    = mesh%nTri *  nz
     mesh%nnbkuv  = mesh%nTri *  nz    * 2
     mesh%nnbks   = mesh%nTri * (nz-1)
@@ -57,7 +56,6 @@ contains
     call allocate_dist_shared( mesh%n2viksuv, mesh%wn2viksuv, [1, mesh%nnaksuv], [1, 3])
 
     call allocate_dist_shared( mesh%n2ti    , mesh%wn2ti    , [1, mesh%nnb    ]        )
-    call allocate_dist_shared( mesh%n2tiuv  , mesh%wn2tiuv  , [1, mesh%nnbuv  ], [1, 2])
     call allocate_dist_shared( mesh%n2tik   , mesh%wn2tik   , [1, mesh%nnbk   ], [1, 2])
     call allocate_dist_shared( mesh%n2tikuv , mesh%wn2tikuv , [1, mesh%nnbkuv ], [1, 3])
     call allocate_dist_shared( mesh%n2tiks  , mesh%wn2tiks  , [1, mesh%nnbks  ], [1, 2])
@@ -78,7 +76,6 @@ contains
     call allocate_dist_shared( mesh%viksuv2n, mesh%wviksuv2n, [1, mesh%nV  ], [1, nz], [1, 2])
 
     call allocate_dist_shared( mesh%ti2n    , mesh%wti2n    , [1, mesh%nTri]                 )
-    call allocate_dist_shared( mesh%tiuv2n  , mesh%wtiuv2n  , [1, mesh%nTri],          [1, 2])
     call allocate_dist_shared( mesh%tik2n   , mesh%wtik2n   , [1, mesh%nTri], [1, nz]        )
     call allocate_dist_shared( mesh%tikuv2n , mesh%wtikuv2n , [1, mesh%nTri], [1, nz], [1, 2])
     call allocate_dist_shared( mesh%tiks2n  , mesh%wtiks2n  , [1, mesh%nTri], [1, nz]        )
@@ -187,18 +184,6 @@ contains
         n = n+1
         mesh%ti2n( ti) = n
         mesh%n2ti( n ) = ti
-      end do
-
-        ! == vector
-
-      n = 0
-      do ti = 1, mesh%nTri
-        do uv = 1, 2
-          n = n+1
-          mesh%tiuv2n( ti,uv) = n
-          mesh%n2tiuv( n,1) = ti
-          mesh%n2tiuv( n,2) = uv
-        end do
       end do
 
       ! == 3-D regular

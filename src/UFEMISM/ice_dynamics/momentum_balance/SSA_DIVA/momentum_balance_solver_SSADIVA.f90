@@ -16,10 +16,9 @@ module momentum_balance_solver_SSADIVA
   use mpi_f08, only: MPI_COMM_WORLD, MPI_ALLREDUCE, MPI_DOUBLE_PRECISION, MPI_IN_PLACE, MPI_SUM
   use parameters, only: ice_density, grav
   use checksum_mod, only: checksum
-  use CSR_matrix_mod, only: type_CSR_matrix_dp
   use mpi_distributed_memory, only: gather_to_all
   use mpi_distributed_shared_memory, only: gather_dist_shared_to_all
-  use petsc_basic, only: solve_matrix_equation_CSR_PETSc
+  use petsc_basic, only: solve_matrix_equation_PETSc
   use petsc, only: tMat, INSERT_VALUES, MAT_FINAL_ASSEMBLY, MAT_NEW_NONZERO_ALLOCATION_ERR, &
     MATAIJ, PETSC_COMM_WORLD, PETSC_FALSE, MatSetSizes, MatCreate, MatSetType, &
     MatSetUp, MatSetOption, MatSetValues, MatAssemblyBegin, MatAssemblyEnd
@@ -64,15 +63,6 @@ module momentum_balance_solver_SSADIVA
       ! Restart file
       character(len=256)                  :: restart_filename
 
-      ! Native (non-interleaved) row/column numbering: for triangle ti, its u- and
-      ! v-component rows/columns in every PETSc object this solver builds (residual,
-      ! Jacobian, solution vector). Per rank, contiguous own-u-block-then-own-v-block
-      ! (matches what vec_double2petsc/mat_CSR2petsc produce from a local array sized
-      ! 2*nTri_loc with u then v) - not the old tiuv2n per-triangle interleaving.
-      ! 0-based (PETSc convention); replicated in full on every rank; rebuilt once per
-      ! solve alongside the _tot gathers above. See compute_native_row_mapping.
-      integer, dimension(:), allocatable :: final_row_u_tot, final_row_v_tot
-
     contains
 
       procedure, public :: allocate_shared_SSA_DIVA_variables
@@ -85,17 +75,22 @@ module momentum_balance_solver_SSADIVA
       procedure, public :: apply_velocity_limits
       procedure, public :: calc_L2_norm_uv
 
-      procedure, public :: solve_SSA_DIVA_linearised
-      procedure, public :: assemble_SSA_DIVA_linearised_matrix_eq
-      procedure, public :: calc_SSA_DIVA_stiffness_matrix_row_free
-      procedure, public :: calc_SSA_DIVA_stiffness_matrix_row_BC
+      ! Translation between (triangle ti, velocity component uv) and the row/column
+      ! index n in the stiffness matrix and the load/solution vectors of the
+      ! linearised SSA/DIVA (interleaved per triangle; 1-based)
+      procedure, public, nopass :: tiuv2n
+      procedure, public, nopass :: n2ti
+      procedure, public, nopass :: n2uv
 
-      ! Fully-native (no CSR, no tiuv2n) PETSc block-matrix assembly, used by the
-      ! SSA_FD_SNES solver - see solve_linearised_SSA_DIVA_petsc_block.f90 and
-      ! momentum_balance_solver_SSA_FD_SNES.f90.
-      procedure, public, nopass :: compute_native_row_mapping
-      procedure, public  :: assemble_SSA_FD_SNES_stiffness_matrix_petsc_native
+      ! Linearised SSA/DIVA: PETSc block-matrix assembly and solve. The stiffness
+      ! matrix and the load/solution vectors use the interleaved row/column
+      ! numbering of tiuv2n, which MatCreateNest produces from the four u/v blocks
+      ! via strided index sets - see solve_linearised_SSA_DIVA_petsc_block.f90.
+      procedure, public  :: solve_SSA_DIVA_linearised
+      procedure, public  :: assemble_SSA_DIVA_linearised_matrix_eq
+      procedure, public  :: combine_uv_blocks_interleaved
       procedure, private :: build_SSA_DIVA_stiffness_blocks_petsc
+      procedure, private :: insert_SSA_DIVA_BC_rows
 
   end type atype_momentum_balance_solver_SSADIVA
 
@@ -112,61 +107,22 @@ module momentum_balance_solver_SSADIVA
     end subroutine solve_SSA_DIVA_linearised
 
     module subroutine assemble_SSA_DIVA_linearised_matrix_eq( self, u_ii_term, &
-      BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, &
-      A_CSR, bb, uv_buv)
+      BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, A, bb, uv_buv)
       class(atype_momentum_balance_solver_SSADIVA),     intent(in   ) :: self
       real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: u_ii_term             ! Term to add to the diagonal; either the basal friction coefficient in the SSA, or beta_eff in the DIVA
       integer,  dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_mask_b      ! Mask of triangles where velocity is prescribed
       real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_u_b         ! Prescribed velocities in the x-direction
       real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_v_b         ! Prescribed velocities in the y-direction
-      type(type_CSR_matrix_dp),                         intent(inout) :: A_CSR
-      real(dp), dimension(:), allocatable,              intent(inout) :: bb
-      real(dp), dimension(:), allocatable,              intent(inout) :: uv_buv
-
+      type(tMat),                                       intent(  out) :: A                     ! Stiffness matrix (rows/columns numbered with tiuv2n)
+      real(dp), dimension(:), allocatable,              intent(inout) :: bb                    ! Load vector,      indexed with tiuv2n
+      real(dp), dimension(:), allocatable,              intent(inout) :: uv_buv                ! Current velocity, indexed with tiuv2n
     end subroutine assemble_SSA_DIVA_linearised_matrix_eq
 
-    module subroutine calc_SSA_DIVA_stiffness_matrix_row_free( self, u_ii_term, A_CSR, bb, row_tiuv)
-      class(atype_momentum_balance_solver_SSADIVA), intent(in   ) :: self
-      real(dp), dimension(self%mesh%ti1:self%mesh%ti2),   intent(in   ) :: u_ii_term             ! Term to add to the diagonal; either the basal friction coefficient in the SSA, or beta_eff in the DIVA
-      type(type_CSR_matrix_dp),                           intent(inout) :: A_CSR
-      real(dp), dimension(A_CSR%i1:A_CSR%i2),             intent(inout) :: bb
-      integer,                                            intent(in   ) :: row_tiuv
-    end subroutine calc_SSA_DIVA_stiffness_matrix_row_free
-
-    module subroutine calc_SSA_DIVA_stiffness_matrix_row_BC( self, A_CSR, bb, row_tiuv, choice_BC_u, choice_BC_v)
-      class(atype_momentum_balance_solver_SSADIVA), intent(in   ) :: self
-      type(type_CSR_matrix_dp),                           intent(inout) :: A_CSR
-      real(dp), dimension(A_CSR%i1:A_CSR%i2),             intent(inout) :: bb
-      integer,                                            intent(in   ) :: row_tiuv
-      character(len=*),                                   intent(in   ) :: choice_BC_u, choice_BC_v
-    end subroutine calc_SSA_DIVA_stiffness_matrix_row_BC
-
-    module subroutine compute_native_row_mapping( nTri, nTri_loc, final_row_u_tot, final_row_v_tot)
-      integer,                            intent(in   ) :: nTri, nTri_loc
-      integer, dimension(:), allocatable, intent(  out) :: final_row_u_tot, final_row_v_tot
-    end subroutine compute_native_row_mapping
-
-    module subroutine assemble_SSA_FD_SNES_stiffness_matrix_petsc_native( self, u_ii_term, &
-      BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, A, bb, uv_buv)
+    module subroutine combine_uv_blocks_interleaved( self, Auu, Auv, Avu, Avv, A)
       class(atype_momentum_balance_solver_SSADIVA),     intent(in   ) :: self
-      real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: u_ii_term
-      integer,  dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_mask_b
-      real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_u_b
-      real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_v_b
+      type(tMat),                                       intent(in   ) :: Auu, Auv, Avu, Avv
       type(tMat),                                       intent(  out) :: A
-      real(dp), dimension(:), allocatable,              intent(inout) :: bb
-      real(dp), dimension(:), allocatable,              intent(inout) :: uv_buv
-    end subroutine assemble_SSA_FD_SNES_stiffness_matrix_petsc_native
-
-    module subroutine assemble_SSA_FD_SNES_BC_rows_CSR( self, BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, &
-      A_BC_CSR, bb_BC)
-      class(atype_momentum_balance_solver_SSADIVA),     intent(in   ) :: self
-      integer,  dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_mask_b
-      real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_u_b
-      real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_v_b
-      type(type_CSR_matrix_dp),                         intent(  out) :: A_BC_CSR
-      real(dp), dimension(:), allocatable,              intent(  out) :: bb_BC
-    end subroutine assemble_SSA_FD_SNES_BC_rows_CSR
+    end subroutine combine_uv_blocks_interleaved
 
     module subroutine build_SSA_DIVA_stiffness_blocks_petsc( self, u_ii_term, Auu, Auv, Avu, Avv)
       class(atype_momentum_balance_solver_SSADIVA),     intent(in   ) :: self
@@ -174,9 +130,43 @@ module momentum_balance_solver_SSADIVA
       type(tMat),                                       intent(  out) :: Auu, Auv, Avu, Avv
     end subroutine build_SSA_DIVA_stiffness_blocks_petsc
 
+    module subroutine insert_SSA_DIVA_BC_rows( self, BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, Auu, Avv, bb)
+      class(atype_momentum_balance_solver_SSADIVA),     intent(in   ) :: self
+      integer,  dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_mask_b
+      real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_u_b
+      real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_v_b
+      type(tMat),                                       intent(inout) :: Auu, Avv
+      real(dp), dimension(:), allocatable,              intent(inout) :: bb                    ! Load vector, indexed with tiuv2n
+    end subroutine insert_SSA_DIVA_BC_rows
+
   end interface
 
 contains
+
+  ! == Translation between (triangle, velocity component) and matrix row/column index
+
+  elemental function tiuv2n( ti, uv) result( n)
+    !< Row/column index n (1-based) of velocity component uv (1 = u, 2 = v) of
+    !< triangle ti in the linearised SSA/DIVA: u and v are interleaved per triangle
+    integer, intent(in) :: ti, uv
+    integer             :: n
+    n = 2*ti - 2 + uv
+  end function tiuv2n
+
+  elemental function n2ti( n) result( ti)
+    !< Triangle ti of row/column index n (1-based) in the linearised SSA/DIVA
+    integer, intent(in) :: n
+    integer             :: ti
+    ti = (n + 1) / 2
+  end function n2ti
+
+  elemental function n2uv( n) result( uv)
+    !< Velocity component uv (1 = u, 2 = v) of row/column index n (1-based) in the
+    !< linearised SSA/DIVA
+    integer, intent(in) :: n
+    integer             :: uv
+    uv = 2 - mod( n, 2)
+  end function n2uv
 
   subroutine allocate_shared_SSA_DIVA_variables( self)
 

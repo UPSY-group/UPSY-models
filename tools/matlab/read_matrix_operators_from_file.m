@@ -20,14 +20,12 @@ mesh.viks2n   = ncread( filename, 'mesh_translation_tables/viks2n');
 mesh.viksuv2n = ncread( filename, 'mesh_translation_tables/viksuv2n');
 
 mesh.n2ti     = ncread( filename, 'mesh_translation_tables/n2ti');
-mesh.n2tiuv   = ncread( filename, 'mesh_translation_tables/n2tiuv');
-mesh.n2tik    = ncread( filename, 'mesh_translation_tables/n2ti');
-mesh.n2tikuv  = ncread( filename, 'mesh_translation_tables/n2tiuv');
-mesh.n2tiks   = ncread( filename, 'mesh_translation_tables/n2ti');
-mesh.n2tiksuv = ncread( filename, 'mesh_translation_tables/n2tiuv');
+mesh.n2tik    = ncread( filename, 'mesh_translation_tables/n2tik');
+mesh.n2tikuv  = ncread( filename, 'mesh_translation_tables/n2tikuv');
+mesh.n2tiks   = ncread( filename, 'mesh_translation_tables/n2tiks');
+mesh.n2tiksuv = ncread( filename, 'mesh_translation_tables/n2tiksuv');
 
 mesh.ti2n     = ncread( filename, 'mesh_translation_tables/ti2n');
-mesh.tiuv2n   = ncread( filename, 'mesh_translation_tables/tiuv2n');
 mesh.tik2n    = ncread( filename, 'mesh_translation_tables/tik2n');
 mesh.tikuv2n  = ncread( filename, 'mesh_translation_tables/tikuv2n');
 mesh.tiks2n   = ncread( filename, 'mesh_translation_tables/tiks2n');
@@ -49,16 +47,16 @@ mesh.eiksuv2n = ncread( filename, 'mesh_translation_tables/eiksuv2n');
 
 % Create sparse matrices
 
-% b-bu
+% b-bu (u and v of triangle ti are interleaved: rows 2*ti-1 and 2*ti)
 jj = int32((1:mesh.nTri)');
-ii = mesh.tiuv2n( jj,1);
+ii = 2*jj-1;
 vv = double(jj*0) + 1;
 mesh.M_b_bu = sparse( ii,jj,vv,mesh.nTri*2,mesh.nTri);
 mesh.M_bu_b = mesh.M_b_bu';
 
 % b-bv
 jj = int32((1:mesh.nTri)');
-ii = mesh.tiuv2n( jj,2);
+ii = 2*jj;
 vv = double(jj*0) + 1;
 mesh.M_b_bv = sparse( ii,jj,vv,mesh.nTri*2,mesh.nTri);
 mesh.M_bv_b = mesh.M_b_bv';

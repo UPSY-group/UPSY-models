@@ -9,7 +9,8 @@ module momentum_balance_solver_hybrid_DIVA_BPA
   use call_stack_and_comp_time_tracking, only: warning, crash, init_routine, finalise_routine
   use model_configuration, only: C
   use parameters
-  use petsc_basic, only: solve_matrix_equation_CSR_PETSc
+  use petsc_basic, only: solve_matrix_equation_CSR_PETSc, mat_petsc2CSR
+  use petsc, only: tMat, MatZeroRows, MatDestroy, PETSC_NULL_VEC
   use mesh_basic, only: type_mesh
   use graph_types, only: type_graph_pair
   use ice_model_data, only: atype_ice_model_data
@@ -828,7 +829,7 @@ contains
           ! Copy the corresponding row from the DIVA stiffness matrix
 
           ! This triangle and vertically averaged velocity component correspond to this row in the DIVA matrix
-          row_tiuv = self%mesh%tiuv2n( ti,uv)
+          row_tiuv = self%DIVA%tiuv2n( ti,uv)
 
           ! This row in the DIVA matrix contains these columns
           kk1 = A_DIVA%ptr( row_tiuv)
@@ -840,8 +841,8 @@ contains
             col_tiuv = A_DIVA%ind( kk)
             val      = A_DIVA%val( kk)
             ! This column in the DIVA matrix corresponds to this neighbouring triangle and vertically averaged velocity component
-            tin = self%mesh%n2tiuv( col_tiuv,1)
-            uvn = self%mesh%n2tiuv( col_tiuv,2)
+            tin = self%DIVA%n2ti( col_tiuv)
+            uvn = self%DIVA%n2uv( col_tiuv)
             ! This neighbouring triangle and vertically averaged velocity component corresponds to this column in the combined matrix
             col_nh = tiuv2nh( tin,uvn)
             ! Add the coefficient from the DIVA matrix to the combined matrix
@@ -1107,93 +1108,36 @@ contains
     real(dp), dimension(:), allocatable,                 intent(  out) :: b_DIVA
 
     ! Local variables:
-    character(len=*), parameter   :: routine_name = 'calc_masked_DIVA_stiffness_matrix_and_load_vector'
-    integer                       :: ncols, ncols_loc, nrows, nrows_loc, nnz_est_proc
-    integer                       :: row_tiuv,ti,uv
-    character(len=:), allocatable :: choice_BC_u, choice_BC_v
+    character(len=*), parameter         :: routine_name = 'calc_masked_DIVA_stiffness_matrix_and_load_vector'
+    type(tMat)                          :: A_DIVA_petsc
+    real(dp), dimension(:), allocatable :: uv_DIVA
+    integer,  dimension(:), allocatable :: rows_BPA
+    integer                             :: ti, n_rows_BPA, ierr
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! == Initialise the stiffness matrix using the native UFEMISM CSR-matrix format
-    ! =============================================================================
+    ! Stiffness matrix and load vector of the DIVA (including boundary conditions) on
+    ! the whole domain. Rows/columns, and b_DIVA, are indexed with self%DIVA%tiuv2n.
+    call self%DIVA%assemble_SSA_DIVA_linearised_matrix_eq( self%DIVA%beta_eff_b, &
+      BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, A_DIVA_petsc, b_DIVA, uv_DIVA)
 
-    ! Matrix size
-    ncols           = self%mesh%nTri     * 2      ! from
-    ncols_loc       = self%mesh%nTri_loc * 2
-    nrows           = self%mesh%nTri     * 2      ! to
-    nrows_loc       = self%mesh%nTri_loc * 2
-    nnz_est_proc    = self%mesh%M2_ddx_b_b%nnz * 4
-
-    call A_DIVA%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc)
-
-    ! allocate memory for the load vector
-    allocate( b_DIVA( self%mesh%ti1*2-1: self%mesh%ti2*2))
-
-    ! == Construct the stiffness matrix for the linearised DIVA
-    ! ========================================================
-
-    do row_tiuv = A_DIVA%i1, A_DIVA%i2
-
-      ti = self%mesh%n2tiuv( row_tiuv,1)
-      uv = self%mesh%n2tiuv( row_tiuv,2)
-
-      if (BC_prescr_mask_b( ti) == 1) then
-        ! Dirichlet boundary condition; velocities are prescribed for this triangle
-
-        ! Stiffness matrix: diagonal element set to 1
-        call A_DIVA%add_entry( row_tiuv, row_tiuv, 1._dp)
-
-        ! Load vector: prescribed velocity
-        if     (uv == 1) then
-          b_DIVA( row_tiuv) = BC_prescr_u_b( ti)
-        elseif (uv == 2) then
-          b_DIVA( row_tiuv) = BC_prescr_v_b( ti)
-        else
-          call crash('uv can only be 1 or 2!')
-        end if
-
-      elseif (.not. self%mask_DIVA_b( ti)) then
-        ! The BPA is solved here, not the DIVA
-
-        call A_DIVA%add_empty_row( row_tiuv)
-
-      elseif (self%mesh%TriBI( ti) > 0) then
-        ! Domain border: apply boundary conditions
-
-        select case (self%mesh%TriBI( ti))
-        case default
-          call crash('invalid TriBI value at triangle {int_01}', int_01 = ti)
-        case (1,2)
-          ! Northern domain border
-          choice_BC_u = C%BC_u_north
-          choice_BC_v = C%BC_v_north
-        case (3,4)
-          ! Eastern domain border
-          choice_BC_u = C%BC_u_east
-          choice_BC_v = C%BC_v_east
-        case (5,6)
-          ! Southern domain border
-          choice_BC_u = C%BC_u_south
-          choice_BC_v = C%BC_v_south
-        case (7,8)
-          ! Western domain border
-          choice_BC_u = C%BC_u_west
-          choice_BC_v = C%BC_v_west
-        end select
-
-        call self%DIVA%calc_SSA_DIVA_stiffness_matrix_row_BC( A_DIVA, b_DIVA, row_tiuv, choice_BC_u, choice_BC_v)
-
-      else
-        ! No boundary conditions apply; solve the DIVA
-
-        call self%DIVA%calc_SSA_DIVA_stiffness_matrix_row_free( self%DIVA%beta_eff_b, A_DIVA, b_DIVA, row_tiuv)
-
+    ! Empty the rows of triangles where the BPA is solved, not the DIVA (unless
+    ! velocities are prescribed there). Minus 1 for PETSc's 0-based indexing.
+    allocate( rows_BPA( 2*self%mesh%nTri_loc))
+    n_rows_BPA = 0
+    do ti = self%mesh%ti1, self%mesh%ti2
+      if (BC_prescr_mask_b( ti) /= 1 .and. .not. self%mask_DIVA_b( ti)) then
+        n_rows_BPA = n_rows_BPA + 1; rows_BPA( n_rows_BPA) = self%DIVA%tiuv2n( ti,1) - 1
+        n_rows_BPA = n_rows_BPA + 1; rows_BPA( n_rows_BPA) = self%DIVA%tiuv2n( ti,2) - 1
       end if
-
     end do
+    ! NOTE: MatZeroRows is collective, so it must be called on every process
+    call MatZeroRows( A_DIVA_petsc, n_rows_BPA, rows_BPA( 1:n_rows_BPA), 0._dp, &
+      PETSC_NULL_VEC, PETSC_NULL_VEC, ierr)
 
-    call A_DIVA%finalise()
+    call mat_petsc2CSR( A_DIVA_petsc, A_DIVA)
+    call MatDestroy( A_DIVA_petsc, ierr)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -1316,7 +1260,7 @@ contains
     mask_DIVA_halo_b = .false.
     do row_tiuv = A_DIVA%i1, A_DIVA%i2
 
-      ti = self%mesh%n2tiuv( row_tiuv,1)
+      ti = self%DIVA%n2ti( row_tiuv)
 
       kk1 = A_DIVA%ptr( row_tiuv)
       kk2 = A_DIVA%ptr( row_tiuv+1) - 1
@@ -1326,7 +1270,7 @@ contains
       do kk = kk1, kk2
 
         col_tjuv = A_DIVA%ind( kk)
-        tj = self%mesh%n2tiuv( col_tjuv,1)
+        tj = self%DIVA%n2ti( col_tjuv)
 
         mask_DIVA_halo_b( tj) = .true.
 

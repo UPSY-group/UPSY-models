@@ -47,8 +47,8 @@ module momentum_balance_solver_hybrid_DIVA_BPA
       real(dp), dimension(:,:), allocatable :: v_bk
 
       ! DIVA and BPA solvers
-      class(type_momentum_balance_solver_DIVA), allocatable :: DIVA        ! Depth-Integrated Viscosity Approximation
-      class(type_momentum_balance_solver_BPA),  allocatable :: BPA         ! Blatter-Pattyn Approximation
+      type(type_momentum_balance_solver_DIVA), allocatable :: DIVA         ! Depth-Integrated Viscosity Approximation
+      type(type_momentum_balance_solver_BPA),  allocatable :: BPA          ! Blatter-Pattyn Approximation
 
       ! Solving masks
       logical,  dimension(:  ), allocatable :: mask_DIVA_b                 ! T: solve the DIVA here, F: otherwise
@@ -114,6 +114,8 @@ contains
     allocate( self%v_bk   ( self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz), source = 0._dp)
 
     ! Separate DIVA/BPA solvers
+    allocate( self%DIVA)
+    allocate( self%BPA)
     call self%DIVA%allocate( self%region_name(), self%mesh)
     call self%BPA %allocate( self%region_name(), self%mesh)
 
@@ -152,6 +154,8 @@ contains
     ! Separate DIVA/BPA solvers
     call self%DIVA%deallocate()
     call self%BPA %deallocate()
+    deallocate( self%DIVA)
+    deallocate( self%BPA)
 
     ! Solver masks
     deallocate( self%mask_DIVA_b)
@@ -180,34 +184,13 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    call crash('FIXME')
+    call self%DIVA%initialise()
+    call self%BPA%initialise()
 
-    ! Determine the choice of initial velocities for this model region
-    select case (self%region_name())
-    case default
-      call crash('unknown model region "' // self%region_name() // '"!')
-    case ('NAM')
-      choice_initial_velocity  = C%choice_initial_velocity_NAM
-    case ('EAS')
-      choice_initial_velocity  = C%choice_initial_velocity_EAS
-    case ('GRL')
-      choice_initial_velocity  = C%choice_initial_velocity_GRL
-    case ('ANT')
-      choice_initial_velocity  = C%choice_initial_velocity_ANT
-    end select
-
-    ! Initialise velocities according to the specified method
-    select case (choice_initial_velocity)
-    case default
-      call crash('unknown choice_initial_velocity "' // trim( choice_initial_velocity) // '"!')
-    case ('zero')
-      self%u_vav_b( self%mesh%ti1:self%mesh%ti2  ) = 0._dp
-      self%v_vav_b( self%mesh%ti1:self%mesh%ti2  ) = 0._dp
-      self%u_bk   ( self%mesh%ti1:self%mesh%ti2,:) = 0._dp
-      self%v_bk   ( self%mesh%ti1:self%mesh%ti2,:) = 0._dp
-    case ('read_from_file')
-      call crash('restarting ice velocities not yet possible for the hybrid DIVA/BPA!')
-    end select
+    self%u_vav_b( self%mesh%ti1:self%mesh%ti2  ) = 0._dp
+    self%v_vav_b( self%mesh%ti1:self%mesh%ti2  ) = 0._dp
+    self%u_bk   ( self%mesh%ti1:self%mesh%ti2,:) = 0._dp
+    self%v_bk   ( self%mesh%ti1:self%mesh%ti2,:) = 0._dp
 
     ! Set tolerances for PETSc matrix solver for the linearised hybrid DIVA/BPA
     self%PETSc_rtol   = C%stress_balance_PETSc_rtol

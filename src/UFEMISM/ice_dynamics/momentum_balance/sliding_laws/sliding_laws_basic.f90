@@ -27,6 +27,7 @@ module sliding_laws_basic
       procedure(calc_basal_friction_coefficient_vel_on_a_ifc), deferred, public :: &
         calc_basal_friction_coefficient_vel_on_a
 
+      procedure, public :: calc_uabs_base_a_regularised
       procedure, public :: apply_grounded_fractions_to_bed_roughness
       procedure, public :: extend_till_yield_stress_to_neighbours
 
@@ -41,13 +42,12 @@ module sliding_laws_basic
   abstract interface
 
     subroutine calc_basal_friction_coefficient_vel_on_a_ifc( self, geom, bed_roughness, &
-      u_base_a, v_base_a, effective_pressure, till_yield_stress, basal_friction_coefficient)
+      uabs_base_a, effective_pressure, till_yield_stress, basal_friction_coefficient)
       import atype_sliding_law, atype_ice_geometry_model_data, type_bed_roughness_model, dp
       class(atype_sliding_law),                         intent(in   ) :: self
       class(atype_ice_geometry_model_data),             intent(in   ) :: geom
       type(type_bed_roughness_model),                   intent(in   ) :: bed_roughness
-      real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: u_base_a
-      real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: v_base_a
+      real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: uabs_base_a
       real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: effective_pressure
       real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: till_yield_stress
       real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: basal_friction_coefficient
@@ -77,19 +77,18 @@ contains
 
     ! Local variables:
     character(len=*), parameter                      :: routine_name = 'calc_basal_friction_coefficient'
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: u_base_a, v_base_a
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: uabs_base_a
     class(atype_sliding_law), allocatable            :: sliding_law
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Map velocities from the b-grid to the a-grid
-    call map_b_a_2D( self%mesh, u_base_b, u_base_a)
-    call map_b_a_2D( self%mesh, v_base_b, v_base_a)
+    ! Calculate regularised absolute basal velocity
+    call self%calc_uabs_base_a_regularised( u_base_b, v_base_b, uabs_base_a)
 
     ! Calculate basal friction coefficient from the velocities on the vertices
     call self%calc_basal_friction_coefficient_vel_on_a( geom, bed_roughness, &
-      u_base_a, u_base_b, effective_pressure, till_yield_stress, basal_friction_coefficient)
+      uabs_base_a, effective_pressure, till_yield_stress, basal_friction_coefficient)
 
     ! Limit basal friction coefficient to improve stability
     basal_friction_coefficient = min( C%slid_beta_max, basal_friction_coefficient)
@@ -98,6 +97,37 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_basal_friction_coefficient
+
+  subroutine calc_uabs_base_a_regularised( self, u_base_b, v_base_b, uabs_base_a)
+
+    ! In/output variables:
+    class(atype_sliding_law),                         intent(in   ) :: self
+    real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: u_base_b
+    real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: v_base_b
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: uabs_base_a
+
+    ! Local variables:
+    character(len=*), parameter                      :: routine_name = 'calc_uabs_base_a_regularised'
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: u_base_a
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: v_base_a
+    integer                                          :: vi
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    ! Map velocities from the b-grid to the a-grid
+    call map_b_a_2D( self%mesh, u_base_b, u_base_a)
+    call map_b_a_2D( self%mesh, v_base_b, v_base_a)
+
+    do vi = self%mesh%vi1, self%mesh%vi2
+      ! Include a normalisation term following Bueler & Brown (2009) to prevent divide-by-zero errors.
+      uabs_base_a( vi) = sqrt( C%slid_delta_v**2 + u_base_a( vi)**2 + v_base_a( vi)**2)
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_uabs_base_a_regularised
 
   subroutine apply_grounded_fractions_to_bed_roughness( self, geom, bed_roughness, bed_roughness_applied)
     ! Scale the bed roughness with the grounded fractions

@@ -32,14 +32,13 @@ module sliding_law_idealised
 contains
 
   subroutine calc_basal_friction_coefficient( self, geom, bed_roughness, &
-    u_base_a, v_base_a, effective_pressure, till_yield_stress, basal_friction_coefficient)
+    uabs_base_a, effective_pressure, till_yield_stress, basal_friction_coefficient)
 
     ! In/output variables:
     class(type_sliding_law_idealised),                intent(in   ) :: self
     class(atype_ice_geometry_model_data),             intent(in   ) :: geom
     type(type_bed_roughness_model),                   intent(in   ) :: bed_roughness
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: u_base_a
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: v_base_a
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: uabs_base_a
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: effective_pressure
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: till_yield_stress
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: basal_friction_coefficient
@@ -55,7 +54,7 @@ contains
     case default
       call crash('unknown choice_idealised_sliding_law "' // trim( C%choice_idealised_sliding_law) // '"')
     case ('SSA_icestream')
-      call self%calc_basal_friction_coefficient_idealised_SSA_icestream( u_base_a, v_base_a, &
+      call self%calc_basal_friction_coefficient_idealised_SSA_icestream( uabs_base_a, &
         till_yield_stress, basal_friction_coefficient)
     case ('ISMIP-HOM_C')
       till_yield_stress( self%mesh%vi1:self%mesh%vi2) = NaN
@@ -80,20 +79,19 @@ contains
     sliding_law_name = 'idealised'
   end function get_sliding_law_name
 
-  subroutine calc_basal_friction_coefficient_idealised_SSA_icestream( self, u_base_a, v_base_a, &
+  subroutine calc_basal_friction_coefficient_idealised_SSA_icestream( self, uabs_base_a, &
     till_yield_stress, basal_friction_coefficient)
 
     ! In/output variables:
     class(type_sliding_law_idealised),                intent(in   ) :: self
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: u_base_a
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: v_base_a
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: uabs_base_a
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: till_yield_stress
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: basal_friction_coefficient
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'calc_basal_friction_coefficient_idealised_SSA_icestream'
     integer                     :: vi
-    real(dp)                    :: y, u, uabs
+    real(dp)                    :: y, u
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -111,10 +109,7 @@ contains
         C%refgeo_idealised_SSA_icestream_m, &
         y, u, till_yield_stress( vi))
 
-      ! Include a normalisation term following Bueler & Brown (2009) to prevent divide-by-zero errors.
-      uabs = sqrt( C%slid_delta_v**2 + u_base_a( vi)**2 + v_base_a( vi)**2)
-
-      basal_friction_coefficient( vi) = till_yield_stress( vi) / uabs
+      basal_friction_coefficient( vi) = till_yield_stress( vi) / uabs_base_a( vi)
 
     end do
 

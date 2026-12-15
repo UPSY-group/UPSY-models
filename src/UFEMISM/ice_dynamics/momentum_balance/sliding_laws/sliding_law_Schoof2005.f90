@@ -26,7 +26,7 @@ module sliding_law_Schoof2005
 contains
 
   subroutine calc_basal_friction_coefficient( self, geom, bed_roughness, &
-    u_base_a, v_base_a, effective_pressure, till_yield_stress, basal_friction_coefficient)
+    uabs_base_a, effective_pressure, till_yield_stress, basal_friction_coefficient)
     ! Modified power-law relation according to Schoof (2005)
     ! (implementation based on equations provided by Asay-Davis et al., 2016)
     !
@@ -40,8 +40,7 @@ contains
     class(type_sliding_law_Schoof2005),               intent(in   ) :: self
     class(atype_ice_geometry_model_data),             intent(in   ) :: geom
     type(type_bed_roughness_model),                   intent(in   ) :: bed_roughness
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: u_base_a
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: v_base_a
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: uabs_base_a
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: effective_pressure
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: till_yield_stress
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: basal_friction_coefficient
@@ -51,7 +50,6 @@ contains
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: alpha_sq_applied
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: beta_sq_applied
     integer                                          :: vi
-    real(dp)                                         :: uabs
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -64,18 +62,12 @@ contains
     call self%apply_grounded_fractions_to_bed_roughness( geom, &
       bed_roughness%beta_sq, beta_sq_applied)
 
-    ! Calculate beta
+    ! Asay-Davis et al. (2016), Eq. 11
     do vi = self%mesh%vi1, self%mesh%vi2
-
-      ! Include a normalisation term following Bueler & Brown (2009) to prevent divide-by-zero errors.
-      uabs = sqrt( C%slid_delta_v**2 + u_base_a( vi)**2 + v_base_a( vi)**2)
-
-      ! Asay-Davis et al. (2016), Eq. 11
       basal_friction_coefficient( vi) = &
-        ((beta_sq_applied( vi) * uabs**(1._dp / C%slid_Weertman_m) * alpha_sq_applied( vi) * effective_pressure( vi)) / &
-         ((beta_sq_applied( vi)**C%slid_Weertman_m * uabs + (alpha_sq_applied( vi) * &
-           effective_pressure( vi))**C%slid_Weertman_m)**(1._dp / C%slid_Weertman_m))) * uabs**(-1._dp)
-
+        ((beta_sq_applied( vi) * uabs_base_a( vi)**(1._dp / C%slid_Weertman_m) * alpha_sq_applied( vi) * effective_pressure( vi)) / &
+         ((beta_sq_applied( vi)**C%slid_Weertman_m * uabs_base_a( vi) + (alpha_sq_applied( vi) * &
+           effective_pressure( vi))**C%slid_Weertman_m)**(1._dp / C%slid_Weertman_m))) * uabs_base_a( vi)**(-1._dp)
     end do
 
     ! Finalise routine path

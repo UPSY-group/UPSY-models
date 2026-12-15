@@ -26,14 +26,13 @@ module sliding_law_Weertman
 contains
 
   subroutine calc_basal_friction_coefficient( self, geom, bed_roughness, &
-    u_base_a, v_base_a, effective_pressure, till_yield_stress, basal_friction_coefficient)
+    uabs_base_a, effective_pressure, till_yield_stress, basal_friction_coefficient)
 
     ! In/output variables:
     class(type_sliding_law_Weertman),                 intent(in   ) :: self
     class(atype_ice_geometry_model_data),             intent(in   ) :: geom
     type(type_bed_roughness_model),                   intent(in   ) :: bed_roughness
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: u_base_a
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: v_base_a
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: uabs_base_a
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: effective_pressure
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: till_yield_stress
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: basal_friction_coefficient
@@ -42,7 +41,6 @@ contains
     character(len=*), parameter                      :: routine_name = 'calc_basal_friction_coefficient_Weertman'
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: bed_roughness_applied
     integer                                          :: vi
-    real(dp)                                         :: uabs
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -53,15 +51,10 @@ contains
     call self%apply_grounded_fractions_to_bed_roughness( geom, &
       bed_roughness%beta_sq, bed_roughness_applied)
 
+    ! Asay-Davis et al. (2016), Eq. 6; replacing beta_sq by the bed roughness field from above
     do vi = self%mesh%vi1, self%mesh%vi2
-
-      ! Include a normalisation term following Bueler & Brown (2009) to prevent divide-by-zero errors.
-      uabs = sqrt( C%slid_delta_v**2 + u_base_a( vi)**2 + v_base_a( vi)**2)
-
-      ! Asay-Davis et al. (2016), Eq. 6; replacing beta_sq by the bed roughness field from above
       basal_friction_coefficient( vi) = bed_roughness_applied( vi) * &
-        uabs ** (1._dp / C%slid_Weertman_m - 1._dp)
-
+        uabs_base_a( vi) ** (1._dp / C%slid_Weertman_m - 1._dp)
     end do
 
     ! Finalise routine path

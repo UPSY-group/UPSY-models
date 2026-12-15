@@ -25,14 +25,13 @@ module sliding_law_Budd
 contains
 
   subroutine calc_basal_friction_coefficient( self, geom, bed_roughness, &
-    u_base_a, v_base_a, effective_pressure, till_yield_stress, basal_friction_coefficient)
+    uabs_base_a, effective_pressure, till_yield_stress, basal_friction_coefficient)
 
     ! In/output variables:
-    class(type_sliding_law_Budd),                  intent(in   ) :: self
+    class(type_sliding_law_Budd),                     intent(in   ) :: self
     class(atype_ice_geometry_model_data),             intent(in   ) :: geom
     type(type_bed_roughness_model),                   intent(in   ) :: bed_roughness
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: u_base_a
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: v_base_a
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: uabs_base_a
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: effective_pressure
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: till_yield_stress
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: basal_friction_coefficient
@@ -41,7 +40,6 @@ contains
     character(len=*), parameter                      :: routine_name = 'calc_basal_friction_coefficient_Budd'
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: bed_roughness_applied
     integer                                          :: vi
-    real(dp)                                         :: uabs
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -55,13 +53,8 @@ contains
     call self%extend_till_yield_stress_to_neighbours( geom, till_yield_stress)
 
     do vi = self%mesh%vi1, self%mesh%vi2
-
-      ! Include a normalisation term following Bueler & Brown (2009) to prevent divide-by-zero errors.
-      uabs = sqrt( C%slid_delta_v**2 + u_base_a( vi)**2 + v_base_a( vi)**2)
-
       basal_friction_coefficient( vi) = till_yield_stress( vi) * &
-        uabs ** (C%slid_Budd_q_plastic - 1._dp) / (C%slid_Budd_u_threshold ** C%slid_Budd_q_plastic)
-
+        uabs_base_a( vi) ** (C%slid_Budd_q_plastic - 1._dp) / (C%slid_Budd_u_threshold ** C%slid_Budd_q_plastic)
     end do
 
     ! Finalise routine path

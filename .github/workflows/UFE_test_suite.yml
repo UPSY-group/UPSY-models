@@ -402,6 +402,31 @@ jobs:
           reference_dir: ${{ matrix.reference_dir }}
           stage: compare
 
+      - name: ISMIP_HOM_hybrid_DIVA_BPA_small (run)
+        id: ISMIP_HOM_hybrid_DIVA_BPA_small
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'ISMIP_HOM_hybrid_DIVA_BPA_small') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_ISMIP_HOM_hybrid_DIVA_BPA_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: ISMIP_HOM_hybrid_DIVA_BPA_small (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.ISMIP_HOM_hybrid_DIVA_BPA_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_ISMIP_HOM_hybrid_DIVA_BPA_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: ISMIP_HOM_hybrid_DIVA_BPA_small (compare to reference)
+        if: ${{ !cancelled() && steps.ISMIP_HOM_hybrid_DIVA_BPA_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_ISMIP_HOM_hybrid_DIVA_BPA_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
       - name: Ant_init_small_01 (run)
         id: Ant_init_small_01
         if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'Ant_init_small_01') }}

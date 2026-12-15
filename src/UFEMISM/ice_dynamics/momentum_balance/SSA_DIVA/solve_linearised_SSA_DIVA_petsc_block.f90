@@ -13,19 +13,17 @@ submodule(momentum_balance_solver_SSADIVA) solve_linearised_SSA_DIVA_petsc_block
   !< y-velocity columns) can each be built directly as
   !<   block = sum_k  scalar_k * diag(coefficient_field_k) * shared_operator_k
   !< using PETSc's MatDiagonalScale + MatAXPY, instead of re-deriving the same sum
-  !< row by row. This submodule does exactly that, reading the assembled blocks back
-  !< directly via PETSc's MatGetRow (no CSR involved for the blocks themselves - the
-  !< FD operators were already converted to PETSc Mats to build them) and
-  !< re-interleaving them into the same tiuv2n row/column layout that
-  !< assemble_SSA_DIVA_linearised_matrix_eq produces, so the output is a drop-in
-  !< replacement for it (that output is itself still type_CSR_matrix_dp, since that
-  !< is this routine's contract for its callers). Boundary/Dirichlet rows are not
-  !< expressible as such a diagonal-scaled combination (they are genuinely row-local
+  !< row by row. This submodule does exactly that (build_SSA_DIVA_stiffness_blocks_petsc),
+  !< then combines the four blocks into one matrix in the SSA_FD_SNES solver's "native"
+  !< numbering (compute_native_row_mapping; no tiuv2n) via MatCreateNest + MatConvert
+  !< (assemble_SSA_FD_SNES_stiffness_matrix_petsc_native). Boundary/Dirichlet rows are
+  !< not expressible as such a diagonal-scaled combination (they are genuinely row-local
   !< special cases), so those still go through calc_SSA_DIVA_stiffness_matrix_row_BC
-  !< unchanged, into the CSR output directly.
+  !< unchanged, via a small scratch CSR (assemble_SSA_FD_SNES_BC_rows_CSR), and are
+  !< inserted into the Auu / Avv blocks after MatZeroRows.
   !<
   !< Currently only called from the SSA_FD_SNES solver (momentum_balance_solver_SSA_FD_SNES.f90);
-  !< see SSA_FD_SNES_implementation_plan.md for validation against the routine above.
+  !< see SSA_FD_SNES_implementation_plan.md.
 
 #include <petsc/finclude/petscsys.h>
 
@@ -348,10 +346,8 @@ contains
     !< (free/interior rows only - no boundary conditions), as native PETSc matrices
     !< (caller owns and must MatDestroy them). See the submodule header and
     !< calc_SSA_DIVA_stiffness_matrix_row_free / calc_SSA_DIVA_sans_stiffness_matrix_row_free
-    !< for the coefficient formulas this reproduces. Shared by
-    !< assemble_SSA_DIVA_linearised_matrix_eq_petsc_block (converts the blocks to CSR
-    !< and re-interleaves) and the fully-native SSA_FD_SNES assembly (uses the blocks
-    !< directly, no CSR involved at all).
+    !< for the coefficient formulas this reproduces. Used by
+    !< assemble_SSA_FD_SNES_stiffness_matrix_petsc_native.
 
     ! In/output variables:
     class(atype_momentum_balance_solver_SSADIVA),     intent(in   ) :: self

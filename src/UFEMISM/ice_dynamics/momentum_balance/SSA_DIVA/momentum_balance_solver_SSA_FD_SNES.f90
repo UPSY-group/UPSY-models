@@ -334,8 +334,8 @@ contains
 
     ! Inner linear solver: a direct solve (LU; MUMPS on more than one rank). The
     ! analytic SSA Jacobian is stiff enough that the finite-difference solver's
-    ! gmres+bjacobi returns poor Newton directions - the same reason the FEM SNES
-    ! solver defaults to 'lu'. Eisenstat-Walker is irrelevant for a direct solve.
+    ! gmres+bjacobi returns poor Newton directions. Eisenstat-Walker is irrelevant
+    ! for a direct solve.
     call SNESGetKSP( self%snes, ksp, ierr)
     call KSPSetType( ksp, KSPPREONLY, ierr)
     call KSPGetPC( ksp, pc, ierr)

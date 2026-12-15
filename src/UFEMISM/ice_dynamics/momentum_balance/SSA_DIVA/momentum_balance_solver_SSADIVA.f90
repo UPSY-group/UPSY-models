@@ -91,9 +91,9 @@ module momentum_balance_solver_SSADIVA
       procedure, public :: calc_SSA_DIVA_sans_stiffness_matrix_row_free
       procedure, public :: calc_SSA_DIVA_stiffness_matrix_row_BC
 
-      ! The block builder underneath assemble_SSA_DIVA_linearised_matrix_eq_petsc_block,
-      ! exposed directly so a fully-native (no CSR, no tiuv2n) assembly can use the
-      ! blocks without the CSR round-trip - see momentum_balance_solver_SSA_FD_SNES.f90.
+      ! Fully-native (no CSR, no tiuv2n) PETSc block-matrix assembly, used by the
+      ! SSA_FD_SNES solver - see solve_linearised_SSA_DIVA_petsc_block.f90 and
+      ! momentum_balance_solver_SSA_FD_SNES.f90.
       procedure, public, nopass :: compute_native_row_mapping
       procedure, public  :: assemble_SSA_FD_SNES_stiffness_matrix_petsc_native
       procedure, private :: build_SSA_DIVA_stiffness_blocks_petsc

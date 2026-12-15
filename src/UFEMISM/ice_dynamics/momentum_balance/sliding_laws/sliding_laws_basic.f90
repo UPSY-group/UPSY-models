@@ -70,7 +70,7 @@ contains
     class(atype_sliding_law),                         intent(in   ) :: self
     class(atype_ice_geometry_model_data),             intent(in   ) :: geom
     type(type_bed_roughness_model),                   intent(in   ) :: bed_roughness
-    real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: u_base_b, v_base_b
+    real(dp), dimension(:),                           intent(in   ) :: u_base_b, v_base_b
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: effective_pressure
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: till_yield_stress
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: basal_friction_coefficient
@@ -102,8 +102,8 @@ contains
 
     ! In/output variables:
     class(atype_sliding_law),                         intent(in   ) :: self
-    real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: u_base_b
-    real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: v_base_b
+    real(dp), dimension(:),                           intent(in   ) :: u_base_b
+    real(dp), dimension(:),                           intent(in   ) :: v_base_b
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: uabs_base_a
 
     ! Local variables:

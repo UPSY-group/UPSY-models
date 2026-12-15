@@ -106,21 +106,11 @@
 !       else
 !         ! No boundary conditions apply; solve the SSA
 
-!         if (C%do_include_SSADIVA_crossterms) then
-!           ! Calculate matrix coefficients for the full SSA/DIVA
-!           call calc_SSA_DIVA_stiffness_matrix_row_free( DIVA%graphs, &
-!             DIVA%N_b, DIVA%dN_dx_b, DIVA%dN_dy_b, &
-!             DIVA%beta_eff_b, &
-!             DIVA%tau_dx_b, DIVA%tau_dy_b, &
-!             A_CSR, bb_buv, row_niuv)
-!         else
-!           ! Calculate matrix coefficients for the SSA sans the gradients of the effective viscosity (the "cross-terms")
-!           call calc_SSA_DIVA_sans_stiffness_matrix_row_free( DIVA%graphs, &
-!             DIVA%N_b, &
-!             DIVA%beta_eff_b, &
-!             DIVA%tau_dx_b, DIVA%tau_dy_b, &
-!             A_CSR, bb_buv, row_niuv)
-!         end if
+!         call calc_SSA_DIVA_stiffness_matrix_row_free( DIVA%graphs, &
+!           DIVA%N_b, DIVA%dN_dx_b, DIVA%dN_dy_b, &
+!           DIVA%beta_eff_b, &
+!           DIVA%tau_dx_b, DIVA%tau_dy_b, &
+!           A_CSR, bb_buv, row_niuv)
 
 !       end if
 
@@ -299,146 +289,6 @@
 !     end if
 
 !   end subroutine calc_SSA_DIVA_stiffness_matrix_row_free
-
-!   subroutine calc_SSA_DIVA_sans_stiffness_matrix_row_free( graphs, N_b, basal_friction_coefficient_b, &
-!     tau_dx_b, tau_dy_b, A_CSR, bb_b, row_niuv)
-!     !< Add coefficients to this matrix row to represent the linearised SSA
-!     !< sans the gradients of the effective viscosity (the "cross-terms")
-
-!     ! The SSA reads;
-!     !
-!     !   d/dx [ 2 N ( 2 du/dx + dv/dy )] + d/dy [ N ( du/dy + dv/dx)] - beta_b u = -tau_dx
-!     !
-!     !   d/dy [ 2 N ( 2 dv/dy + du/dx )] + d/dx [ N ( dv/dx + du/dy)] - beta_b v = -tau_dy
-!     !
-!     ! Using the chain rule, this expands to read:
-!     !
-!     !   4 N d2u/dx2 + 4 dN/dx du/dx + 2 N d2v/dxdy + 2 dN/dx dv/dy + ...
-!     !     N d2u/dy2 +   dN/dy du/dy +   N d2v/dxdy +   dN/dy dv/dx - beta_b u = -tau_dx
-!     !
-!     !   4 N d2v/dy2 + 4 dN/dy dv/dy + 2 N d2u/dxdy + 2 dN/dy du/dx + ...
-!     !     N d2v/dx2 +   dN/dx dv/dx +   N d2u/dxdy +   dN/dx du/dy - beta_b v = -tau_dy
-!     !
-!     ! The "sans" approximation neglects the gradients dN/dx, dN/dy of N:
-!     !
-!     !   4 N d2u/dx2 + N d2u/dy2 + 3 N d2v/dxdy - beta_b u = -tau_dx
-!     !   4 N d2v/dy2 + N d2v/dx2 + 3 N d2u/dxdy - beta_b v = -tau_dy
-!     !
-!     ! Dividing both sides by N yields:
-!     !
-!     !   4 d2u/dx2 + d2u/dy2 + 3 d2v/dxdy - beta_b u / N = -tau_dx / N
-!     !   4 d2v/dy2 + d2v/dx2 + 3 d2u/dxdy - beta_b v / N = -tau_dy / N
-!     !
-!     ! Note that there is no clear mathematical or physical reason why this should be allowed.
-!     ! However, while I (Tijn Berends, 2023) have found a few cases where there are noticeable
-!     ! differences in the solutions (e.g. ISMIP-HOM experiments with high strain rates),
-!     ! most of the time the difference with respect to the full SSA/DIVA is very small.
-!     ! The "sans" option makes the solver quite a lot more stable and therefore faster.
-!     ! Someone really ought to perform some proper experiments to determine whether or not
-!     ! this should be the default.
-
-!     ! In/output variables:
-!     type(type_graph_pair),                                                    intent(in   ) :: graphs
-!     real(dp), dimension(graphs%graph_b%pai%i1_nih:graphs%graph_b%pai%i2_nih), intent(in   ) :: N_b
-!     real(dp), dimension(graphs%graph_b%pai%i1_nih:graphs%graph_b%pai%i2_nih), intent(in   ) :: basal_friction_coefficient_b
-!     real(dp), dimension(graphs%graph_b%pai%i1_nih:graphs%graph_b%pai%i2_nih), intent(in   ) :: tau_dx_b, tau_dy_b
-!     type(type_CSR_matrix_dp),                                          intent(inout) :: A_CSR
-!     real(dp), dimension(graphs%graph_b%ni1*2-1: graphs%graph_b%ni2*2),        intent(inout) :: bb_b
-!     integer,                                                                  intent(in   ) :: row_niuv
-
-!     ! Local variables:
-!     integer                             :: ni, uv
-!     real(dp)                            :: N, basal_friction_coefficient, tau_dx, tau_dy
-!     integer,  dimension(:), allocatable :: single_row_ind
-!     real(dp), dimension(:), allocatable :: single_row_d2dx2_val
-!     real(dp), dimension(:), allocatable :: single_row_d2dxdy_val
-!     real(dp), dimension(:), allocatable :: single_row_d2dy2_val
-!     integer                             :: single_row_nnz
-!     real(dp)                            :: Au, Av
-!     integer                             :: k, nj, col_nju, col_njv
-
-!     ! Relevant indices for this triangle
-!     ni = graphs%n2biuv( row_niuv,1)
-!     uv = graphs%n2biuv( row_niuv,2)
-
-!     ! N, beta_b, tau_dx, and tau_dy on this graph node
-!     N                          = N_b                         ( ni)
-!     basal_friction_coefficient = basal_friction_coefficient_b( ni)
-!     tau_dx                     = tau_dx_b                    ( ni)
-!     tau_dy                     = tau_dy_b                    ( ni)
-
-!     ! allocate memory for single matrix rows
-!     allocate( single_row_ind(        graphs%graph_a%nC_mem*2))
-!     allocate( single_row_d2dx2_val(  graphs%graph_a%nC_mem*2))
-!     allocate( single_row_d2dxdy_val( graphs%graph_a%nC_mem*2))
-!     allocate( single_row_d2dy2_val(  graphs%graph_a%nC_mem*2))
-
-!     ! Read coefficients of the operator matrices
-!     call graphs%M2_d2dx2_b_b%read_single_row(  ni, single_row_ind, single_row_d2dx2_val , single_row_nnz)
-!     call graphs%M2_d2dxdy_b_b%read_single_row( ni, single_row_ind, single_row_d2dxdy_val, single_row_nnz)
-!     call graphs%M2_d2dy2_b_b%read_single_row(  ni, single_row_ind, single_row_d2dy2_val , single_row_nnz)
-
-!     if (uv == 1) then
-!       ! x-component
-
-!       do k = 1, single_row_nnz
-
-!         ! Relevant indices for this neighbouring triangle
-!         nj      = single_row_ind( k)
-!         col_nju = graphs%biuv2n( nj,1)
-!         col_njv = graphs%biuv2n( nj,2)
-
-!         !   4 d2u/dx2 + d2u/dy2 + 3 d2v/dxdy - beta_b u / N = -tau_dx / N
-
-!         ! Combine the mesh operators
-!         Au = 4._dp * single_row_d2dx2_val(  k) + &             ! 4 d2u/dx2
-!                      single_row_d2dy2_val(  k)                 !   d2u/dy2
-!         if (nj == ni) Au = Au - basal_friction_coefficient / N ! - beta_b u / N
-
-!         Av = 3._dp * single_row_d2dxdy_val( k)                 ! 3 d2v/dxdy
-
-!         ! Add coefficients to the stiffness matrix
-!         call A_CSR%add_entry( row_niuv, col_nju, Au)
-!         call A_CSR%add_entry( row_niuv, col_njv, Av)
-
-!       end do
-
-!       ! Load vector
-!       bb_b( row_niuv) = -tau_dx / N
-
-!     elseif (uv == 2) then
-!       ! y-component
-
-!       do k = 1, single_row_nnz
-
-!         ! Relevant indices for this neighbouring triangle
-!         nj      = single_row_ind( k)
-!         col_nju = graphs%biuv2n( nj,1)
-!         col_njv = graphs%biuv2n( nj,2)
-
-!         !   4 d2v/dy2 + d2v/dx2 + 3 d2u/dxdy - beta_b v / N = -tau_dy / N
-
-!         ! Combine the mesh operators
-!         Av = 4._dp * single_row_d2dy2_val(  k) + &             ! 4 d2v/dy2
-!                      single_row_d2dx2_val(  k)                 !   d2v/dx2
-!         if (nj == ni) Av = Av - basal_friction_coefficient / N ! - beta_b v / N
-
-!         Au = 3._dp * single_row_d2dxdy_val( k)                 ! 3 d2u/dxdy
-
-!         ! Add coefficients to the stiffness matrix
-!         call A_CSR%add_entry( row_niuv, col_nju, Au)
-!         call A_CSR%add_entry( row_niuv, col_njv, Av)
-
-!       end do
-
-!       ! Load vector
-!       bb_b( row_niuv) = -tau_dy / N
-
-!     else
-!       call crash('uv can only be 1 or 2!')
-!     end if
-
-!   end subroutine calc_SSA_DIVA_sans_stiffness_matrix_row_free
 
 !   subroutine calc_SSA_DIVA_stiffness_matrix_row_BC_ice_front( graphs, N_b, tau_ox_b, tau_oy_b, &
 !     A_CSR, bb_b, row_niuv)

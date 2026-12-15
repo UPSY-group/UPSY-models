@@ -117,8 +117,7 @@ reassemble from scratch.
   `nTri x nTri` blocks (Auu, Auv, Avu, Avv) as
   `sum_k diag(coefficient_k) * shared_operator_k` from the five b->b FD
   operators (`M2_ddx_b_b`, `M2_ddy_b_b`, `M2_d2dx2_b_b`, `M2_d2dxdy_b_b`,
-  `M2_d2dy2_b_b`) via `MatDiagonalScale` / `MatAXPY`; both
-  `do_include_SSADIVA_crossterms` branches are supported. Boundary/Dirichlet
+  `M2_d2dy2_b_b`) via `MatDiagonalScale` / `MatAXPY`. Boundary/Dirichlet
   rows are `MatZeroRows`-ed in all four blocks and refilled in Auu / Avv from a
   small scratch CSR built by the unmodified
   `calc_SSA_DIVA_stiffness_matrix_row_BC`. (All current BCs couple u-rows only

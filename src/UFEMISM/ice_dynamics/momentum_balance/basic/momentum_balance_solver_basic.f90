@@ -15,6 +15,8 @@ module momentum_balance_solver_basic
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use ice_velocity_model_basic, only: atype_ice_velocity_model
   use bed_roughness_model_types, only: type_bed_roughness_model
+  use sliding_laws_basic, only: atype_sliding_law
+  use sliding_laws_main, only: create_sliding_law
 
   implicit none
 
@@ -23,6 +25,8 @@ module momentum_balance_solver_basic
   public :: atype_momentum_balance_solver
 
   type, abstract, extends(atype_momentum_balance_solver_data) :: atype_momentum_balance_solver
+
+      class(atype_sliding_law), allocatable :: sliding_law
 
     contains
 
@@ -137,7 +141,8 @@ contains
     call self%allocate_model( region_name, mesh)
 
     ! Allocate stuff that is common to all basic momentum balance solvers
-
+    call create_sliding_law( self%sliding_law, C%choice_sliding_law)
+    call self%sliding_law%allocate_model( region_name, mesh)
 
     ! Allocate stuff that is specific to each individual basic momentum balance solver
     call self%allocate_momentum_balance_solver()
@@ -162,7 +167,7 @@ contains
     call self%deallocate_model()
 
     ! Deallocate stuff that is common to all basic momentum balance solvers
-
+    call self%sliding_law%deallocate_model()
 
     ! Deallocate stuff that is specific to each individual basic momentum balance solver
     call self%deallocate_momentum_balance_solver()
@@ -190,6 +195,7 @@ contains
     call self%initialise_model()
 
     ! Initialise stuff that is common to all basic momentum balance solvers
+    call self%sliding_law%initialise_model()
     self%PETSc_rtol   = C%stress_balance_PETSc_rtol
     self%PETSc_abstol = C%stress_balance_PETSc_abstol
     self%n_visc_its   = 0
@@ -232,6 +238,7 @@ contains
     call self%run_model()
 
     ! Run stuff that is common to all basic momentum balance solvers
+    call self%sliding_law%run_model()
 
     ! Run stuff that is specific to each individual basic momentum balance solver
     call self%run_momentum_balance_solver( ice, geom, bed_roughness, &
@@ -269,7 +276,7 @@ contains
     call self%remap_model( mesh_new)
 
     ! Remap stuff that is common to all basic momentum balance solvers
-
+    call self%sliding_law%remap_model( mesh_new)
 
     ! Remap stuff that is specific to each individual basic momentum balance solver
     call self%remap_momentum_balance_solver( mesh_old, mesh_new)

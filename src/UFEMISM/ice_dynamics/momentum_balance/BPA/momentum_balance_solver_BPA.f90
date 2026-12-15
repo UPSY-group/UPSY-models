@@ -21,7 +21,6 @@ module momentum_balance_solver_BPA
     map_b_a_2D
   use mesh_disc_calc_matrix_operators_3D, only: calc_3D_matrix_operators_mesh
   use mesh_zeta, only: vertical_average
-  use sliding_laws_main, only: calc_basal_friction_coefficient
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use netcdf_io_main
   use mpi_distributed_memory, only: gather_to_all
@@ -915,7 +914,7 @@ contains
 
     ! Calculate the basal friction coefficient beta_b for the current velocity solution
     ! This is where the sliding law is called!
-    call calc_basal_friction_coefficient( self%mesh, geom, bed_roughness, u_base_b, v_base_b, &
+    call self%sliding_law%calc_basal_friction_coefficient( geom, bed_roughness, u_base_b, v_base_b, &
       ice%effective_pressure, ice%till_yield_stress, ice%basal_friction_coefficient)
 
     ! Map basal friction coefficient beta_b to the b-grid

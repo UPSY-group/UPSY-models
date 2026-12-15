@@ -1,0 +1,15 @@
+Title: hybrid DIVA/BPA solver
+
+Keywords:
+- idealised geometry
+- velocity only
+- experimental solver
+
+URLs:
+
+Description:
+This verifies the experiment hybrid DIVA/BPA solver, which solves the higher-order
+Blatter-Pattyn Approximation inside a small region of interest, and the
+Depth-Averaged Viscosity Approximation everywhere else. The test case is one of the
+ISMIP-HOM experiments, which has small subglacial topographical features that lead
+to large inaccuracies in lower-order approximations like the DIVA.

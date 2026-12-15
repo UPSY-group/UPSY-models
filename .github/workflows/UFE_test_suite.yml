@@ -55,6 +55,7 @@ jobs:
             --test-prefix    component_test_  integrated_test_ \
             --not-in-ci      Ant_init_full_01  Halfar_dome_full  ISMIP_HOM_full  MISMIP_mod_calving \
                              MISMIP_mod_full  MISMIP_mod_melt_small  MISMIPplus_full  SSA_icestream_full \
+                             ISMIP_HOM_hybrid_DIVA_BPA_full \
             --batches-per-os 5 \
             --per-os-items   unit_tests
 
@@ -399,6 +400,31 @@ jobs:
         uses: ./.github/actions/run_and_check_test
         with:
           test_path: automated_testing/UFEMISM/integrated_test_Berends2023nudging_exp2_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: compare
+
+      - name: ISMIP_HOM_hybrid_DIVA_BPA_small (run)
+        id: ISMIP_HOM_hybrid_DIVA_BPA_small
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' && contains(matrix.tests, 'ISMIP_HOM_hybrid_DIVA_BPA_small') }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_ISMIP_HOM_hybrid_DIVA_BPA_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: run
+
+      - name: ISMIP_HOM_hybrid_DIVA_BPA_small (diff checksum logfiles)
+        if: ${{ !cancelled() && steps.ISMIP_HOM_hybrid_DIVA_BPA_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_ISMIP_HOM_hybrid_DIVA_BPA_small
+          reference_dir: ${{ matrix.reference_dir }}
+          stage: diff
+
+      - name: ISMIP_HOM_hybrid_DIVA_BPA_small (compare to reference)
+        if: ${{ !cancelled() && steps.ISMIP_HOM_hybrid_DIVA_BPA_small.outcome == 'success' }}
+        uses: ./.github/actions/run_and_check_test
+        with:
+          test_path: automated_testing/UFEMISM/integrated_test_ISMIP_HOM_hybrid_DIVA_BPA_small
           reference_dir: ${{ matrix.reference_dir }}
           stage: compare
 

@@ -90,23 +90,23 @@ module petsc_basic
       character(len=*), optional,          intent(in   ) :: PETSc_PCtype
     end subroutine solve_matrix_equation_PETSc
 
-    module subroutine combine_diag_scaled( op, dvec, scalar, dest)
-      type(tMat), intent(in   ) :: op
-      type(tVec), intent(in   ) :: dvec
+    module subroutine combine_diag_scaled( A, vec, scalar, B)
+      type(tMat), intent(in   ) :: A
+      type(tVec), intent(in   ) :: vec
       real(dp),   intent(in   ) :: scalar
-      type(tMat), intent(  out) :: dest
+      type(tMat), intent(  out) :: B
     end subroutine combine_diag_scaled
 
-    module subroutine add_diag_scaled( dest, op, dvec, scalar)
-      type(tMat), intent(inout) :: dest
-      type(tMat), intent(in   ) :: op
-      type(tVec), intent(in   ) :: dvec
+    module subroutine add_diag_scaled( A, B, vec, scalar)
+      type(tMat), intent(inout) :: A
+      type(tMat), intent(in   ) :: B
+      type(tVec), intent(in   ) :: vec
       real(dp),   intent(in   ) :: scalar
     end subroutine add_diag_scaled
 
-    module subroutine add_to_diagonal( dest, dvals)
-      type(tMat),             intent(inout) :: dest
-      real(dp), dimension(:), intent(in   ) :: dvals
+    module subroutine add_to_diagonal( A, vec)
+      type(tMat),             intent(inout) :: A
+      real(dp), dimension(:), intent(in   ) :: vec
     end subroutine add_to_diagonal
 
   end interface

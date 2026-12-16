@@ -20,7 +20,7 @@ module momentum_balance_solver_SSADIVA
   use mpi_distributed_shared_memory, only: gather_dist_shared_to_all
   use petsc_basic, only: solve_matrix_equation_PETSc, mat_CSR2petsc, vec_double2petsc, &
     combine_diag_scaled, add_diag_scaled, add_to_diagonal
-  use petsc, only: tMat, INSERT_VALUES, MAT_FINAL_ASSEMBLY, MAT_NEW_NONZERO_ALLOCATION_ERR, &
+  use petsc, only: PetscErrorF, tMat, INSERT_VALUES, MAT_FINAL_ASSEMBLY, MAT_NEW_NONZERO_ALLOCATION_ERR, &
     MATAIJ, PETSC_COMM_WORLD, PETSC_FALSE, MatSetSizes, MatCreate, MatSetType, &
     MatSetUp, MatSetOption, MatSetValues, MatAssemblyBegin, MatAssemblyEnd, &
     tVec, tIS, PETSC_NULL_VEC, MatDestroy, VecDestroy, &

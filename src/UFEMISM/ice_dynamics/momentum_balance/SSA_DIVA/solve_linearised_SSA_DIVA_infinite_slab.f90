@@ -7,8 +7,6 @@ contains
   subroutine solve_SSA_DIVA_linearised( self, u_ii_term, n_Axb_its, BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b)
     !< Solve the linearised SSA
 
-    use petsc, only: MatDestroy
-
     ! In/output variables:
     class(atype_momentum_balance_solver_SSADIVA),     intent(inout) :: self
     real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: u_ii_term             ! Term to add to the diagonal; either the basal friction coefficient in the SSA, or beta_eff in the DIVA
@@ -49,8 +47,6 @@ contains
     call solve_matrix_equation_PETSc( A, bb, uv_buv, self%PETSc_rtol, self%PETSc_abstol, n_Axb_its, &
       PETSc_KSPtype = C%stress_balance_PETSc_KSPtype, PETSc_PCtype = C%stress_balance_PETSc_PCtype)
 
-    call MatDestroy( A, ierr)
-
     ! Disentangle the u and v components of the velocity solution
     do ti = self%mesh%ti1, self%mesh%ti2
       self%u_vav_b( ti) = uv_buv( self%tiuv2n( ti,1))
@@ -59,6 +55,9 @@ contains
 
     call checksum( self%mesh%pai_Tri, self%u_vav_b, 'DIVA%u_vav_b')
     call checksum( self%mesh%pai_Tri, self%v_vav_b, 'DIVA%v_vav_b')
+
+    ! Clean up after yourself
+    PetscCall( MatDestroy( A, ierr))
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -99,8 +98,8 @@ contains
       if (BC_prescr_mask_b( ti) == 1) then
         ! Dirichlet boundary condition; velocities are prescribed for this triangle
 
-        call MatSetValues( Auu, 1, [ti-1], 1, [ti-1], [1._dp], INSERT_VALUES, ierr)
-        call MatSetValues( Avv, 1, [ti-1], 1, [ti-1], [1._dp], INSERT_VALUES, ierr)
+        PetscCall( MatSetValues( Auu, 1, [ti-1], 1, [ti-1], [1._dp], INSERT_VALUES, ierr))
+        PetscCall( MatSetValues( Avv, 1, [ti-1], 1, [ti-1], [1._dp], INSERT_VALUES, ierr))
         bb( self%tiuv2n( ti,1)) = BC_prescr_u_b( ti)
         bb( self%tiuv2n( ti,2)) = BC_prescr_v_b( ti)
 
@@ -129,10 +128,10 @@ contains
         end select
 
         call calc_BC_row_u( self, ti, choice_BC_u, ncols, cols, vals, bb( self%tiuv2n( ti,1)))
-        call MatSetValues( Auu, 1, [ti-1], ncols, cols( 1:ncols), vals( 1:ncols), INSERT_VALUES, ierr)
+        PetscCall( MatSetValues( Auu, 1, [ti-1], ncols, cols( 1:ncols), vals( 1:ncols), INSERT_VALUES, ierr))
 
         call calc_BC_row_v( self, ti, choice_BC_v, ncols, cols, vals, bb( self%tiuv2n( ti,2)))
-        call MatSetValues( Avv, 1, [ti-1], ncols, cols( 1:ncols), vals( 1:ncols), INSERT_VALUES, ierr)
+        PetscCall( MatSetValues( Avv, 1, [ti-1], ncols, cols( 1:ncols), vals( 1:ncols), INSERT_VALUES, ierr))
 
       end if
 
@@ -315,10 +314,10 @@ contains
 
     ! Boundary-condition rows can have entries (e.g. the "infinite" boundary
     ! condition's neighbours) outside the sparsity pattern of the SSA/DIVA rows
-    call MatSetOption( Auu, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE, ierr)
-    call MatSetOption( Auv, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE, ierr)
-    call MatSetOption( Avu, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE, ierr)
-    call MatSetOption( Avv, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE, ierr)
+    PetscCall( MatSetOption( Auu, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE, ierr))
+    PetscCall( MatSetOption( Auv, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE, ierr))
+    PetscCall( MatSetOption( Avu, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE, ierr))
+    PetscCall( MatSetOption( Avv, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE, ierr))
 
     ! Clear the boundary-condition rows in all four blocks (0-based triangle indices)
     allocate( BC_tris0( self%mesh%nTri_loc))
@@ -332,10 +331,10 @@ contains
 
     ! NOTE: MatZeroRows is collective, so it must be called on every process,
     !       including those that own no boundary-condition rows
-    call MatZeroRows( Auu, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr)
-    call MatZeroRows( Auv, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr)
-    call MatZeroRows( Avu, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr)
-    call MatZeroRows( Avv, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr)
+    PetscCall( MatZeroRows( Auu, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr))
+    PetscCall( MatZeroRows( Auv, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr))
+    PetscCall( MatZeroRows( Avu, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr))
+    PetscCall( MatZeroRows( Avv, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr))
 
     ! Load vector (driving stress; overwritten on the boundary-condition rows below)
     ! and current velocity solution
@@ -353,18 +352,24 @@ contains
     ! Boundary-condition rows
     call self%insert_SSA_DIVA_BC_rows( BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, Auu, Avv, bb)
 
-    call MatAssemblyBegin( Auu, MAT_FINAL_ASSEMBLY, ierr); call MatAssemblyEnd( Auu, MAT_FINAL_ASSEMBLY, ierr)
-    call MatAssemblyBegin( Auv, MAT_FINAL_ASSEMBLY, ierr); call MatAssemblyEnd( Auv, MAT_FINAL_ASSEMBLY, ierr)
-    call MatAssemblyBegin( Avu, MAT_FINAL_ASSEMBLY, ierr); call MatAssemblyEnd( Avu, MAT_FINAL_ASSEMBLY, ierr)
-    call MatAssemblyBegin( Avv, MAT_FINAL_ASSEMBLY, ierr); call MatAssemblyEnd( Avv, MAT_FINAL_ASSEMBLY, ierr)
+    PetscCall( MatAssemblyBegin( Auu, MAT_FINAL_ASSEMBLY, ierr))
+    PetscCall( MatAssemblyBegin( Auv, MAT_FINAL_ASSEMBLY, ierr))
+    PetscCall( MatAssemblyBegin( Avu, MAT_FINAL_ASSEMBLY, ierr))
+    PetscCall( MatAssemblyBegin( Avv, MAT_FINAL_ASSEMBLY, ierr))
+
+    PetscCall( MatAssemblyEnd( Auu, MAT_FINAL_ASSEMBLY, ierr))
+    PetscCall( MatAssemblyEnd( Auv, MAT_FINAL_ASSEMBLY, ierr))
+    PetscCall( MatAssemblyEnd( Avu, MAT_FINAL_ASSEMBLY, ierr))
+    PetscCall( MatAssemblyEnd( Avv, MAT_FINAL_ASSEMBLY, ierr))
 
     ! Combine the four blocks into the interleaved stiffness matrix
     call self%combine_uv_blocks_interleaved( Auu, Auv, Avu, Avv, A)
 
-    call MatDestroy( Auu, ierr)
-    call MatDestroy( Auv, ierr)
-    call MatDestroy( Avu, ierr)
-    call MatDestroy( Avv, ierr)
+    ! Clean up after yourself
+    PetscCall( MatDestroy( Auu, ierr))
+    PetscCall( MatDestroy( Auv, ierr))
+    PetscCall( MatDestroy( Avu, ierr))
+    PetscCall( MatDestroy( Avv, ierr))
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -396,18 +401,16 @@ contains
     ! Row/column of u (resp. v) of this process' triangles ti1..ti2 in the combined
     ! matrix: tiuv2n( ti,1) (resp. tiuv2n( ti,2)), minus 1 for PETSc's 0-based
     ! indexing. Consecutive triangles are 2 rows apart, since u and v are interleaved.
-    call ISCreateStride( PETSC_COMM_WORLD, self%mesh%nTri_loc, self%tiuv2n( self%mesh%ti1,1) - 1, &
-      self%tiuv2n( self%mesh%ti1+1,1) - self%tiuv2n( self%mesh%ti1,1), is_u, ierr)
-    call ISCreateStride( PETSC_COMM_WORLD, self%mesh%nTri_loc, self%tiuv2n( self%mesh%ti1,2) - 1, &
-      self%tiuv2n( self%mesh%ti1+1,2) - self%tiuv2n( self%mesh%ti1,2), is_v, ierr)
+    PetscCall( ISCreateStride( PETSC_COMM_WORLD, self%mesh%nTri_loc, self%tiuv2n( self%mesh%ti1,1) - 1, self%tiuv2n( self%mesh%ti1+1,1) - self%tiuv2n( self%mesh%ti1,1), is_u, ierr))
+    PetscCall( ISCreateStride( PETSC_COMM_WORLD, self%mesh%nTri_loc, self%tiuv2n( self%mesh%ti1,2) - 1, self%tiuv2n( self%mesh%ti1+1,2) - self%tiuv2n( self%mesh%ti1,2), is_v, ierr))
 
-    call MatCreateNest( PETSC_COMM_WORLD, 2, [is_u, is_v], 2, [is_u, is_v], &
-      [Auu, Auv, Avu, Avv], A_nest, ierr)
-    call MatConvert( A_nest, MATAIJ, MAT_INITIAL_MATRIX, A, ierr)
+    PetscCall( MatCreateNest( PETSC_COMM_WORLD, 2, [is_u, is_v], 2, [is_u, is_v], [Auu, Auv, Avu, Avv], A_nest, ierr))
+    PetscCall( MatConvert( A_nest, MATAIJ, MAT_INITIAL_MATRIX, A, ierr))
 
-    call MatDestroy( A_nest, ierr)
-    call ISDestroy( is_u, ierr)
-    call ISDestroy( is_v, ierr)
+    ! Clean up after yourself
+    PetscCall( MatDestroy( A_nest, ierr))
+    PetscCall( ISDestroy( is_u, ierr))
+    PetscCall( ISDestroy( is_v, ierr))
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -453,51 +456,46 @@ contains
 
     ! Local variables:
     character(len=*), parameter         :: routine_name = 'build_SSA_DIVA_stiffness_blocks_petsc'
-    type(tMat)                          :: D2x, D2y, D2xy, Dx, Dy
-    type(tVec)                          :: N_vec, Nx_vec, Ny_vec
+    type(tMat)                          :: M2_ddx_b_b, M2_ddy_b_b, M2_d2dx2_b_b, M2_d2dxdy_b_b, M2_d2dy2_b_b
+    type(tVec)                          :: N_b, dN_dx_b, dN_dy_b
     real(dp), dimension(:), allocatable :: diag_term
     integer                             :: ierr
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Shared b->b FD operators, converted to PETSc (fresh every call, matching the
-    ! rest of this solver's PETSc conversions)
-    call mat_CSR2petsc( self%mesh%M2_d2dx2_b_b,  D2x)
-    call mat_CSR2petsc( self%mesh%M2_d2dy2_b_b,  D2y)
-    call mat_CSR2petsc( self%mesh%M2_d2dxdy_b_b, D2xy)
-    call mat_CSR2petsc( self%mesh%M2_ddx_b_b,    Dx)
-    call mat_CSR2petsc( self%mesh%M2_ddy_b_b,    Dy)
+    ! Convert operator matrices from UPSY CSR-format to PETSc matrices
+    call mat_CSR2petsc( self%mesh%M2_ddx_b_b, M2_ddx_b_b)
+    call mat_CSR2petsc( self%mesh%M2_ddy_b_b, M2_ddy_b_b)
+    call mat_CSR2petsc( self%mesh%M2_d2dx2_b_b, M2_d2dx2_b_b)
+    call mat_CSR2petsc( self%mesh%M2_d2dxdy_b_b, M2_d2dxdy_b_b)
+    call mat_CSR2petsc( self%mesh%M2_d2dy2_b_b, M2_d2dy2_b_b)
 
-    call vec_double2petsc( self%N_b,     N_vec)
-    call vec_double2petsc( self%dN_dx_b, Nx_vec)
-    call vec_double2petsc( self%dN_dy_b, Ny_vec)
+    call vec_double2petsc( self%N_b,     N_b)
+    call vec_double2petsc( self%dN_dx_b, dN_dx_b)
+    call vec_double2petsc( self%dN_dy_b, dN_dy_b)
 
     !   4 N d2u/dx2  + 4 dN/dx du/dx + N d2u/dy2 + dN/dy du/dy - beta_b u + ...
     !   3 N d2v/dxdy + 2 dN/dx dv/dy +             dN/dy dv/dx = -tau_dx
-    call combine_diag_scaled( D2x,  N_vec,  4._dp, Auu)
-    call add_diag_scaled(     Auu,  Dx,     Nx_vec, 4._dp)
-    call add_diag_scaled(     Auu,  D2y,    N_vec,  1._dp)
-    call add_diag_scaled(     Auu,  Dy,     Ny_vec, 1._dp)
+    call combine_diag_scaled(  M2_d2dx2_b_b , N_b    , 4._dp, Auu)
+    call add_diag_scaled( Auu, M2_ddx_b_b   , dN_dx_b, 4._dp)
+    call add_diag_scaled( Auu, M2_d2dy2_b_b , N_b    , 1._dp)
+    call add_diag_scaled( Auu, M2_ddy_b_b   , dN_dy_b, 1._dp)
 
-    call combine_diag_scaled( D2xy, N_vec,  3._dp, Auv)
-    call add_diag_scaled(     Auv,  Dy,     Nx_vec, 2._dp)
-    call add_diag_scaled(     Auv,  Dx,     Ny_vec, 1._dp)
+    call combine_diag_scaled(  M2_d2dxdy_b_b, N_b    , 3._dp, Auv)
+    call add_diag_scaled( Auv, M2_ddy_b_b   , dN_dx_b, 2._dp)
+    call add_diag_scaled( Auv, M2_ddx_b_b   , dN_dy_b, 1._dp)
 
     !   4 N d2v/dy2  + 4 dN/dy dv/dy + N d2v/dx2 + dN/dx dv/dx - beta_b v + ...
     !   3 N d2u/dxdy + 2 dN/dy du/dx +             dN/dx du/dy = -tau_dy
-    call combine_diag_scaled( D2y,  N_vec,  4._dp, Avv)
-    call add_diag_scaled(     Avv,  Dy,     Ny_vec, 4._dp)
-    call add_diag_scaled(     Avv,  D2x,    N_vec,  1._dp)
-    call add_diag_scaled(     Avv,  Dx,     Nx_vec, 1._dp)
+    call combine_diag_scaled(  M2_d2dy2_b_b , N_b    , 4._dp, Avv)
+    call add_diag_scaled( Avv, M2_ddy_b_b   , dN_dy_b, 4._dp)
+    call add_diag_scaled( Avv, M2_d2dx2_b_b , N_b    , 1._dp)
+    call add_diag_scaled( Avv, M2_ddx_b_b   , dN_dx_b, 1._dp)
 
-    call combine_diag_scaled( D2xy, N_vec,  3._dp, Avu)
-    call add_diag_scaled(     Avu,  Dx,     Ny_vec, 2._dp)
-    call add_diag_scaled(     Avu,  Dy,     Nx_vec, 1._dp)
-
-    call VecDestroy( N_vec, ierr)
-    call VecDestroy( Nx_vec, ierr)
-    call VecDestroy( Ny_vec, ierr)
+    call combine_diag_scaled(  M2_d2dxdy_b_b, N_b    , 3._dp, Avu)
+    call add_diag_scaled( Avu, M2_ddx_b_b   , dN_dy_b, 2._dp)
+    call add_diag_scaled( Avu, M2_ddy_b_b   , dN_dx_b, 1._dp)
 
     allocate( diag_term( self%mesh%ti1:self%mesh%ti2))
     diag_term = -u_ii_term
@@ -508,11 +506,15 @@ contains
     call add_to_diagonal( Auu, diag_term)
     call add_to_diagonal( Avv, diag_term)
 
-    call MatDestroy( D2x,  ierr)
-    call MatDestroy( D2y,  ierr)
-    call MatDestroy( D2xy, ierr)
-    call MatDestroy( Dx,   ierr)
-    call MatDestroy( Dy,   ierr)
+    ! Clean up after yourself
+    PetscCall( MatDestroy( M2_ddx_b_b   , ierr))
+    PetscCall( MatDestroy( M2_ddy_b_b   , ierr))
+    PetscCall( MatDestroy( M2_d2dx2_b_b , ierr))
+    PetscCall( MatDestroy( M2_d2dxdy_b_b, ierr))
+    PetscCall( MatDestroy( M2_d2dy2_b_b , ierr))
+    PetscCall( VecDestroy( N_b    , ierr))
+    PetscCall( VecDestroy( dN_dx_b, ierr))
+    PetscCall( VecDestroy( dN_dy_b, ierr))
 
     ! Finalise routine path
     call finalise_routine( routine_name)

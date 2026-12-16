@@ -2,6 +2,9 @@ submodule(momentum_balance_solver_SSADIVA) solve_linearised_SSA_DIVA_infinite_sl
 
 #include <petsc/finclude/petscsys.h>
 
+integer, parameter :: uv_u = 1
+integer, parameter :: uv_v = 2
+
 contains
 
   subroutine solve_SSA_DIVA_linearised( self, u_ii_term, n_Axb_its, BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b)
@@ -344,11 +347,8 @@ contains
     !< the domain border) into the u-u and v-v blocks of the stiffness matrix, and set
     !< the corresponding entries of the load vector.
     !<
-    !< None of these boundary conditions couple u to v, so the u-v and v-u blocks are
-    !< zero on these rows. The caller must have cleared these rows in all four blocks
+    !< The caller must have cleared these rows in all four blocks
     !< (MatZeroRows) before calling this routine, and must assemble Auu and Avv after.
-    !< Column indices are plain (0-based) triangle indices, since the blocks are
-    !< nTri x nTri matrices.
 
     ! In/output variables:
     class(atype_momentum_balance_solver_SSADIVA),     intent(in   ) :: self
@@ -360,10 +360,8 @@ contains
 
     ! Local variables:
     character(len=*), parameter   :: routine_name = 'insert_SSA_DIVA_BC_rows'
+    integer                       :: ti
     character(len=:), allocatable :: choice_BC_u, choice_BC_v
-    integer,  dimension(4)        :: cols
-    real(dp), dimension(4)        :: vals
-    integer                       :: ti, ncols, ierr
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -373,10 +371,8 @@ contains
       if (BC_prescr_mask_b( ti) == 1) then
         ! Dirichlet boundary condition; velocities are prescribed for this triangle
 
-        PetscCall( MatSetValues( Auu, 1, [ti-1], 1, [ti-1], [1._dp], INSERT_VALUES, ierr))
-        PetscCall( MatSetValues( Avv, 1, [ti-1], 1, [ti-1], [1._dp], INSERT_VALUES, ierr))
-        bb( self%tiuv2n( ti,1)) = BC_prescr_u_b( ti)
-        bb( self%tiuv2n( ti,2)) = BC_prescr_v_b( ti)
+        call insert_SSA_DIVA_BC_row( self, ti, uv_u, 'prescribed', Auu, bb, uv_prescribed = BC_prescr_u_b( ti))
+        call insert_SSA_DIVA_BC_row( self, ti, uv_v, 'prescribed', Avv, bb, uv_prescribed = BC_prescr_u_b( ti))
 
       elseif (self%mesh%TriBI( ti) > 0) then
         ! Domain border: apply boundary conditions
@@ -402,11 +398,8 @@ contains
           choice_BC_v = C%BC_v_west
         end select
 
-        call calc_BC_row_u( self, ti, choice_BC_u, ncols, cols, vals, bb( self%tiuv2n( ti,1)))
-        PetscCall( MatSetValues( Auu, 1, [ti-1], ncols, cols( 1:ncols), vals( 1:ncols), INSERT_VALUES, ierr))
-
-        call calc_BC_row_v( self, ti, choice_BC_v, ncols, cols, vals, bb( self%tiuv2n( ti,2)))
-        PetscCall( MatSetValues( Avv, 1, [ti-1], ncols, cols( 1:ncols), vals( 1:ncols), INSERT_VALUES, ierr))
+        call insert_SSA_DIVA_BC_row( self, ti, uv_u, choice_BC_u, Auu, bb)
+        call insert_SSA_DIVA_BC_row( self, ti, uv_v, choice_BC_v, Avv, bb)
 
       end if
 
@@ -417,48 +410,63 @@ contains
 
   end subroutine insert_SSA_DIVA_BC_rows
 
-  subroutine calc_BC_row_u( self, ti, choice_BC_u, ncols, cols, vals, b)
-    !< Matrix row (u-u block; 0-based triangle column indices) and load vector entry
-    !< representing the boundary condition for u on domain-border triangle ti
+  subroutine insert_SSA_DIVA_BC_row( self, ti, uv, choice_BC, Auu_or_Avv, bb, uv_prescribed)
 
     ! In/output variables:
     class(atype_momentum_balance_solver_SSADIVA), intent(in   ) :: self
     integer,                                      intent(in   ) :: ti
-    character(len=*),                             intent(in   ) :: choice_BC_u
-    integer,                                      intent(  out) :: ncols
-    integer,  dimension(4),                       intent(  out) :: cols
-    real(dp), dimension(4),                       intent(  out) :: vals
-    real(dp),                                     intent(  out) :: b
+    integer,                                      intent(in   ) :: uv
+    character(len=*),                             intent(in   ) :: choice_BC
+    type(tMat),                                   intent(inout) :: Auu_or_Avv
+    real(dp), dimension(:), allocatable,          intent(inout) :: bb
+    real(dp),                           optional, intent(in   ) :: uv_prescribed
 
     ! Local variables:
-    real(dp) :: u_fixed, y, till_yield_stress
+    real(dp)               :: u_fixed, y, till_yield_stress
+    integer,  dimension(4) :: cols
+    real(dp), dimension(4) :: vals
+    integer                :: ncols, ierr
+    real(dp)               :: bb_val
 
-    select case (choice_BC_u)
+    select case (choice_BC)
     case default
-      call crash('unknown choice_BC_u "' // trim( choice_BC_u) // '"!')
+      call crash('unknown choice_BC "' // trim( choice_BC) // '"!')
+
+    case ('prescribed')
+
+      call calc_BC_row_identity( ti, ncols, cols, vals)
+      bb_val = uv_prescribed
+
     case('infinite')
-      ! du/dx = 0
+      ! du/dx or dv/dx = 0
       !
       ! NOTE: using the d/dx operator matrix doesn't always work well, not sure why...
 
       ! Set u on this triangle equal to the average value on its neighbours
       call calc_BC_row_infinite( self, ti, ncols, cols, vals)
-      b = 0._dp
+      bb_val = 0._dp
 
     case ('zero')
-      ! u = 0
+      ! u or v = 0
 
       call calc_BC_row_identity( ti, ncols, cols, vals)
-      b = 0._dp
+      bb_val = 0._dp
 
     case ('periodic_ISMIP-HOM')
-      ! Prescribe u on the border
+      ! Prescribe u on the border, v = 0
 
       call calc_BC_row_identity( ti, ncols, cols, vals)
-      b = u_BC_ISMIP_HOM_surf()
+
+      if (uv == uv_u) then
+        bb_val = u_BC_ISMIP_HOM_surf()
+      elseif (uv == uv_v) then
+        bb_val = 0._dp
+      else
+        call crash('invalid uv = {int_01}', int_01 = uv)
+      end if
 
     case ('infinite_SSA_icestream')
-      ! Just set values on the domain border to the analytical solution
+      ! Just set u on the domain border to the analytical solution, v = 0
 
       y = self%mesh%Trigc( ti,2)
       call Schoof2006_icestream( C%uniform_Glens_flow_factor, C%Glens_flow_law_exponent, C%refgeo_idealised_SSA_icestream_Hi, &
@@ -466,52 +474,22 @@ contains
         y, u_fixed, till_yield_stress)
 
       call calc_BC_row_identity( ti, ncols, cols, vals)
-      b = u_fixed
+
+      if (uv == uv_u) then
+        bb_val = u_fixed
+      elseif (uv == uv_v) then
+        bb_val = 0._dp
+      else
+        call crash('invalid uv = {int_01}', int_01 = uv)
+      end if
 
     end select
 
-  end subroutine calc_BC_row_u
+    ! Set the matrix row and load vector (row/column index = triangle index - 1, because PETSc indexes from zero...)
+    PetscCall( MatSetValues( Auu_or_Avv, 1, [ti-1], ncols, cols( 1:ncols), vals( 1:ncols), INSERT_VALUES, ierr))
+    bb( self%tiuv2n( ti,uv)) = bb_val
 
-  subroutine calc_BC_row_v( self, ti, choice_BC_v, ncols, cols, vals, b)
-    !< Matrix row (v-v block; 0-based triangle column indices) and load vector entry
-    !< representing the boundary condition for v on domain-border triangle ti
-
-    ! In/output variables:
-    class(atype_momentum_balance_solver_SSADIVA), intent(in   ) :: self
-    integer,                                      intent(in   ) :: ti
-    character(len=*),                             intent(in   ) :: choice_BC_v
-    integer,                                      intent(  out) :: ncols
-    integer,  dimension(4),                       intent(  out) :: cols
-    real(dp), dimension(4),                       intent(  out) :: vals
-    real(dp),                                     intent(  out) :: b
-
-    select case (choice_BC_v)
-    case default
-      call crash('unknown choice_BC_v "' // trim( choice_BC_v) // '"!')
-    case('infinite')
-      ! dv/dx = 0
-      !
-      ! NOTE: using the d/dx operator matrix doesn't always work well, not sure why...
-
-      ! Set v on this triangle equal to the average value on its neighbours
-      call calc_BC_row_infinite( self, ti, ncols, cols, vals)
-      b = 0._dp
-
-    case ('zero')
-      ! v = 0
-
-      call calc_BC_row_identity( ti, ncols, cols, vals)
-      b = 0._dp
-
-    case ('periodic_ISMIP-HOM')
-      ! Just set v=0 on the border
-
-      call calc_BC_row_identity( ti, ncols, cols, vals)
-      b = 0._dp
-
-    end select
-
-  end subroutine calc_BC_row_v
+  end subroutine insert_SSA_DIVA_BC_row
 
   subroutine calc_BC_row_infinite( self, ti, ncols, cols, vals)
     !< Matrix row setting the value on triangle ti equal to the average of its neighbours
@@ -520,7 +498,7 @@ contains
     class(atype_momentum_balance_solver_SSADIVA), intent(in   ) :: self
     integer,                                      intent(in   ) :: ti
     integer,                                      intent(  out) :: ncols
-    integer,  dimension(4),                       intent(  out) :: cols
+    integer,  dimension(4),                       intent(  out) :: cols   ! Column index = triangle index - 1, because PETSc indexes from zero...
     real(dp), dimension(4),                       intent(  out) :: vals
 
     ! Local variables:
@@ -548,7 +526,7 @@ contains
     ! In/output variables:
     integer,                intent(in   ) :: ti
     integer,                intent(  out) :: ncols
-    integer,  dimension(4), intent(  out) :: cols
+    integer,  dimension(4), intent(  out) :: cols   ! Column index = triangle index - 1, because PETSc indexes from zero...
     real(dp), dimension(4), intent(  out) :: vals
 
     ncols = 1

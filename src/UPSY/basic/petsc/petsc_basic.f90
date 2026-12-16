@@ -104,8 +104,9 @@ module petsc_basic
       real(dp),   intent(in   ) :: scalar
     end subroutine add_diag_scaled
 
-    module subroutine add_to_diagonal( A, vec)
+    module subroutine add_to_diagonal( A, scalar, vec)
       type(tMat),             intent(inout) :: A
+      real(dp),               intent(in   ) :: scalar
       real(dp), dimension(:), intent(in   ) :: vec
     end subroutine add_to_diagonal
 

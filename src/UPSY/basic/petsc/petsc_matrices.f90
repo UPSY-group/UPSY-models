@@ -198,22 +198,25 @@ contains
 
   end subroutine add_diag_scaled
 
-  subroutine add_to_diagonal( A, vec)
-    !< A = A + diag( vec)
+  subroutine add_to_diagonal( A, scalar, vec)
+    !< A = A + scalar * diag( vec)
 
     ! In/output variables:
     type(tMat),             intent(inout) :: A
+    real(dp),               intent(in   ) :: scalar
     real(dp), dimension(:), intent(in   ) :: vec
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'add_to_diagonal'
-    type(tVec)                  :: dvec
-    integer                     :: ierr
+    character(len=*), parameter      :: routine_name = 'add_to_diagonal'
+    real(dp), dimension(size(vec,1)) :: vec_scaled
+    type(tVec)                       :: dvec
+    integer                          :: ierr
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    call vec_double2petsc( vec, dvec)
+    vec_scaled = scalar * vec
+    call vec_double2petsc( vec_scaled, dvec)
     PetscCall( MatDiagonalSet( A, dvec, ADD_VALUES, ierr))
     PetscCall( VecDestroy( dvec, ierr))
 

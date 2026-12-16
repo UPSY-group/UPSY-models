@@ -458,7 +458,6 @@ contains
     character(len=*), parameter         :: routine_name = 'build_SSA_DIVA_stiffness_blocks_petsc'
     type(tMat)                          :: M2_ddx_b_b, M2_ddy_b_b, M2_d2dx2_b_b, M2_d2dxdy_b_b, M2_d2dy2_b_b
     type(tVec)                          :: N_b, dN_dx_b, dN_dy_b
-    real(dp), dimension(:), allocatable :: diag_term
     integer                             :: ierr
 
     ! Add routine to path
@@ -475,36 +474,29 @@ contains
     call vec_double2petsc( self%dN_dx_b, dN_dx_b)
     call vec_double2petsc( self%dN_dy_b, dN_dy_b)
 
-    !   4 N d2u/dx2  + 4 dN/dx du/dx + N d2u/dy2 + dN/dy du/dy - beta_b u + ...
-    !   3 N d2v/dxdy + 2 dN/dx dv/dy +             dN/dy dv/dx = -tau_dx
+    ! 4 N d2u/dx2 + 4 dN/dx du/dx + N d2u/dy2 + dN/dy du/dy - beta_b u ...
     call combine_diag_scaled(  M2_d2dx2_b_b , N_b    , 4._dp, Auu)
     call add_diag_scaled( Auu, M2_ddx_b_b   , dN_dx_b, 4._dp)
     call add_diag_scaled( Auu, M2_d2dy2_b_b , N_b    , 1._dp)
     call add_diag_scaled( Auu, M2_ddy_b_b   , dN_dy_b, 1._dp)
+    call add_to_diagonal( Auu, -1._dp, u_ii_term)
 
+    ! ... + 3 N d2v/dxdy + 2 dN/dx dv/dy + dN/dy dv/dx = -tau_dx
     call combine_diag_scaled(  M2_d2dxdy_b_b, N_b    , 3._dp, Auv)
     call add_diag_scaled( Auv, M2_ddy_b_b   , dN_dx_b, 2._dp)
     call add_diag_scaled( Auv, M2_ddx_b_b   , dN_dy_b, 1._dp)
 
-    !   4 N d2v/dy2  + 4 dN/dy dv/dy + N d2v/dx2 + dN/dx dv/dx - beta_b v + ...
-    !   3 N d2u/dxdy + 2 dN/dy du/dx +             dN/dx du/dy = -tau_dy
+    ! 4 N d2v/dy2  + 4 dN/dy dv/dy + N d2v/dx2 + dN/dx dv/dx - beta_b v ...
     call combine_diag_scaled(  M2_d2dy2_b_b , N_b    , 4._dp, Avv)
     call add_diag_scaled( Avv, M2_ddy_b_b   , dN_dy_b, 4._dp)
     call add_diag_scaled( Avv, M2_d2dx2_b_b , N_b    , 1._dp)
     call add_diag_scaled( Avv, M2_ddx_b_b   , dN_dx_b, 1._dp)
+    call add_to_diagonal( Avv, -1._dp, u_ii_term)
 
+    ! ... + 3 N d2u/dxdy + 2 dN/dy du/dx + dN/dx du/dy = -tau_dy
     call combine_diag_scaled(  M2_d2dxdy_b_b, N_b    , 3._dp, Avu)
     call add_diag_scaled( Avu, M2_ddx_b_b   , dN_dy_b, 2._dp)
     call add_diag_scaled( Avu, M2_ddy_b_b   , dN_dx_b, 1._dp)
-
-    allocate( diag_term( self%mesh%ti1:self%mesh%ti2))
-    diag_term = -u_ii_term
-
-    ! Diagonal friction / beta_eff term: every triangle's own row already has a
-    ! nonzero self-entry in the shared operators (the local stencil always
-    ! includes the triangle itself), so this adds to an existing diagonal entry
-    call add_to_diagonal( Auu, diag_term)
-    call add_to_diagonal( Avv, diag_term)
 
     ! Clean up after yourself
     PetscCall( MatDestroy( M2_ddx_b_b   , ierr))

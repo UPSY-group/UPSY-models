@@ -840,9 +840,9 @@ contains
     integer :: id_dim_nna, id_dim_nnauv, id_dim_nnak, id_dim_nnaks, id_dim_nnakuv, id_dim_nnaksuv
     integer :: id_var_n2vi, id_var_n2viuv, id_var_n2vik, id_var_n2vikuv, id_var_n2viks, id_var_n2viksuv
     integer :: id_var_vi2n, id_var_viuv2n, id_var_vik2n, id_var_vikuv2n, id_var_viks2n, id_var_viksuv2n
-    integer :: id_dim_nnb, id_dim_nnbuv, id_dim_nnbk, id_dim_nnbks, id_dim_nnbkuv, id_dim_nnbksuv
-    integer :: id_var_n2ti, id_var_n2tiuv, id_var_n2tik, id_var_n2tikuv, id_var_n2tiks, id_var_n2tiksuv
-    integer :: id_var_ti2n, id_var_tiuv2n, id_var_tik2n, id_var_tikuv2n, id_var_tiks2n, id_var_tiksuv2n
+    integer :: id_dim_nnb, id_dim_nnbk, id_dim_nnbks, id_dim_nnbkuv, id_dim_nnbksuv
+    integer :: id_var_n2ti, id_var_n2tik, id_var_n2tikuv, id_var_n2tiks, id_var_n2tiksuv
+    integer :: id_var_ti2n, id_var_tik2n, id_var_tikuv2n, id_var_tiks2n, id_var_tiksuv2n
     integer :: id_dim_nnc, id_dim_nncuv, id_dim_nnck, id_dim_nncks, id_dim_nnckuv, id_dim_nncksuv
     integer :: id_var_n2ei, id_var_n2eiuv, id_var_n2eik, id_var_n2eikuv, id_var_n2eiks, id_var_n2eiksuv
     integer :: id_var_ei2n, id_var_eiuv2n, id_var_eik2n, id_var_eikuv2n, id_var_eiks2n, id_var_eiksuv2n
@@ -907,7 +907,6 @@ contains
     ! Create dimensions
     call create_dimension( filename, grp_ncid, 'nnb'    , mesh%nnb    , id_dim_nnb)
     call create_dimension( filename, grp_ncid, 'nnb'    , mesh%nnb    , id_dim_nnb)
-    call create_dimension( filename, grp_ncid, 'nnbuv'  , mesh%nnbuv  , id_dim_nnbuv)
     call create_dimension( filename, grp_ncid, 'nnbk'   , mesh%nnbk   , id_dim_nnbk)
     call create_dimension( filename, grp_ncid, 'nnbks'  , mesh%nnbks  , id_dim_nnbks)
     call create_dimension( filename, grp_ncid, 'nnbkuv' , mesh%nnbkuv , id_dim_nnbkuv)
@@ -915,13 +914,11 @@ contains
 
     ! Create variables
     call create_variable( filename, grp_ncid, 'n2ti'    , NF90_INT, [id_dim_nnb                             ], id_var_n2ti)
-    call create_variable( filename, grp_ncid, 'n2tiuv'  , NF90_INT, [id_dim_nnbuv  , id_dim_two             ], id_var_n2tiuv)
     call create_variable( filename, grp_ncid, 'n2tik'   , NF90_INT, [id_dim_nnbk   , id_dim_two             ], id_var_n2tik)
     call create_variable( filename, grp_ncid, 'n2tikuv' , NF90_INT, [id_dim_nnbkuv , id_dim_three           ], id_var_n2tikuv)
     call create_variable( filename, grp_ncid, 'n2tiks'  , NF90_INT, [id_dim_nnbks  , id_dim_two             ], id_var_n2tiks)
     call create_variable( filename, grp_ncid, 'n2tiksuv', NF90_INT, [id_dim_nnbksuv, id_dim_three           ], id_var_n2tiksuv)
     call create_variable( filename, grp_ncid, 'ti2n'    , NF90_INT, [id_dim_ti                              ], id_var_ti2n)
-    call create_variable( filename, grp_ncid, 'tiuv2n'  , NF90_INT, [id_dim_ti                  , id_dim_two], id_var_tiuv2n)
     call create_variable( filename, grp_ncid, 'tik2n'   , NF90_INT, [id_dim_ti     , id_dim_nz              ], id_var_tik2n)
     call create_variable( filename, grp_ncid, 'tikuv2n' , NF90_INT, [id_dim_ti     , id_dim_nz,   id_dim_two], id_var_tikuv2n)
     call create_variable( filename, grp_ncid, 'tiks2n'  , NF90_INT, [id_dim_ti     , id_dim_nzp1            ], id_var_tiks2n)
@@ -929,13 +926,11 @@ contains
 
     ! Write variables
     call write_var_primary( filename, grp_ncid, id_var_n2ti    , mesh%n2ti)
-    call write_var_primary( filename, grp_ncid, id_var_n2tiuv  , mesh%n2tiuv)
     call write_var_primary( filename, grp_ncid, id_var_n2tik   , mesh%n2tik)
     call write_var_primary( filename, grp_ncid, id_var_n2tikuv , mesh%n2tikuv)
     call write_var_primary( filename, grp_ncid, id_var_n2tiks  , mesh%n2tiks)
     call write_var_primary( filename, grp_ncid, id_var_n2tiksuv, mesh%n2tiksuv)
     call write_var_primary( filename, grp_ncid, id_var_ti2n    , mesh%ti2n)
-    call write_var_primary( filename, grp_ncid, id_var_tiuv2n  , mesh%tiuv2n)
     call write_var_primary( filename, grp_ncid, id_var_tik2n   , mesh%tik2n)
     call write_var_primary( filename, grp_ncid, id_var_tikuv2n , mesh%tikuv2n)
     call write_var_primary( filename, grp_ncid, id_var_tiks2n  , mesh%tiks2n)

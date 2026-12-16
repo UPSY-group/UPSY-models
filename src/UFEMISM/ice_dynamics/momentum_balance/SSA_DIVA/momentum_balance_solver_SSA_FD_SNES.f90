@@ -16,17 +16,14 @@ module momentum_balance_solver_SSA_FD_SNES
   ! derivation is in SSA_FD_SNES_jacobian_derivation.tex; the Jacobian is checked
   ! against a finite difference of the residual (see the plan).
   !
-  ! Assembly is entirely native PETSc, with no CSR round-trip and none of the
-  ! interleaved (odd row = u, even row = v) tiuv2n numbering the FD SSA/DIVA
-  ! solvers use: every PETSc object this solver builds (residual, Jacobian,
-  ! solution vector) uses a "native" numbering instead - for triangle ti, its u-
-  ! and v-rows/columns sit in this rank's own contiguous u-block then v-block (see
-  ! compute_native_row_mapping). A(u) is built by assembling four 2x2 blocks
-  ! (x-stress/y-stress rows vs x-velocity/y-velocity columns) directly from the
-  ! shared FD operator matrices via PETSc's MatDiagonalScale/MatAXPY
-  ! (atype_momentum_balance_solver_SSADIVA%build_SSA_DIVA_stiffness_blocks_petsc,
-  ! solve_linearised_SSA_DIVA_petsc_block.f90) and re-targeting the result into the
-  ! native numbering (assemble_SSA_FD_SNES_stiffness_matrix_petsc_native); the
+  ! Assembly is entirely in PETSc. A(u) and b(u) come from the shared SSA/DIVA
+  ! assembly (atype_momentum_balance_solver_SSADIVA%assemble_SSA_DIVA_linearised_matrix_eq,
+  ! solve_linearised_SSA_DIVA_petsc_block.f90): four nTri x nTri blocks
+  ! (x-stress/y-stress rows vs x-velocity/y-velocity columns) built directly from
+  ! the shared FD operator matrices via PETSc's MatDiagonalScale/MatAXPY, combined
+  ! with MatCreateNest into one matrix in the interleaved numbering (u and v of
+  ! triangle ti in global rows 2*ti-2 and 2*ti-1, 0-based). Every PETSc object this
+  ! solver builds (residual, Jacobian, solution vector) uses that same numbering.
   ! The Jacobian's coefficient-derivative term is assembled the same way, but as
   ! chained PETSc matrix products (MatMatMult/MatDiagonalScale/MatAXPY) rather than
   ! accumulating individual entries: both the Glen shear-thinning term dN/du and
@@ -39,7 +36,7 @@ module momentum_balance_solver_SSA_FD_SNES
   ! the distributed b<->a communication on their own.
   !
   ! This term is itself split into three physically distinct contributions, each
-  ! its own subroutine returning a complete native (2*nTri x 2*nTri) matrix -
+  ! its own subroutine returning a complete (2*nTri x 2*nTri) matrix -
   ! calc_Jacobian_contribution_N (N's own dependence on the velocity),
   ! calc_Jacobian_contribution_N_gradients (dN/dx, dN/dy's dependence), and
   ! calc_Jacobian_contribution_friction (the sliding law's dependence) - so
@@ -94,7 +91,7 @@ module momentum_balance_solver_SSA_FD_SNES
   use mpi_basic, only: par
   use mpi_f08, only: MPI_ALLREDUCE, MPI_IN_PLACE, MPI_LOR, MPI_LOGICAL, MPI_COMM_WORLD
   use petsc, only: PETSC_COMM_WORLD, PETSC_NULL_VEC, PETSC_DEFAULT_REAL, PETSC_FALSE, &
-    tSNES, tVec, tMat, tKSP, tPC, tIS, &
+    tSNES, tVec, tMat, tKSP, tPC, &
     SNESCreate, SNESDestroy, SNESSetType, SNESNEWTONLS, SNESSetTolerances, SNESGetKSP, &
     SNESSolve, SNESGetIterationNumber, SNESGetLinearSolveIterations, SNESGetFunctionNorm, &
     KSPSetType, KSPGetPC, PCSetType, KSPSetTolerances, KSPPREONLY, PCLU, &
@@ -102,8 +99,7 @@ module momentum_balance_solver_SSA_FD_SNES
     MatCreate, MatSetSizes, MatSetType, MATAIJ, MatSetUp, MatSetOption, MAT_NEW_NONZERO_ALLOCATION_ERR, &
     MatSetValues, INSERT_VALUES, ADD_VALUES, MatAssemblyBegin, MatAssemblyEnd, MAT_FINAL_ASSEMBLY, &
     MatGetRow, MatRestoreRow, MatMatMult, MAT_INITIAL_MATRIX, MatZeroRows, &
-    MatDuplicate, MatDiagonalScale, MAT_COPY_VALUES, PETSC_NULL_VEC, &
-    ISCreateGeneral, ISDestroy, PETSC_COPY_VALUES, MatCreateNest, MatConvert
+    MatDuplicate, MatDiagonalScale, MAT_COPY_VALUES
   use petsc_basic, only: mat_CSR2petsc, vec_double2petsc, vec_petsc2double, &
     multiply_PETSc_matrix_with_vector_1D, solve_matrix_equation_PETSc
   use mesh_disc_apply_operators, only: map_b_a_2D
@@ -154,7 +150,7 @@ module momentum_balance_solver_SSA_FD_SNES
       ! Non-linear solve internals
       procedure, private :: solve_SSA_FD_SNES
       procedure, private :: update_SSA_coefficients_from_velocity
-      procedure, private :: solve_SSA_DIVA_linearised_petsc_native
+      procedure, private :: solve_SSA_DIVA_linearised_warm_start
 
   end type type_momentum_balance_solver_SSA_FD_SNES
 
@@ -298,20 +294,14 @@ contains
     self%p_bed_roughness => bed_roughness
     SSA_FD_SNES_active_solver => self
 
-    ! Native (non-interleaved) row/column numbering, used throughout this solve for
-    ! every PETSc vector/matrix it builds (residual, Jacobian, solution)
-    call self%compute_native_row_mapping( self%mesh%nTri, self%mesh%nTri_loc, &
-      self%final_row_u_tot, self%final_row_v_tot)
-
     ! Warm start: a few heavily-relaxed Picard iterations to move the velocity away
     ! from u = 0, where the (velocity-weakening) sliding law is nearly
-    ! non-differentiable and Newton cannot get started. Uses the fully-native PETSc
-    ! assemble+solve pipeline (no CSR, no tiuv2n), same as the rest of this solver.
+    ! non-differentiable and Newton cannot get started.
     do it_pic = 1, 5
       call self%calc_horizontal_strain_rates()
       call self%calc_effective_viscosity( ice, geom, C%Glens_flow_law_epsilon_sq_0)
       call self%calc_applied_basal_friction_coefficient( ice, geom, bed_roughness)
-      call self%solve_SSA_DIVA_linearised_petsc_native( self%basal_friction_coefficient_b, n_Axb)
+      call self%solve_SSA_DIVA_linearised_warm_start( self%basal_friction_coefficient_b, n_Axb)
       call self%apply_velocity_limits()
       call self%relax_viscosity_iterations( C%visc_it_relax)
     end do
@@ -334,8 +324,8 @@ contains
 
     ! Inner linear solver: a direct solve (LU; MUMPS on more than one rank). The
     ! analytic SSA Jacobian is stiff enough that the finite-difference solver's
-    ! gmres+bjacobi returns poor Newton directions - the same reason the FEM SNES
-    ! solver defaults to 'lu'. Eisenstat-Walker is irrelevant for a direct solve.
+    ! gmres+bjacobi returns poor Newton directions. Eisenstat-Walker is irrelevant
+    ! for a direct solve.
     call SNESGetKSP( self%snes, ksp, ierr)
     call KSPSetType( ksp, KSPPREONLY, ierr)
     call KSPGetPC( ksp, pc, ierr)
@@ -365,13 +355,12 @@ contains
     self%n_visc_its = snes_its
     call SNESGetLinearSolveIterations( self%snes, self%n_Axb_its, ierr)
 
-    ! Disentangle the u and v components of the velocity solution (sol holds u_hat).
-    ! uv_buv is native-ordered (this rank's own u-block then v-block; see
-    ! compute_native_row_mapping), so no tiuv2n lookup is needed here.
+    ! Disentangle the u and v components of the velocity solution (sol holds u_hat;
+    ! uv_buv is indexed with tiuv2n)
     call vec_petsc2double( self%sol, uv_buv)
     do ti = self%mesh%ti1, self%mesh%ti2
-      self%u_vav_b( ti) = velocity_scale * uv_buv( ti - self%mesh%ti1 + 1)
-      self%v_vav_b( ti) = velocity_scale * uv_buv( self%mesh%nTri_loc + ti - self%mesh%ti1 + 1)
+      self%u_vav_b( ti) = velocity_scale * uv_buv( self%tiuv2n( ti,1))
+      self%v_vav_b( ti) = velocity_scale * uv_buv( self%tiuv2n( ti,2))
     end do
 
     ! Post-solve velocity limiting (kept out of the Newton loop; see the plan)
@@ -406,31 +395,29 @@ contains
     type(tVec)                          :: x_p, f_p, f_tmp
     type(tMat)                          :: A_p
     real(dp), dimension(:), allocatable :: bb, uv_pack, uv_hat, Au, f_loc
-    integer                            :: ti, ierr, nTri_loc
+    integer                            :: ti, ierr
 
     sp => SSA_FD_SNES_active_solver
     x_p%v = x
     f_p%v = f
-    nTri_loc = sp%mesh%nTri_loc
 
-    ! Current iterate (u_hat) -> physical self%u_vav_b / self%v_vav_b. x is
-    ! native-ordered (this rank's own u-block then v-block); no tiuv2n needed.
-    allocate( uv_hat( 2*nTri_loc))
+    ! Current iterate (u_hat) -> physical self%u_vav_b / self%v_vav_b (x is indexed
+    ! with tiuv2n)
+    allocate( uv_hat( sp%tiuv2n( sp%mesh%ti1,1) : sp%tiuv2n( sp%mesh%ti2,2)))
     call vec_petsc2double( x_p, uv_hat)
     do ti = sp%mesh%ti1, sp%mesh%ti2
-      sp%u_vav_b( ti) = velocity_scale * uv_hat( ti - sp%mesh%ti1 + 1)
-      sp%v_vav_b( ti) = velocity_scale * uv_hat( nTri_loc + ti - sp%mesh%ti1 + 1)
+      sp%u_vav_b( ti) = velocity_scale * uv_hat( sp%tiuv2n( ti,1))
+      sp%v_vav_b( ti) = velocity_scale * uv_hat( sp%tiuv2n( ti,2))
     end do
 
-    ! Recompute the velocity-dependent coefficients and assemble A(u), b(u), fully
-    ! natively (see assemble_SSA_FD_SNES_stiffness_matrix_petsc_native)
+    ! Recompute the velocity-dependent coefficients and assemble A(u), b(u)
     call sp%update_SSA_coefficients_from_velocity( sp%p_ice, sp%p_geom, sp%p_bed_roughness)
-    call sp%assemble_SSA_FD_SNES_stiffness_matrix_petsc_native( sp%basal_friction_coefficient_b, &
+    call sp%assemble_SSA_DIVA_linearised_matrix_eq( sp%basal_friction_coefficient_b, &
       sp%BC_prescr_mask_b_applied, sp%BC_prescr_u_b_applied, sp%BC_prescr_v_b_applied, &
       A_p, bb, uv_pack)
 
     ! f_hat = (A(u) u - b(u)) / stress_scale;  u = velocity_scale * u_hat
-    allocate( Au( 2*nTri_loc))
+    allocate( Au( sp%tiuv2n( sp%mesh%ti1,1) : sp%tiuv2n( sp%mesh%ti2,2)))
     call multiply_PETSc_matrix_with_vector_1D( A_p, uv_hat, Au)
     f_loc = (velocity_scale * Au - bb) / stress_scale
     call vec_double2petsc( f_loc, f_tmp)
@@ -457,19 +444,19 @@ contains
     type(tVec)                          :: x_p
     type(tMat)                          :: Amat_p, J_new
     real(dp), dimension(:), allocatable :: uv_pack, uv_loc
-    integer                            :: ti, ierr, nTri_loc
+    integer                            :: ti, ierr
 
     sp => SSA_FD_SNES_active_solver
     x_p%v    = x
     Amat_p%v = amat
-    nTri_loc = sp%mesh%nTri_loc
 
-    ! Current iterate (u_hat) -> physical self%u_vav_b / self%v_vav_b (native order)
-    allocate( uv_loc( 2*nTri_loc))
+    ! Current iterate (u_hat) -> physical self%u_vav_b / self%v_vav_b (x is indexed
+    ! with tiuv2n)
+    allocate( uv_loc( sp%tiuv2n( sp%mesh%ti1,1) : sp%tiuv2n( sp%mesh%ti2,2)))
     call vec_petsc2double( x_p, uv_loc)
     do ti = sp%mesh%ti1, sp%mesh%ti2
-      sp%u_vav_b( ti) = velocity_scale * uv_loc( ti - sp%mesh%ti1 + 1)
-      sp%v_vav_b( ti) = velocity_scale * uv_loc( nTri_loc + ti - sp%mesh%ti1 + 1)
+      sp%u_vav_b( ti) = velocity_scale * uv_loc( sp%tiuv2n( ti,1))
+      sp%v_vav_b( ti) = velocity_scale * uv_loc( sp%tiuv2n( ti,2))
     end do
 
     ! Recompute coefficients and assemble the analytic Jacobian (already scaled to
@@ -492,7 +479,7 @@ contains
     !<
     !< The coefficient-derivative term is itself the sum of three physically
     !< distinct contributions - see SSA_FD_SNES_jacobian_derivation.tex - each
-    !< built by its own subroutine as a complete native (2*nTri x 2*nTri) matrix,
+    !< built by its own subroutine as a complete (2*nTri x 2*nTri) matrix,
     !< so this routine only has to add them to the Picard operator:
     !<   - calc_Jacobian_contribution_N: N's own dependence on the velocity
     !<   - calc_Jacobian_contribution_N_gradients: dN/dx, dN/dy's dependence
@@ -515,15 +502,14 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Frozen-coefficient (Picard) operator, with the boundary-condition rows - fully
-    ! native (see assemble_SSA_FD_SNES_stiffness_matrix_petsc_native)
-    call self%assemble_SSA_FD_SNES_stiffness_matrix_petsc_native( self%basal_friction_coefficient_b, &
+    ! Frozen-coefficient (Picard) operator, with the boundary-condition rows
+    call self%assemble_SSA_DIVA_linearised_matrix_eq( self%basal_friction_coefficient_b, &
       self%BC_prescr_mask_b_applied, self%BC_prescr_u_b_applied, self%BC_prescr_v_b_applied, &
       J, bb, uv_buv)
 
     ! Coefficient-derivative term: three contributions, each already a complete
-    ! native (2*nTri x 2*nTri) matrix in the same row/column numbering as J above
-    ! (see compute_native_row_mapping) - just add them
+    ! (2*nTri x 2*nTri) matrix in the same (interleaved) row/column numbering as J
+    ! above - just add them
     call calc_Jacobian_contribution_N( self, geom, J_N)
     call MatAXPY( J, 1.0_dp, J_N, DIFFERENT_NONZERO_PATTERN, ierr)
     call MatDestroy( J_N, ierr)
@@ -544,12 +530,13 @@ contains
 
   end subroutine build_SSA_FD_SNES_jacobian_petsc
 
-  subroutine solve_SSA_DIVA_linearised_petsc_native( self, u_ii_term, n_Axb_its)
-    !< Fully-native (no CSR, no tiuv2n) replacement for the inherited
-    !< solve_SSA_DIVA_linearised, used for this solver's own warm-start Picard
-    !< iterations: assemble via assemble_SSA_FD_SNES_stiffness_matrix_petsc_native,
-    !< solve via solve_matrix_equation_PETSc, unpack the native solution vector
-    !< directly into self%u_vav_b / v_vav_b.
+  subroutine solve_SSA_DIVA_linearised_warm_start( self, u_ii_term, n_Axb_its)
+    !< Solve the linearised SSA once, for this solver's warm-start Picard iterations.
+    !<
+    !< Unlike the inherited solve_SSA_DIVA_linearised, this does not store the
+    !< previous solution in u_vav_b_prev (nor write checksums), so the
+    !< relax_viscosity_iterations call in the warm-start loop relaxes towards
+    !< whatever u_vav_b_prev holds, not towards the previous Picard iterate.
 
     ! In/output variables:
     class(type_momentum_balance_solver_SSA_FD_SNES), intent(inout) :: self
@@ -557,25 +544,24 @@ contains
     integer,                                          intent(  out) :: n_Axb_its
 
     ! Local variables:
-    character(len=*), parameter         :: routine_name = 'solve_SSA_DIVA_linearised_petsc_native'
+    character(len=*), parameter         :: routine_name = 'solve_SSA_DIVA_linearised_warm_start'
     type(tMat)                          :: A
     real(dp), dimension(:), allocatable :: bb, uv_buv
-    integer                             :: ti, ierr, nTri_loc
+    integer                             :: ti, ierr
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    call self%assemble_SSA_FD_SNES_stiffness_matrix_petsc_native( u_ii_term, &
+    call self%assemble_SSA_DIVA_linearised_matrix_eq( u_ii_term, &
       self%BC_prescr_mask_b_applied, self%BC_prescr_u_b_applied, self%BC_prescr_v_b_applied, &
       A, bb, uv_buv)
 
     call solve_matrix_equation_PETSc( A, bb, uv_buv, self%PETSc_rtol, self%PETSc_abstol, n_Axb_its, &
       PETSc_KSPtype = C%stress_balance_PETSc_KSPtype, PETSc_PCtype = C%stress_balance_PETSc_PCtype)
 
-    nTri_loc = self%mesh%nTri_loc
     do ti = self%mesh%ti1, self%mesh%ti2
-      self%u_vav_b( ti) = uv_buv( ti - self%mesh%ti1 + 1)
-      self%v_vav_b( ti) = uv_buv( nTri_loc + ti - self%mesh%ti1 + 1)
+      self%u_vav_b( ti) = uv_buv( self%tiuv2n( ti,1))
+      self%v_vav_b( ti) = uv_buv( self%tiuv2n( ti,2))
     end do
 
     call MatDestroy( A, ierr)
@@ -583,7 +569,7 @@ contains
     ! Finalise routine path
     call finalise_routine( routine_name)
 
-  end subroutine solve_SSA_DIVA_linearised_petsc_native
+  end subroutine solve_SSA_DIVA_linearised_warm_start
 
   subroutine calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
     !< Per-vertex viscosity-derivative factors g = Hbar * deta/dE * dE/d(strain),
@@ -640,54 +626,12 @@ contains
 
   end subroutine calc_viscosity_derivative_factors
 
-  subroutine combine_blocks_into_native_jacobian_term( self, Buu, Buv, Bvu, Bvv, J)
-    !< Combine four nTri x nTri blocks into one complete native (2*nTri x 2*nTri)
-    !< Jacobian contribution, via PETSc's own block-matrix machinery: MatCreateNest,
-    !< given index sets built from final_row_u_tot/final_row_v_tot that tell it
-    !< exactly which native row/column each block's own local row/column maps to
-    !< (see assemble_SSA_FD_SNES_stiffness_matrix_petsc_native, which does the same
-    !< for the Picard operator), then MatConvert to flatten it to a plain matrix (a
-    !< raw MATNEST can't be MatAXPY'd against the Picard operator).
-
-    ! In/output variables:
-    class(type_momentum_balance_solver_SSA_FD_SNES), intent(in   ) :: self
-    type(tMat),                                      intent(in   ) :: Buu, Buv, Bvu, Bvv
-    type(tMat),                                      intent(  out) :: J
-
-    ! Local variables:
-    character(len=*), parameter :: routine_name = 'combine_blocks_into_native_jacobian_term'
-    type(tIS)  :: is_u, is_v
-    type(tMat) :: J_nest
-    integer    :: ierr
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    call ISCreateGeneral( PETSC_COMM_WORLD, self%mesh%nTri_loc, &
-      self%final_row_u_tot( self%mesh%ti1:self%mesh%ti2), PETSC_COPY_VALUES, is_u, ierr)
-    call ISCreateGeneral( PETSC_COMM_WORLD, self%mesh%nTri_loc, &
-      self%final_row_v_tot( self%mesh%ti1:self%mesh%ti2), PETSC_COPY_VALUES, is_v, ierr)
-
-    call MatCreateNest( PETSC_COMM_WORLD, 2, [is_u, is_v], 2, [is_u, is_v], &
-      [Buu, Buv, Bvu, Bvv], J_nest, ierr)
-    call MatConvert( J_nest, MATAIJ, MAT_INITIAL_MATRIX, J, ierr)
-
-    call MatDestroy( J_nest, ierr)
-    call ISDestroy( is_u, ierr)
-    call ISDestroy( is_v, ierr)
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine combine_blocks_into_native_jacobian_term
-
   subroutine zero_BC_rows_in_jacobian_term( self, J)
-    !< Zero this rank's boundary/Dirichlet rows of a native Jacobian
-    !< coefficient-derivative contribution: every one of them is genuinely zero
-    !< there (calc_SSA_DIVA_stiffness_matrix_row_BC's boundary conditions have no
-    !< coefficient-derivative term at all), but the block-diagonal combination that
-    !< built the contribution's blocks does not know that, so this needs clearing
-    !< explicitly - the same MatZeroRows idiom used throughout this solver.
+    !< Zero this rank's boundary/Dirichlet rows of a Jacobian coefficient-derivative
+    !< contribution: every one of them is genuinely zero there (the boundary
+    !< conditions in insert_SSA_DIVA_BC_rows have no coefficient-derivative term at
+    !< all), but the block-diagonal combination that built the contribution's blocks
+    !< does not know that, so this needs clearing explicitly.
 
     ! In/output variables:
     class(type_momentum_balance_solver_SSA_FD_SNES), intent(in   ) :: self
@@ -695,23 +639,25 @@ contains
 
     ! Local variables:
     character(len=*), parameter         :: routine_name = 'zero_BC_rows_in_jacobian_term'
-    integer,  dimension(:), allocatable :: BC_rows_native
+    integer,  dimension(:), allocatable :: BC_rows
     integer                             :: ti, n_BC_rows, ierr
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    allocate( BC_rows_native( 2 * self%mesh%nTri_loc))
+    ! Rows of u and v of the boundary-condition triangles (minus 1 for PETSc's 0-based indexing)
+    allocate( BC_rows( 2 * self%mesh%nTri_loc))
     n_BC_rows = 0
     do ti = self%mesh%ti1, self%mesh%ti2
       if (self%BC_prescr_mask_b_applied( ti) == 1 .or. self%mesh%TriBI( ti) > 0) then
-        n_BC_rows = n_BC_rows + 1; BC_rows_native( n_BC_rows) = self%final_row_u_tot( ti)
-        n_BC_rows = n_BC_rows + 1; BC_rows_native( n_BC_rows) = self%final_row_v_tot( ti)
+        n_BC_rows = n_BC_rows + 1; BC_rows( n_BC_rows) = self%tiuv2n( ti,1) - 1
+        n_BC_rows = n_BC_rows + 1; BC_rows( n_BC_rows) = self%tiuv2n( ti,2) - 1
       end if
     end do
-    if (n_BC_rows > 0) then
-      call MatZeroRows( J, n_BC_rows, BC_rows_native( 1:n_BC_rows), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr)
-    end if
+
+    ! NOTE: MatZeroRows is collective, so it must be called on every process,
+    !       including those that own no boundary-condition rows
+    call MatZeroRows( J, n_BC_rows, BC_rows( 1:n_BC_rows), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -721,7 +667,7 @@ contains
   subroutine calc_Jacobian_contribution_N( self, geom, J_N)
     !< The part of the Jacobian's coefficient-derivative term arising from N's own
     !< dependence on the velocity (holding dN/dx, dN/dy fixed) - the "coef_map"
-    !< part of the viscosity term in calc_SSA_DIVA_stiffness_matrix_row_free. See
+    !< part of the viscosity term in build_SSA_DIVA_stiffness_blocks_petsc. See
     !< SSA_FD_SNES_jacobian_derivation.tex.
     !<   Row_{u,v} = diag(coef_map_{u,v}) * M_map_a_b               (nTri x nV)
     !<   G_{u,v}   = d N_a / d{u,v}                                 (nV x nTri)
@@ -783,7 +729,7 @@ contains
     call MatMatMult( Row_v, G_u, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Avu, ierr)
     call MatMatMult( Row_v, G_v, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Avv, ierr)
 
-    call combine_blocks_into_native_jacobian_term( self, Auu, Auv, Avu, Avv, J_N)
+    call self%combine_uv_blocks_interleaved( Auu, Auv, Avu, Avv, J_N)
     call zero_BC_rows_in_jacobian_term( self, J_N)
 
     call MatDestroy( D2x, ierr); call MatDestroy( D2y, ierr); call MatDestroy( D2xy, ierr)
@@ -803,7 +749,7 @@ contains
     !< The part of the Jacobian's coefficient-derivative term arising from the
     !< spatial gradients of N (dN/dx, dN/dy)'s own dependence on the velocity
     !< (holding N itself fixed) - the "coef_ddx"/"coef_ddy" part of the viscosity
-    !< term in calc_SSA_DIVA_stiffness_matrix_row_free. See
+    !< term in build_SSA_DIVA_stiffness_blocks_petsc. See
     !< SSA_FD_SNES_jacobian_derivation.tex.
     !<   Row_{u,v} = diag(coef_ddx_{u,v})*M_ddx_a_b + diag(coef_ddy_{u,v})*M_ddy_a_b
     !<                                                               (nTri x nV)
@@ -869,7 +815,7 @@ contains
     call MatMatMult( Row_v, G_u, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Avu, ierr)
     call MatMatMult( Row_v, G_v, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Avv, ierr)
 
-    call combine_blocks_into_native_jacobian_term( self, Auu, Auv, Avu, Avv, J_N_gradients)
+    call self%combine_uv_blocks_interleaved( Auu, Auv, Avu, Avv, J_N_gradients)
     call zero_BC_rows_in_jacobian_term( self, J_N_gradients)
 
     call MatDestroy( Dx, ierr); call MatDestroy( Dy, ierr)
@@ -969,7 +915,7 @@ contains
     call combine_diag_scaled( Beta_deriv_u, spre_v_vec, Avu)
     call combine_diag_scaled( Beta_deriv_v, spre_v_vec, Avv)
 
-    call combine_blocks_into_native_jacobian_term( self, Auu, Auv, Avu, Avv, J_friction)
+    call self%combine_uv_blocks_interleaved( Auu, Auv, Avu, Avv, J_friction)
     call zero_BC_rows_in_jacobian_term( self, J_friction)
 
     call MatDestroy( Pab_map, ierr); call MatDestroy( Pba_map, ierr)

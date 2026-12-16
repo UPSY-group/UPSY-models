@@ -190,21 +190,19 @@ module mesh_basic
     type(MPI_WIN) :: wvi2n, wviuv2n, wvik2n, wvikuv2n, wviks2n, wviksuv2n
 
     ! b-grid (triangles)
-    integer                                         :: nnb, nnbuv, nnbk, nnbks, nnbkuv, nnbksuv
+    integer                                         :: nnb, nnbk, nnbks, nnbkuv, nnbksuv
     integer,  dimension(:    ), contiguous, pointer :: n2ti     => null()
-    integer,  dimension(:,:  ), contiguous, pointer :: n2tiuv   => null()
     integer,  dimension(:,:  ), contiguous, pointer :: n2tik    => null()
     integer,  dimension(:,:  ), contiguous, pointer :: n2tikuv  => null()
     integer,  dimension(:,:  ), contiguous, pointer :: n2tiks   => null()
     integer,  dimension(:,:  ), contiguous, pointer :: n2tiksuv => null()
     integer,  dimension(:    ), contiguous, pointer :: ti2n     => null()
-    integer,  dimension(:,:  ), contiguous, pointer :: tiuv2n   => null()
     integer,  dimension(:,:  ), contiguous, pointer :: tik2n    => null()
     integer,  dimension(:,:,:), contiguous, pointer :: tikuv2n  => null()
     integer,  dimension(:,:  ), contiguous, pointer :: tiks2n   => null()
     integer,  dimension(:,:,:), contiguous, pointer :: tiksuv2n => null()
-    type(MPI_WIN) :: wn2ti, wn2tiuv, wn2tik, wn2tikuv, wn2tiks, wn2tiksuv
-    type(MPI_WIN) :: wti2n, wtiuv2n, wtik2n, wtikuv2n, wtiks2n, wtiksuv2n
+    type(MPI_WIN) :: wn2ti, wn2tik, wn2tikuv, wn2tiks, wn2tiksuv
+    type(MPI_WIN) :: wti2n, wtik2n, wtikuv2n, wtiks2n, wtiksuv2n
 
     ! c-grid (edges)
     integer                                         :: nnc, nncuv, nnck, nncks, nnckuv, nncksuv
@@ -422,13 +420,11 @@ contains
 
     ! b-grid (triangles)
     if (associated( mesh%n2ti    )) call deallocate_dist_shared( mesh%n2ti    , mesh%wn2ti    )
-    if (associated( mesh%n2tiuv  )) call deallocate_dist_shared( mesh%n2tiuv  , mesh%wn2tiuv  )
     if (associated( mesh%n2tik   )) call deallocate_dist_shared( mesh%n2tik   , mesh%wn2tik   )
     if (associated( mesh%n2tikuv )) call deallocate_dist_shared( mesh%n2tikuv , mesh%wn2tikuv )
     if (associated( mesh%n2tiks  )) call deallocate_dist_shared( mesh%n2tiks  , mesh%wn2tiks  )
     if (associated( mesh%n2tiksuv)) call deallocate_dist_shared( mesh%n2tiksuv, mesh%wn2tiksuv)
     if (associated( mesh%ti2n    )) call deallocate_dist_shared( mesh%ti2n    , mesh%wti2n    )
-    if (associated( mesh%tiuv2n  )) call deallocate_dist_shared( mesh%tiuv2n  , mesh%wtiuv2n  )
     if (associated( mesh%tik2n   )) call deallocate_dist_shared( mesh%tik2n   , mesh%wtik2n   )
     if (associated( mesh%tikuv2n )) call deallocate_dist_shared( mesh%tikuv2n , mesh%wtikuv2n )
     if (associated( mesh%tiks2n  )) call deallocate_dist_shared( mesh%tiks2n  , mesh%wtiks2n  )

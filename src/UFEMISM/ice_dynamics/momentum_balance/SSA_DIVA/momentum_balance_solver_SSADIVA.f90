@@ -18,10 +18,13 @@ module momentum_balance_solver_SSADIVA
   use checksum_mod, only: checksum
   use mpi_distributed_memory, only: gather_to_all
   use mpi_distributed_shared_memory, only: gather_dist_shared_to_all
-  use petsc_basic, only: solve_matrix_equation_PETSc
-  use petsc, only: tMat, INSERT_VALUES, MAT_FINAL_ASSEMBLY, MAT_NEW_NONZERO_ALLOCATION_ERR, &
+  use petsc_basic, only: solve_matrix_equation_PETSc, mat_CSR2petsc, vec_double2petsc, &
+    combine_diag_scaled, add_diag_scaled, add_to_diagonal
+  use petsc, only: PetscErrorF, tMat, INSERT_VALUES, MAT_FINAL_ASSEMBLY, MAT_NEW_NONZERO_ALLOCATION_ERR, &
     MATAIJ, PETSC_COMM_WORLD, PETSC_FALSE, MatSetSizes, MatCreate, MatSetType, &
-    MatSetUp, MatSetOption, MatSetValues, MatAssemblyBegin, MatAssemblyEnd
+    MatSetUp, MatSetOption, MatSetValues, MatAssemblyBegin, MatAssemblyEnd, &
+    tVec, tIS, PETSC_NULL_VEC, MatDestroy, VecDestroy, &
+    MatZeroRows, ISCreateStride, ISDestroy, MatCreateNest, MatConvert, MAT_INITIAL_MATRIX
   use mpi_f08, only: MPI_WIN, MPI_ALLGATHER, MPI_INTEGER, MPI_COMM_WORLD
   use Arakawa_grid_mod, only: Arakawa_grid
   use fields_dimensions, only: third_dimension
@@ -88,8 +91,10 @@ module momentum_balance_solver_SSADIVA
       ! via strided index sets - see solve_linearised_SSA_DIVA_petsc_block.f90.
       procedure, public  :: solve_SSA_DIVA_linearised
       procedure, public  :: assemble_SSA_DIVA_linearised_matrix_eq
-      procedure, public  :: combine_uv_blocks_interleaved
+      procedure, private :: calc_load_vector_and_initial_guess
+      procedure, private :: insert_boundary_conditions
       procedure, private :: build_SSA_DIVA_stiffness_blocks_petsc
+      procedure, public  :: combine_uv_blocks_interleaved
       procedure, private :: insert_SSA_DIVA_BC_rows
 
   end type atype_momentum_balance_solver_SSADIVA
@@ -118,17 +123,33 @@ module momentum_balance_solver_SSADIVA
       real(dp), dimension(:), allocatable,              intent(inout) :: uv_buv                ! Current velocity, indexed with tiuv2n
     end subroutine assemble_SSA_DIVA_linearised_matrix_eq
 
-    module subroutine combine_uv_blocks_interleaved( self, Auu, Auv, Avu, Avv, A)
+    module subroutine calc_load_vector_and_initial_guess( self, bb, uv_buv)
+      class(atype_momentum_balance_solver_SSADIVA), intent(in   ) :: self
+      real(dp), dimension(:), allocatable,          intent(inout) :: bb
+      real(dp), dimension(:), allocatable,          intent(inout) :: uv_buv
+    end subroutine calc_load_vector_and_initial_guess
+
+    module subroutine insert_boundary_conditions( self, &
+      BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, Auu, Auv, Avu, Avv, bb)
       class(atype_momentum_balance_solver_SSADIVA),     intent(in   ) :: self
-      type(tMat),                                       intent(in   ) :: Auu, Auv, Avu, Avv
-      type(tMat),                                       intent(  out) :: A
-    end subroutine combine_uv_blocks_interleaved
+      integer,  dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_mask_b
+      real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_u_b
+      real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_v_b
+      type(tMat),                                       intent(inout) :: Auu, Auv, Avu, Avv
+      real(dp), dimension(:), allocatable,              intent(inout) :: bb
+    end subroutine insert_boundary_conditions
 
     module subroutine build_SSA_DIVA_stiffness_blocks_petsc( self, u_ii_term, Auu, Auv, Avu, Avv)
       class(atype_momentum_balance_solver_SSADIVA),     intent(in   ) :: self
       real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: u_ii_term
       type(tMat),                                       intent(  out) :: Auu, Auv, Avu, Avv
     end subroutine build_SSA_DIVA_stiffness_blocks_petsc
+
+    module subroutine combine_uv_blocks_interleaved( self, Auu, Auv, Avu, Avv, A)
+      class(atype_momentum_balance_solver_SSADIVA),     intent(in   ) :: self
+      type(tMat),                                       intent(in   ) :: Auu, Auv, Avu, Avv
+      type(tMat),                                       intent(  out) :: A
+    end subroutine combine_uv_blocks_interleaved
 
     module subroutine insert_SSA_DIVA_BC_rows( self, BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, Auu, Avv, bb)
       class(atype_momentum_balance_solver_SSADIVA),     intent(in   ) :: self

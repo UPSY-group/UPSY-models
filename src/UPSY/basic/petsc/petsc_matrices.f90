@@ -141,4 +141,88 @@ contains
 
   end subroutine mat_CSR2petsc
 
+  subroutine combine_diag_scaled( A, vec, scalar, B)
+    !< B = scalar * diag( vec) * A   (B freshly created)
+
+    ! In/output variables:
+    type(tMat), intent(in   ) :: A
+    type(tVec), intent(in   ) :: vec
+    real(dp),   intent(in   ) :: scalar
+    type(tMat), intent(  out) :: B
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'combine_diag_scaled'
+    integer                     :: ierr
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    PetscCall( MatDuplicate( A, MAT_COPY_VALUES, B, ierr))
+    PetscCall( MatDiagonalScale( B, vec, PETSC_NULL_VEC, ierr))
+    if (scalar /= 1._dp) then
+      PetscCall( MatScale( B, scalar, ierr))
+    end if
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine combine_diag_scaled
+
+  subroutine add_diag_scaled( A, B, vec, scalar)
+    !< A = A + scalar * diag( vec) * B
+
+    ! In/output variables:
+    type(tMat), intent(inout) :: A
+    type(tMat), intent(in   ) :: B
+    type(tVec), intent(in   ) :: vec
+    real(dp),   intent(in   ) :: scalar
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'add_diag_scaled'
+    type(tMat)                  :: tmp
+    integer                     :: ierr
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    PetscCall( MatDuplicate( B, MAT_COPY_VALUES, tmp, ierr))
+    PetscCall( MatDiagonalScale( tmp, vec, PETSC_NULL_VEC, ierr))
+    if (scalar /= 1._dp) then
+      PetscCall( MatScale( tmp, scalar, ierr))
+    end if
+    PetscCall( MatAXPY( A, 1._dp, tmp, DIFFERENT_NONZERO_PATTERN, ierr))
+    PetscCall( MatDestroy( tmp, ierr))
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine add_diag_scaled
+
+  subroutine add_to_diagonal( A, scalar, vec)
+    !< A = A + scalar * diag( vec)
+
+    ! In/output variables:
+    type(tMat),             intent(inout) :: A
+    real(dp),               intent(in   ) :: scalar
+    real(dp), dimension(:), intent(in   ) :: vec
+
+    ! Local variables:
+    character(len=*), parameter      :: routine_name = 'add_to_diagonal'
+    real(dp), dimension(size(vec,1)) :: vec_scaled
+    type(tVec)                       :: dvec
+    integer                          :: ierr
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    vec_scaled = scalar * vec
+    call vec_double2petsc( vec_scaled, dvec)
+    PetscCall( MatDiagonalSet( A, dvec, ADD_VALUES, ierr))
+    PetscCall( VecDestroy( dvec, ierr))
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine add_to_diagonal
+
 end submodule petsc_matrices

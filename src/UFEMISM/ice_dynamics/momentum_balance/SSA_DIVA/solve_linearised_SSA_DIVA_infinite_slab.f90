@@ -372,7 +372,7 @@ contains
         ! Dirichlet boundary condition; velocities are prescribed for this triangle
 
         call insert_SSA_DIVA_BC_row( self, ti, uv_u, 'prescribed', Auu, bb, uv_prescribed = BC_prescr_u_b( ti))
-        call insert_SSA_DIVA_BC_row( self, ti, uv_v, 'prescribed', Avv, bb, uv_prescribed = BC_prescr_u_b( ti))
+        call insert_SSA_DIVA_BC_row( self, ti, uv_v, 'prescribed', Avv, bb, uv_prescribed = BC_prescr_v_b( ti))
 
       elseif (self%mesh%TriBI( ti) > 0) then
         ! Domain border: apply boundary conditions

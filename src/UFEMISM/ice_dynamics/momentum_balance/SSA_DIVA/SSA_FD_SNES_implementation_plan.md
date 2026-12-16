@@ -11,7 +11,9 @@ an **analytic Jacobian**. Selected with
 choice_stress_balance_approximation = 'SSA_FD_SNES'
 ```
 
-The existing `SSA` and `DIVA` solvers are unaffected.
+It shares the assembly of the linearised SSA/DIVA (PETSc block matrices; see
+"Assembly" below) with the `SSA`, `DIVA` and hybrid DIVA/BPA solvers; their
+own (Picard) iteration is unaffected.
 
 ## Status
 
@@ -64,12 +66,11 @@ does not decrease monotonically.
 | File | Contents |
 | --- | --- |
 | [`momentum_balance_solver_SSA_FD_SNES.f90`](momentum_balance_solver_SSA_FD_SNES.f90) | `type_momentum_balance_solver_SSA_FD_SNES` (extends `type_momentum_balance_solver_SSA`); driver `solve_SSA_FD_SNES`; `bind(C)` residual/Jacobian callbacks; `build_SSA_FD_SNES_jacobian_petsc` and the three Jacobian contributions; `bind(C)` interfaces to `SNESSetFunction`, `SNESSetJacobian`, `SNESKSPSetUseEW`, `SNESGetConvergedReason` |
-| [`solve_linearised_SSA_DIVA_petsc_block.f90`](solve_linearised_SSA_DIVA_petsc_block.f90) | submodule of `momentum_balance_solver_SSADIVA`, shared with the `SSA`, `DIVA` and hybrid DIVA/BPA solvers: `assemble_SSA_DIVA_linearised_matrix_eq` (Picard operator + `b`), `build_SSA_DIVA_stiffness_blocks_petsc`, `combine_uv_blocks_interleaved` |
-| [`solve_linearised_SSA_DIVA_infinite_slab.f90`](solve_linearised_SSA_DIVA_infinite_slab.f90) | submodule of `momentum_balance_solver_SSADIVA`: `solve_SSA_DIVA_linearised` (used by `SSA`/`DIVA`), `insert_SSA_DIVA_BC_rows` (boundary-condition rows) |
-| [`momentum_balance_solver_SSADIVA.f90`](momentum_balance_solver_SSADIVA.f90) | interfaces / type-bound bindings for the above |
+| [`solve_linearised_SSA_DIVA_infinite_slab.f90`](solve_linearised_SSA_DIVA_infinite_slab.f90) | submodule of `momentum_balance_solver_SSADIVA`, shared with the `SSA`, `DIVA` and hybrid DIVA/BPA solvers: `solve_SSA_DIVA_linearised` (used by `SSA`/`DIVA`), `assemble_SSA_DIVA_linearised_matrix_eq` (Picard operator + `b`) and its steps `build_SSA_DIVA_stiffness_blocks_petsc`, `calc_load_vector_and_initial_guess`, `insert_boundary_conditions` (with `insert_SSA_DIVA_BC_rows` / `insert_SSA_DIVA_BC_row`), `combine_uv_blocks_interleaved` |
+| [`momentum_balance_solver_SSADIVA.f90`](momentum_balance_solver_SSADIVA.f90) | interfaces / type-bound bindings for the above; the index functions `tiuv2n`, `n2ti`, `n2uv` |
 | [`momentum_balance_solver_SSA.f90`](momentum_balance_solver_SSA.f90) | parent type; `calc_effective_viscosity`, `calc_applied_basal_friction_coefficient`, `calc_vertically_averaged_flow_parameter` are `public` for reuse |
 | [`momentum_balance_solver_main.f90`](../momentum_balance_solver_main.f90) | `'SSA_FD_SNES'` registered in `create_momentum_balance_solver` |
-| `src/UPSY/basic/petsc/petsc_basic.f90` | `solve_matrix_equation_PETSc` (solve with a PETSc `Mat`) made `public` |
+| `src/UPSY/basic/petsc/petsc_basic.f90`, `petsc_matrices.f90` | `solve_matrix_equation_PETSc` (solve with a PETSc `Mat`) made `public`; general matrix helpers `combine_diag_scaled` (`B = s diag(v) A`), `add_diag_scaled` (`A = A + s diag(v) B`), `add_to_diagonal` (`A = A + s diag(v)`) |
 | `src/UPSY/basic/model_configuration/model_configuration_type_and_namelist.f90` | `SSA_FD_SNES_snes_rtol` / `_snes_abstol` (both `1e-3`), `_snes_maxits` (`50`), `_use_EW` (currently unused) |
 | `automated_testing/UFEMISM/integrated_test_SSA_notime_MISMIP_mod_full/` | `config_SSA_FD_SNES.cfg`, `test_script.csh` |
 | `ice_velocity_model_basic.f90`, `grid_output_files.f90`, `mesh_output_files.f90` | `'SSA_FD_SNES'` in the b-grid `select case` groups (velocities on triangles, like `SSA`) |
@@ -121,17 +122,31 @@ reassemble from scratch.
   `tiuv2n` / `n2tiuv` tables). Each process owns a contiguous range of
   triangles, so its rows are contiguous too. Local load/solution arrays are
   indexed with `tiuv2n`, i.e. bounds `tiuv2n( ti1,1):tiuv2n( ti2,2)`.
-- **Picard operator.** `build_SSA_DIVA_stiffness_blocks_petsc` builds the four
-  `nTri x nTri` blocks (Auu, Auv, Avu, Avv) as
-  `sum_k diag(coefficient_k) * shared_operator_k` from the five b->b FD
-  operators (`M2_ddx_b_b`, `M2_ddy_b_b`, `M2_d2dx2_b_b`, `M2_d2dxdy_b_b`,
-  `M2_d2dy2_b_b`) via `MatDiagonalScale` / `MatAXPY`. Boundary/Dirichlet
-  rows are `MatZeroRows`-ed in all four blocks and refilled in Auu / Avv by
-  `insert_SSA_DIVA_BC_rows`, with plain triangle-index columns (none of the
-  boundary conditions couple u to v). `combine_uv_blocks_interleaved` combines
-  the blocks with `MatCreateNest`, using strided index sets (u -> even rows, v
-  -> odd rows, 0-based), and flattens the result with
-  `MatConvert(..., MATAIJ, ...)`.
+- **Picard operator** (`assemble_SSA_DIVA_linearised_matrix_eq`), in four steps:
+  1. `build_SSA_DIVA_stiffness_blocks_petsc` builds the four `nTri x nTri`
+     blocks (Auu, Auv, Avu, Avv) as
+     `sum_k s_k diag(coefficient_k) * shared_operator_k` from the five b->b FD
+     operators (`M2_ddx_b_b`, `M2_ddy_b_b`, `M2_d2dx2_b_b`, `M2_d2dxdy_b_b`,
+     `M2_d2dy2_b_b`) and `N`, `dN/dx`, `dN/dy`, using the UPSY helpers
+     `combine_diag_scaled` / `add_diag_scaled`; the `-beta_b` (`-beta_eff` in
+     the DIVA) diagonal goes on Auu / Avv with `add_to_diagonal`.
+  2. `calc_load_vector_and_initial_guess`: `b = -tau_d` and the current
+     velocity as initial guess, both indexed with `tiuv2n`.
+  3. `insert_boundary_conditions`: `MatZeroRows` clears the rows of the
+     boundary-condition triangles (prescribed velocities, domain border) in all
+     four blocks (collective, so called on every process); then
+     `insert_SSA_DIVA_BC_rows` picks the boundary condition per triangle
+     (`'prescribed'` where `BC_prescr_mask_b == 1`, otherwise the
+     `C%BC_{u,v}_{north,east,south,west}` choice for its border) and
+     `insert_SSA_DIVA_BC_row` inserts the row into Auu (u) or Avv (v), with plain
+     triangle-index columns, and sets `b`. None of the boundary conditions couple
+     u to v, so Auv / Avu stay zero on these rows. Supported: `prescribed`,
+     `infinite` (average of the `TriC` neighbours), `zero`,
+     `periodic_ISMIP-HOM`, `infinite_SSA_icestream` (the latter two prescribe u
+     and set v = 0).
+  4. `combine_uv_blocks_interleaved` combines the blocks with `MatCreateNest`,
+     using strided index sets (u -> `tiuv2n( ti,1) - 1`, v -> `tiuv2n( ti,2) - 1`),
+     and flattens the result with `MatConvert(..., MATAIJ, ...)`.
 - **Jacobian terms.** Built as chained matrix products (`MatMatMult`) of the
   shared a<->b operators, e.g. for the viscosity terms
   `G_u = diag(gxx) M_ddx_b_a + diag(gsh) M_ddy_b_a` (= `dN_a/du`) and
@@ -158,6 +173,14 @@ reassemble from scratch.
   Jacobian, `MatZeroRows`, `MatCreateNest`, split Jacobian contributions) was
   diffed entry by entry against its predecessor: agreement exact or to
   roundoff (<= ~1e-13 absolute for `A`, ~2e-16 relative for `J`).
+- Switching the `SSA` / `DIVA` solvers to the block assembly (#870): before
+  the old row-by-row CSR assembly was removed, the interleaved block matrix
+  (strided index sets) was diffed entry by entry against it on SSA ice stream
+  (`infinite_SSA_icestream`, `zero`), ISMIP-HOM A (`periodic_ISMIP-HOM`),
+  MISMIP_mod (`infinite`) and `SSA_FD_SNES` runs, at 1, 2 and 3 MPI ranks:
+  identical sparsity pattern, identical load vector, matrix entries equal to
+  roundoff (<= ~1e-17 relative to the largest entry). The test references
+  were updated afterwards.
 
 ## Approaches tried and rejected
 
@@ -206,7 +229,13 @@ Roughly in priority order.
    hooks (recompute non-linear coefficients; reconstruct after the solve). The
    linear system, unknowns and BCs are already shared. The DIVA Jacobian needs
    its own derivative terms (`beta_eff`, depth-dependent viscosity).
-6. **Warm-start relaxation.** The warm start relaxes towards `u_vav_b_prev`,
+6. **Code clean-up.** `momentum_balance_solver_SSA_FD_SNES.f90` still has its
+   own module-level `combine_diag_scaled` / `add_diag_scaled` (without the
+   scalar argument), now duplicating the UPSY helpers in `petsc_basic`; switch
+   the Jacobian contributions over to those. Comments in
+   `momentum_balance_solver_SSADIVA.f90` and the `SSA_FD_SNES` module header
+   still point to the removed `solve_linearised_SSA_DIVA_petsc_block.f90`.
+7. **Warm-start relaxation.** The warm start relaxes towards `u_vav_b_prev`,
    which it never updates (see Driver, step 2). Decide whether it should
    relax towards the previous Picard iterate instead (i.e. use the shared
    `solve_SSA_DIVA_linearised`, which stores it); this changes the SNES

@@ -93,6 +93,7 @@ contains
 
     ! The four blocks, with the SSA/DIVA in every row
     call self%build_SSA_DIVA_stiffness_blocks_petsc( u_ii_term, Auu, Auv, Avu, Avv)
+    call self%calc_load_vector_and_initial_guess( bb, uv_buv)
 
     ! Boundary-condition rows can have entries (e.g. the "infinite" boundary
     ! condition's neighbours) outside the sparsity pattern of the SSA/DIVA rows
@@ -117,19 +118,6 @@ contains
     PetscCall( MatZeroRows( Auv, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr))
     PetscCall( MatZeroRows( Avu, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr))
     PetscCall( MatZeroRows( Avv, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr))
-
-    ! Load vector (driving stress; overwritten on the boundary-condition rows below)
-    ! and current velocity solution
-    if (allocated( bb    )) deallocate( bb    )
-    if (allocated( uv_buv)) deallocate( uv_buv)
-    allocate( bb(     self%tiuv2n( self%mesh%ti1,1) : self%tiuv2n( self%mesh%ti2,2)))
-    allocate( uv_buv( self%tiuv2n( self%mesh%ti1,1) : self%tiuv2n( self%mesh%ti2,2)))
-    do ti = self%mesh%ti1, self%mesh%ti2
-      bb(     self%tiuv2n( ti,1)) = -self%tau_dx_b( ti)
-      bb(     self%tiuv2n( ti,2)) = -self%tau_dy_b( ti)
-      uv_buv( self%tiuv2n( ti,1)) = self%u_vav_b( ti)
-      uv_buv( self%tiuv2n( ti,2)) = self%v_vav_b( ti)
-    end do
 
     ! Boundary-condition rows
     call self%insert_SSA_DIVA_BC_rows( BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, Auu, Avv, bb)
@@ -157,6 +145,37 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine assemble_SSA_DIVA_linearised_matrix_eq
+
+  subroutine calc_load_vector_and_initial_guess( self, bb, uv_buv)
+
+    ! In/output variables:
+    class(atype_momentum_balance_solver_SSADIVA), intent(in   ) :: self
+    real(dp), dimension(:), allocatable,          intent(inout) :: bb
+    real(dp), dimension(:), allocatable,          intent(inout) :: uv_buv
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'calc_load_vector_and_initial_guess'
+    integer                     :: ti
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    if (allocated( bb    )) deallocate( bb    )
+    if (allocated( uv_buv)) deallocate( uv_buv)
+    allocate( bb(     self%tiuv2n( self%mesh%ti1,1) : self%tiuv2n( self%mesh%ti2,2)))
+    allocate( uv_buv( self%tiuv2n( self%mesh%ti1,1) : self%tiuv2n( self%mesh%ti2,2)))
+
+    do ti = self%mesh%ti1, self%mesh%ti2
+      bb(     self%tiuv2n( ti,1)) = -self%tau_dx_b( ti)
+      bb(     self%tiuv2n( ti,2)) = -self%tau_dy_b( ti)
+      uv_buv( self%tiuv2n( ti,1)) = self%u_vav_b( ti)
+      uv_buv( self%tiuv2n( ti,2)) = self%v_vav_b( ti)
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_load_vector_and_initial_guess
 
   subroutine build_SSA_DIVA_stiffness_blocks_petsc( self, u_ii_term, Auu, Auv, Avu, Avv)
     !< Build the four nTri x nTri blocks of the linearised SSA/DIVA stiffness matrix

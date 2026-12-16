@@ -85,8 +85,7 @@ contains
     ! Local variables:
     character(len=*), parameter         :: routine_name = 'assemble_SSA_DIVA_linearised_matrix_eq'
     type(tMat)                          :: Auu, Auv, Avu, Avv
-    integer,  dimension(:), allocatable :: BC_tris0
-    integer                             :: ti, n_BC_tris, ierr
+    integer                             :: ierr
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -94,34 +93,10 @@ contains
     ! The four blocks, with the SSA/DIVA in every row
     call self%build_SSA_DIVA_stiffness_blocks_petsc( u_ii_term, Auu, Auv, Avu, Avv)
     call self%calc_load_vector_and_initial_guess( bb, uv_buv)
+    call self%insert_boundary_conditions( &
+      BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, Auu, Auv, Avu, Avv, bb)
 
-    ! Boundary-condition rows can have entries (e.g. the "infinite" boundary
-    ! condition's neighbours) outside the sparsity pattern of the SSA/DIVA rows
-    PetscCall( MatSetOption( Auu, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE, ierr))
-    PetscCall( MatSetOption( Auv, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE, ierr))
-    PetscCall( MatSetOption( Avu, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE, ierr))
-    PetscCall( MatSetOption( Avv, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE, ierr))
-
-    ! Clear the boundary-condition rows in all four blocks (0-based triangle indices)
-    allocate( BC_tris0( self%mesh%nTri_loc))
-    n_BC_tris = 0
-    do ti = self%mesh%ti1, self%mesh%ti2
-      if (BC_prescr_mask_b( ti) == 1 .or. self%mesh%TriBI( ti) > 0) then
-        n_BC_tris = n_BC_tris + 1
-        BC_tris0( n_BC_tris) = ti - 1
-      end if
-    end do
-
-    ! NOTE: MatZeroRows is collective, so it must be called on every process,
-    !       including those that own no boundary-condition rows
-    PetscCall( MatZeroRows( Auu, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr))
-    PetscCall( MatZeroRows( Auv, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr))
-    PetscCall( MatZeroRows( Avu, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr))
-    PetscCall( MatZeroRows( Avv, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr))
-
-    ! Boundary-condition rows
-    call self%insert_SSA_DIVA_BC_rows( BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, Auu, Avv, bb)
-
+    ! Finalise the four blocks
     PetscCall( MatAssemblyBegin( Auu, MAT_FINAL_ASSEMBLY, ierr))
     PetscCall( MatAssemblyBegin( Auv, MAT_FINAL_ASSEMBLY, ierr))
     PetscCall( MatAssemblyBegin( Avu, MAT_FINAL_ASSEMBLY, ierr))
@@ -176,6 +151,57 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_load_vector_and_initial_guess
+
+  subroutine insert_boundary_conditions( self, &
+    BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, Auu, Auv, Avu, Avv, bb)
+
+    ! In/output variables:
+    class(atype_momentum_balance_solver_SSADIVA),     intent(in   ) :: self
+    integer,  dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_mask_b      ! Mask of triangles where velocity is prescribed
+    real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_u_b         ! Prescribed velocities in the x-direction
+    real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_v_b         ! Prescribed velocities in the y-direction
+    type(tMat),                                       intent(inout) :: Auu, Auv, Avu, Avv
+    real(dp), dimension(:), allocatable,              intent(inout) :: bb
+
+    ! Local variables:
+    character(len=*), parameter         :: routine_name = 'insert_boundary_conditions'
+    integer,  dimension(:), allocatable :: BC_tris0
+    integer                             :: ti, n_BC_tris, ierr
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    ! Boundary-condition rows can have entries (e.g. the "infinite" boundary
+    ! condition's neighbours) outside the sparsity pattern of the SSA/DIVA rows
+    PetscCall( MatSetOption( Auu, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE, ierr))
+    PetscCall( MatSetOption( Auv, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE, ierr))
+    PetscCall( MatSetOption( Avu, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE, ierr))
+    PetscCall( MatSetOption( Avv, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE, ierr))
+
+    ! Clear the boundary-condition rows in all four blocks (0-based triangle indices)
+    allocate( BC_tris0( self%mesh%nTri_loc))
+    n_BC_tris = 0
+    do ti = self%mesh%ti1, self%mesh%ti2
+      if (BC_prescr_mask_b( ti) == 1 .or. self%mesh%TriBI( ti) > 0) then
+        n_BC_tris = n_BC_tris + 1
+        BC_tris0( n_BC_tris) = ti - 1
+      end if
+    end do
+
+    ! NOTE: MatZeroRows is collective, so it must be called on every process,
+    !       including those that own no boundary-condition rows
+    PetscCall( MatZeroRows( Auu, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr))
+    PetscCall( MatZeroRows( Auv, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr))
+    PetscCall( MatZeroRows( Avu, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr))
+    PetscCall( MatZeroRows( Avv, n_BC_tris, BC_tris0( 1:n_BC_tris), 0._dp, PETSC_NULL_VEC, PETSC_NULL_VEC, ierr))
+
+    ! Boundary-condition rows
+    call self%insert_SSA_DIVA_BC_rows( BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, Auu, Avv, bb)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine insert_boundary_conditions
 
   subroutine build_SSA_DIVA_stiffness_blocks_petsc( self, u_ii_term, Auu, Auv, Avu, Avv)
     !< Build the four nTri x nTri blocks of the linearised SSA/DIVA stiffness matrix
@@ -276,10 +302,7 @@ contains
   subroutine combine_uv_blocks_interleaved( self, Auu, Auv, Avu, Avv, A)
     !< Combine four nTri x nTri blocks (x-/y-stress rows vs u/v columns) into one
     !< 2*nTri x 2*nTri matrix in the interleaved numbering: u and v of triangle ti in
-    !< global rows/columns 2*ti-2 and 2*ti-1 (0-based). MatCreateNest does the
-    !< interleaving, given strided index sets that map each block's own rows/columns
-    !< to these global rows/columns; MatConvert then flattens the nested matrix to a
-    !< plain AIJ matrix (a MATNEST can't be MatAXPY'd or factorised).
+    !< global rows/columns 2*ti-2 and 2*ti-1 (0-based).
 
     ! In/output variables:
     class(atype_momentum_balance_solver_SSADIVA), intent(in   ) :: self
@@ -302,6 +325,8 @@ contains
     PetscCall( ISCreateStride( PETSC_COMM_WORLD, self%mesh%nTri_loc, self%tiuv2n( self%mesh%ti1,2) - 1, self%tiuv2n( self%mesh%ti1+1,2) - self%tiuv2n( self%mesh%ti1,2), is_v, ierr))
 
     PetscCall( MatCreateNest( PETSC_COMM_WORLD, 2, [is_u, is_v], 2, [is_u, is_v], [Auu, Auv, Avu, Avv], A_nest, ierr))
+
+    ! Flatten the nested matrix to a plain AIJ matrix (a MATNEST can't be MatAXPY'd or factorised).
     PetscCall( MatConvert( A_nest, MATAIJ, MAT_INITIAL_MATRIX, A, ierr))
 
     ! Clean up after yourself

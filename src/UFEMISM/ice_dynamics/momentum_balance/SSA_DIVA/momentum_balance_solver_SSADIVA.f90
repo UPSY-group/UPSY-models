@@ -91,8 +91,9 @@ module momentum_balance_solver_SSADIVA
       ! via strided index sets - see solve_linearised_SSA_DIVA_petsc_block.f90.
       procedure, public  :: solve_SSA_DIVA_linearised
       procedure, public  :: assemble_SSA_DIVA_linearised_matrix_eq
-      procedure, private :: build_SSA_DIVA_stiffness_blocks_petsc
       procedure, private :: calc_load_vector_and_initial_guess
+      procedure, private :: insert_boundary_conditions
+      procedure, private :: build_SSA_DIVA_stiffness_blocks_petsc
       procedure, public  :: combine_uv_blocks_interleaved
       procedure, private :: insert_SSA_DIVA_BC_rows
 
@@ -127,6 +128,16 @@ module momentum_balance_solver_SSADIVA
       real(dp), dimension(:), allocatable,          intent(inout) :: bb
       real(dp), dimension(:), allocatable,          intent(inout) :: uv_buv
     end subroutine calc_load_vector_and_initial_guess
+
+    module subroutine insert_boundary_conditions( self, &
+      BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, Auu, Auv, Avu, Avv, bb)
+      class(atype_momentum_balance_solver_SSADIVA),     intent(in   ) :: self
+      integer,  dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_mask_b
+      real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_u_b
+      real(dp), dimension(self%mesh%ti1:self%mesh%ti2), intent(in   ) :: BC_prescr_v_b
+      type(tMat),                                       intent(inout) :: Auu, Auv, Avu, Avv
+      real(dp), dimension(:), allocatable,              intent(inout) :: bb
+    end subroutine insert_boundary_conditions
 
     module subroutine build_SSA_DIVA_stiffness_blocks_petsc( self, u_ii_term, Auu, Auv, Avu, Avv)
       class(atype_momentum_balance_solver_SSADIVA),     intent(in   ) :: self

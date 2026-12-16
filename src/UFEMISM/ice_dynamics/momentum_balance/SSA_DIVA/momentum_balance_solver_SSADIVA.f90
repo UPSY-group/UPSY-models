@@ -18,12 +18,12 @@ module momentum_balance_solver_SSADIVA
   use checksum_mod, only: checksum
   use mpi_distributed_memory, only: gather_to_all
   use mpi_distributed_shared_memory, only: gather_dist_shared_to_all
-  use petsc_basic, only: solve_matrix_equation_PETSc, mat_CSR2petsc, vec_double2petsc
+  use petsc_basic, only: solve_matrix_equation_PETSc, mat_CSR2petsc, vec_double2petsc, &
+    combine_diag_scaled, add_diag_scaled, add_to_diagonal
   use petsc, only: tMat, INSERT_VALUES, MAT_FINAL_ASSEMBLY, MAT_NEW_NONZERO_ALLOCATION_ERR, &
     MATAIJ, PETSC_COMM_WORLD, PETSC_FALSE, MatSetSizes, MatCreate, MatSetType, &
     MatSetUp, MatSetOption, MatSetValues, MatAssemblyBegin, MatAssemblyEnd, &
-    tVec, tIS, PETSC_NULL_VEC, MAT_COPY_VALUES, DIFFERENT_NONZERO_PATTERN, ADD_VALUES, &
-    MatDuplicate, MatDiagonalScale, MatDiagonalSet, MatAXPY, MatScale, MatDestroy, VecDestroy, &
+    tVec, tIS, PETSC_NULL_VEC, MatDestroy, VecDestroy, &
     MatZeroRows, ISCreateStride, ISDestroy, MatCreateNest, MatConvert, MAT_INITIAL_MATRIX
   use mpi_f08, only: MPI_WIN, MPI_ALLGATHER, MPI_INTEGER, MPI_COMM_WORLD
   use Arakawa_grid_mod, only: Arakawa_grid

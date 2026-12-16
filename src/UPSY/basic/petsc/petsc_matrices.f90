@@ -141,4 +141,42 @@ contains
 
   end subroutine mat_CSR2petsc
 
+  subroutine combine_diag_scaled( op, dvec, scalar, dest)
+    !< dest := scalar * diag(dvec) * op   (dest freshly created)
+    type(tMat), intent(in   ) :: op
+    type(tVec), intent(in   ) :: dvec
+    real(dp),   intent(in   ) :: scalar
+    type(tMat), intent(  out) :: dest
+    integer :: ierr_loc
+    call MatDuplicate( op, MAT_COPY_VALUES, dest, ierr_loc)
+    call MatDiagonalScale( dest, dvec, PETSC_NULL_VEC, ierr_loc)
+    if (scalar /= 1._dp) call MatScale( dest, scalar, ierr_loc)
+  end subroutine combine_diag_scaled
+
+  subroutine add_diag_scaled( dest, op, dvec, scalar)
+    !< dest := dest + scalar * diag(dvec) * op
+    type(tMat), intent(inout) :: dest
+    type(tMat), intent(in   ) :: op
+    type(tVec), intent(in   ) :: dvec
+    real(dp),   intent(in   ) :: scalar
+    type(tMat) :: tmp
+    integer    :: ierr_loc
+    call MatDuplicate( op, MAT_COPY_VALUES, tmp, ierr_loc)
+    call MatDiagonalScale( tmp, dvec, PETSC_NULL_VEC, ierr_loc)
+    if (scalar /= 1._dp) call MatScale( tmp, scalar, ierr_loc)
+    call MatAXPY( dest, 1._dp, tmp, DIFFERENT_NONZERO_PATTERN, ierr_loc)
+    call MatDestroy( tmp, ierr_loc)
+  end subroutine add_diag_scaled
+
+  subroutine add_to_diagonal( dest, dvals)
+    !< dest := dest + diag(dvals)
+    type(tMat),             intent(inout) :: dest
+    real(dp), dimension(:), intent(in   ) :: dvals
+    type(tVec) :: dvec
+    integer    :: ierr_loc
+    call vec_double2petsc( dvals, dvec)
+    call MatDiagonalSet( dest, dvec, ADD_VALUES, ierr_loc)
+    call VecDestroy( dvec, ierr_loc)
+  end subroutine add_to_diagonal
+
 end submodule petsc_matrices

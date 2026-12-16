@@ -13,7 +13,9 @@ module petsc_basic
     PETSC_TRUE, KSPSetTolerances, PETSC_DEFAULT_REAL, KSPSetFromOptions, &
     KSPGetIterationNumber, KSPDestroy, KSPGetType, PCGetType, &
     KSPSolve, KSPGMRES, KSPLGMRES, KSPFGMRES, KSPPGMRES, KSPBICG, KSPBCGS, KSPIBCGS, &
-    PCBJACOBI, PCASM, PCGASM, PCGAMG, PCNONE, KSPSetType, PCSetType, KSPGetPC, MatDestroy
+    PCBJACOBI, PCASM, PCGASM, PCGAMG, PCNONE, KSPSetType, PCSetType, KSPGetPC, MatDestroy, &
+    MatDuplicate, MAT_COPY_VALUES, MatDiagonalScale, PETSC_NULL_VEC, MatAXPY, &
+    DIFFERENT_NONZERO_PATTERN, MatDiagonalSet, ADD_VALUES, MatScale
   use assertions_basic, only: assert
   use mpi_basic, only: par
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
@@ -29,6 +31,7 @@ module petsc_basic
   public :: mat_petsc2CSR, mat_CSR2petsc
   public :: multiply_PETSc_matrix_with_vector_1D, multiply_PETSc_matrix_with_vector_2D
   public :: solve_matrix_equation_CSR_PETSc, solve_matrix_equation_PETSc
+  public :: combine_diag_scaled, add_diag_scaled, add_to_diagonal
 
   ! Interfaces for procedures defined in submodules
   interface
@@ -86,6 +89,25 @@ module petsc_basic
       character(len=*), optional,          intent(in   ) :: PETSc_KSPtype
       character(len=*), optional,          intent(in   ) :: PETSc_PCtype
     end subroutine solve_matrix_equation_PETSc
+
+    module subroutine combine_diag_scaled( op, dvec, scalar, dest)
+      type(tMat), intent(in   ) :: op
+      type(tVec), intent(in   ) :: dvec
+      real(dp),   intent(in   ) :: scalar
+      type(tMat), intent(  out) :: dest
+    end subroutine combine_diag_scaled
+
+    module subroutine add_diag_scaled( dest, op, dvec, scalar)
+      type(tMat), intent(inout) :: dest
+      type(tMat), intent(in   ) :: op
+      type(tVec), intent(in   ) :: dvec
+      real(dp),   intent(in   ) :: scalar
+    end subroutine add_diag_scaled
+
+    module subroutine add_to_diagonal( dest, dvals)
+      type(tMat),             intent(inout) :: dest
+      real(dp), dimension(:), intent(in   ) :: dvals
+    end subroutine add_to_diagonal
 
   end interface
 

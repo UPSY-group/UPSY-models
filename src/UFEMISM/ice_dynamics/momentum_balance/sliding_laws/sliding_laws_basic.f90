@@ -28,7 +28,7 @@ module sliding_laws_basic
     contains
 
       procedure, public :: calc_basal_friction_coefficient
-      procedure(calc_basal_friction_coefficient_vel_on_a_ifc), deferred, private :: &
+      procedure(calc_basal_friction_coefficient_vel_on_a_ifc), deferred, public :: &
         calc_basal_friction_coefficient_vel_on_a
 
       procedure, public :: calc_dbeta_a_duv_base_b
@@ -115,14 +115,15 @@ contains
   end subroutine calc_basal_friction_coefficient
 
   subroutine calc_dbeta_a_duv_base_b( self, ice, u_base_b, v_base_b, dbeta_a_du_b, dbeta_a_dv_b)
-    !< Calculate the Jacobian of the basal friction coefficient on the b-grid
-    !< with respect to the basal velocities on the b-grid.
+    !< Calculate the Jacobian of the basal friction coefficient on the a-grid
+    !< with respect to the basal velocities on the b-grid:
+    !<   dbeta_a/du_b = diag( dbeta_a/du_a) * M_map_b_a   (and likewise for v)
 
     ! In/output variables:
     class(atype_sliding_law),    intent(in   ) :: self
     class(atype_ice_model_data), intent(in   ) :: ice
     real(dp), dimension(:),      intent(in   ) :: u_base_b, v_base_b
-    type(tMat),                  intent(  out) :: dbeta_a_du_b, dbeta_a_dv_b  ! (nTri x nTri)
+    type(tMat),                  intent(  out) :: dbeta_a_du_b, dbeta_a_dv_b  ! (nV x nTri)
 
     ! Local variables:
     character(len=*), parameter                      :: routine_name = 'calc_dbeta_a_duv_base_b'

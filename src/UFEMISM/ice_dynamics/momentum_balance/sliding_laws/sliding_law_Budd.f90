@@ -8,6 +8,7 @@ module sliding_law_Budd
   use bed_roughness_model_types, only: type_bed_roughness_model
   use ice_model_data, only: atype_ice_model_data
   use model_configuration, only: C
+  use parameters, only: NaN
 
   implicit none
 
@@ -77,14 +78,13 @@ contains
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: dbeta_a_du_a, dbeta_a_dv_a  ! Diagonals of the (nV x nV) matrices
 
     ! Local variables:
-    character(len=*), parameter                      :: routine_name = 'calc_dbeta_a_duv_base_a'
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: u_base_a, v_base_a
-    real(dp)                                         :: q_zi, ut_zi, uabs, dbeta_duabs
-    integer                                          :: vi
+    character(len=*), parameter :: routine_name = 'calc_dbeta_a_duv_base_a'
 
     ! Add routine to path
     call init_routine( routine_name)
 
+    dbeta_a_du_a = NaN
+    dbeta_a_dv_a = NaN
     call crash('not implemented yet for sliding law ' // self%get_sliding_law_name())
 
     ! Finalise routine path

@@ -18,7 +18,7 @@ module momentum_balance_solver_SSA_FD_SNES
   !
   ! Assembly is entirely in PETSc. A(u) and b(u) come from the shared SSA/DIVA
   ! assembly (atype_momentum_balance_solver_SSADIVA%assemble_SSA_DIVA_linearised_matrix_eq,
-  ! solve_linearised_SSA_DIVA_petsc_block.f90): four nTri x nTri blocks
+  ! solve_linearised_SSA_DIVA_infinite_slab.f90): four nTri x nTri blocks
   ! (x-stress/y-stress rows vs x-velocity/y-velocity columns) built directly from
   ! the shared FD operator matrices via PETSc's MatDiagonalScale/MatAXPY, combined
   ! with MatCreateNest into one matrix in the interleaved numbering (u and v of
@@ -98,12 +98,10 @@ module momentum_balance_solver_SSA_FD_SNES
     VecDuplicate, VecCopy, VecDestroy, MatDestroy, MatCopy, MatAXPY, MatScale, DIFFERENT_NONZERO_PATTERN, &
     MatCreate, MatSetSizes, MatSetType, MATAIJ, MatSetUp, MatSetOption, MAT_NEW_NONZERO_ALLOCATION_ERR, &
     MatSetValues, INSERT_VALUES, ADD_VALUES, MatAssemblyBegin, MatAssemblyEnd, MAT_FINAL_ASSEMBLY, &
-    MatGetRow, MatRestoreRow, MatMatMult, MAT_INITIAL_MATRIX, MatZeroRows, &
-    MatDuplicate, MatDiagonalScale, MAT_COPY_VALUES
+    MatGetRow, MatRestoreRow, MatMatMult, MAT_INITIAL_MATRIX, MatZeroRows
   use petsc_basic, only: mat_CSR2petsc, vec_double2petsc, vec_petsc2double, &
     multiply_PETSc_matrix_with_vector_1D, solve_matrix_equation_PETSc, combine_diag_scaled, &
     add_diag_scaled
-  use mesh_disc_apply_operators, only: map_b_a_2D
   use ice_model_data, only: atype_ice_model_data
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use bed_roughness_model_types, only: type_bed_roughness_model
@@ -485,8 +483,8 @@ contains
     !<   - calc_Jacobian_contribution_N: N's own dependence on the velocity
     !<   - calc_Jacobian_contribution_N_gradients: dN/dx, dN/dy's dependence
     !<   - calc_Jacobian_contribution_friction: the sliding law's dependence, from
-    !<     the derivatives dbeta_a/d{u,v}_a computed by calc_dbeta_duv_base_a
-    !<     (currently Zoet-Iverson only)
+    !<     the sliding law's derivatives dbeta_a/d{u,v}_b (calc_dbeta_a_duv_base_b;
+    !<     currently Zoet-Iverson only)
 
     ! In/output variables:
     class(type_momentum_balance_solver_SSA_FD_SNES), intent(in   ) :: self
@@ -872,7 +870,10 @@ contains
     PetscCall( MatMatMult( M_map_a_b, dbeta_a_du_b, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, dbeta_b_du_b, ierr))
     PetscCall( MatMatMult( M_map_a_b, dbeta_a_dv_b, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, dbeta_b_dv_b, ierr))
 
-    ! Row scalars: spre_u(ti) = -u(ti)*fr(ti), spre_v(ti) = -v(ti)*fr(ti)
+    ! Row scalars: spre_u(ti) = -u(ti)*fr(ti), spre_v(ti) = -v(ti)*fr(ti), where u, v
+    ! is the velocity that beta_b multiplies in the stress balance. In the SSA that
+    ! is the vertically averaged velocity, which equals the basal velocity
+    ! u_base_b, v_base_b; in the DIVA these two differ.
     if (C%do_GL_subgrid_friction) then
       fr = geom%fraction_gr_b( self%mesh%ti1:self%mesh%ti2) ** C%subgrid_friction_exponent_on_B_grid
     else

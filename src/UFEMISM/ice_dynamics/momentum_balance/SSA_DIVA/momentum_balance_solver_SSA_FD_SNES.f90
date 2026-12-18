@@ -837,93 +837,6 @@ contains
 
   end subroutine calc_Jacobian_contribution_N_gradients
 
-  subroutine calc_dbeta_a_duv_base_a( self, ice, u_base_b, v_base_b, dbeta_a_du_a, dbeta_a_dv_a)
-    !< Calculate the Jacobian of the basal friction coefficient on the a-grid,
-    !< with respect to the basal velocities on the a-grid. This Jacobian only
-    !< has non-zero elements on the diagonal, so we return it as a vector.
-
-    ! In/output variables:
-    class(type_momentum_balance_solver_SSA_FD_SNES),  intent(in   ) :: self
-    class(atype_ice_model_data),                      intent(in   ) :: ice
-    real(dp), dimension(:),                           intent(in   ) :: u_base_b, v_base_b
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: dbeta_a_du_a, dbeta_a_dv_a  ! Diagonals of the (nV x nV) matrices
-
-    ! Local variables:
-    character(len=*), parameter                      :: routine_name = 'calc_dbeta_a_duv_base_a'
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: u_base_a, v_base_a
-    real(dp)                                         :: q_zi, ut_zi, uabs, dbeta_duabs
-    integer                                          :: vi
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    select case (C%choice_sliding_law)
-    case default
-      call crash('SSA_FD_SNES analytic Jacobian: sliding-law term only implemented for ' // &
-        '"Zoet-Iverson" (got "' // trim( C%choice_sliding_law) // '")')
-    case ('Zoet-Iverson')
-      ! ok
-    end select
-
-    ! Map basal velocities from the b-grid to the a-grid
-    call map_b_a_2D( self%mesh, u_base_b, u_base_a)
-    call map_b_a_2D( self%mesh, v_base_b, v_base_a)
-
-    q_zi  = 1._dp / C%slid_ZI_p
-    ut_zi = C%slid_ZI_ut
-
-    do vi = self%mesh%vi1, self%mesh%vi2
-      uabs = sqrt( C%slid_delta_v**2 + u_base_a( vi)**2 + v_base_a( vi)**2)
-      dbeta_duabs = ice%till_yield_stress( vi) * uabs**(q_zi - 2._dp) * (uabs + ut_zi)**(-q_zi - 1._dp) &
-        * ((q_zi - 1._dp) * ut_zi - uabs)
-      dbeta_a_du_a( vi) = dbeta_duabs * u_base_a( vi) / uabs
-      dbeta_a_dv_a( vi) = dbeta_duabs * v_base_a( vi) / uabs
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_dbeta_a_duv_base_a
-
-  subroutine calc_dbeta_a_duv_base_b( self, ice, u_base_b, v_base_b, dbeta_a_du_b, dbeta_a_dv_b)
-    !< Calculate the Jacobian of the basal friction coefficient on the b-grid
-    !< with respect to the basal velocities on the b-grid.
-
-    ! In/output variables:
-    class(type_momentum_balance_solver_SSA_FD_SNES),  intent(in   ) :: self
-    class(atype_ice_model_data),                      intent(in   ) :: ice
-    real(dp), dimension(:),                           intent(in   ) :: u_base_b, v_base_b
-    type(tMat),                                       intent(  out) :: dbeta_a_du_b, dbeta_a_dv_b  ! (nTri x nTri)
-
-    ! Local variables:
-    character(len=*), parameter                      :: routine_name = 'calc_dbeta_a_duv_base_b'
-    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: dbeta_du_a, dbeta_dv_a
-    type(tMat)                                       :: M_map_b_a
-    type(tVec)                                       :: dbeta_du_a_vec, dbeta_dv_a_vec
-    integer                                          :: ierr
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    call calc_dbeta_a_duv_base_a( self, ice, u_base_b, v_base_b, dbeta_du_a, dbeta_dv_a)
-
-    call vec_double2petsc( dbeta_du_a, dbeta_du_a_vec)
-    call vec_double2petsc( dbeta_dv_a, dbeta_dv_a_vec)
-
-    call mat_CSR2petsc( self%mesh%M_map_b_a, M_map_b_a)
-
-    call combine_diag_scaled( M_map_b_a, dbeta_du_a_vec, 1._dp, dbeta_a_du_b)
-    call combine_diag_scaled( M_map_b_a, dbeta_dv_a_vec, 1._dp, dbeta_a_dv_b)
-
-    PetscCall( MatDestroy( M_map_b_a, ierr))
-    PetscCall( VecDestroy( dbeta_du_a_vec, ierr))
-    PetscCall( VecDestroy( dbeta_dv_a_vec, ierr))
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_dbeta_a_duv_base_b
-
   subroutine calc_Jacobian_contribution_friction( self, ice, geom, u_base_b, v_base_b, J_friction)
     !< The part of the Jacobian's coefficient-derivative term arising from the
     !< basal friction coefficient beta_b's dependence on the velocity.
@@ -953,7 +866,7 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    call calc_dbeta_a_duv_base_b( self, ice, u_base_b, v_base_b, dbeta_a_du_b, dbeta_a_dv_b)
+    call self%sliding_law%calc_dbeta_a_duv_base_b( ice, u_base_b, v_base_b, dbeta_a_du_b, dbeta_a_dv_b)
 
     call mat_CSR2petsc( self%mesh%M_map_a_b, M_map_a_b)
     PetscCall( MatMatMult( M_map_a_b, dbeta_a_du_b, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, dbeta_b_du_b, ierr))

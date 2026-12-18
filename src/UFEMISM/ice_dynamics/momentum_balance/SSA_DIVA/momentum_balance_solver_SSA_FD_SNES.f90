@@ -483,7 +483,8 @@ contains
     !< so this routine only has to add them to the Picard operator:
     !<   - calc_Jacobian_contribution_N: N's own dependence on the velocity
     !<   - calc_Jacobian_contribution_N_gradients: dN/dx, dN/dy's dependence
-    !<   - calc_Jacobian_contribution_friction: the sliding law's dependence
+    !<   - calc_Jacobian_contribution_friction: the sliding law's dependence, from
+    !<     the derivatives dbeta_a/d{u,v}_a computed by calc_dbeta_duv_base_a
     !<     (currently Zoet-Iverson only)
 
     ! In/output variables:
@@ -497,6 +498,7 @@ contains
     character(len=*), parameter         :: routine_name = 'build_SSA_FD_SNES_jacobian_petsc'
     type(tMat)                          :: J_N, J_N_gradients, J_friction
     real(dp), dimension(:), allocatable :: bb
+    real(dp), dimension(:), allocatable :: dbeta_du_a, dbeta_dv_a
     integer                            :: ierr
 
     ! Add routine to path
@@ -518,7 +520,12 @@ contains
     call MatAXPY( J, 1.0_dp, J_N_gradients, DIFFERENT_NONZERO_PATTERN, ierr)
     call MatDestroy( J_N_gradients, ierr)
 
-    call calc_Jacobian_contribution_friction( self, ice, geom, J_friction)
+    ! Friction: the sliding law's derivative dbeta_a/d{u,v}_a (in the SSA, the basal
+    ! velocity is the vertically averaged velocity), then the SSA-specific chain
+    allocate( dbeta_du_a( self%mesh%vi1:self%mesh%vi2))
+    allocate( dbeta_dv_a( self%mesh%vi1:self%mesh%vi2))
+    call calc_dbeta_duv_base_a( self, ice, self%u_vav_b, self%v_vav_b, dbeta_du_a, dbeta_dv_a)
+    call calc_Jacobian_contribution_friction( self, geom, dbeta_du_a, dbeta_dv_a, J_friction)
     call MatAXPY( J, 1.0_dp, J_friction, DIFFERENT_NONZERO_PATTERN, ierr)
     call MatDestroy( J_friction, ierr)
 
@@ -833,28 +840,28 @@ contains
 
   end subroutine calc_Jacobian_contribution_N_gradients
 
-  subroutine calc_Jacobian_contribution_friction( self, ice, geom, J_friction)
-    !< The part of the Jacobian's coefficient-derivative term arising from the
-    !< basal friction coefficient beta_b's dependence on the velocity (currently
-    !< Zoet-Iverson only). See SSA_FD_SNES_jacobian_derivation.tex.
-    !<   S_{u,v} = diag(sb{u,v})*M_map_b_a                          (nV x nTri)
-    !<   Beta_deriv_{u,v} = M_map_a_b*S_{u,v} = d beta_b / d{u,v}    (nTri x nTri)
-    !<   => blocks = diag(spre_u)*Beta_deriv_{u,v}, diag(spre_v)*Beta_deriv_{u,v}
+  subroutine calc_dbeta_duv_base_a( self, ice, u_base_b, v_base_b, dbeta_du_a, dbeta_dv_a)
+    !< Derivatives of the basal friction coefficient on the vertices beta_a with
+    !< respect to the basal velocity (mapped to the vertices): dbeta_a/du_a and
+    !< dbeta_a/dv_a. This is the sliding-law-specific part of the friction
+    !< contribution to the Jacobian (currently Zoet-Iverson only); it does not depend
+    !< on the momentum balance approximation. See SSA_FD_SNES_jacobian_derivation.tex.
+    !<
+    !< With the regularised basal speed |u| = sqrt( delta_v^2 + u_a^2 + v_a^2):
+    !<   dbeta_a/du_a = dbeta_a/d|u| * u_a / |u|
+    !<   dbeta_a/dv_a = dbeta_a/d|u| * v_a / |u|
 
     ! In/output variables:
-    class(type_momentum_balance_solver_SSA_FD_SNES), intent(in   ) :: self
-    class(atype_ice_model_data),                     intent(in   ) :: ice
-    class(atype_ice_geometry_model_data),            intent(in   ) :: geom
-    type(tMat),                                      intent(  out) :: J_friction
+    class(type_momentum_balance_solver_SSA_FD_SNES),  intent(in   ) :: self
+    class(atype_ice_model_data),                      intent(in   ) :: ice
+    real(dp), dimension(:),                           intent(in   ) :: u_base_b, v_base_b
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: dbeta_du_a, dbeta_dv_a
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_Jacobian_contribution_friction'
-    type(tMat) :: Pab_map, Pba_map, S_u, S_v, Beta_deriv_u, Beta_deriv_v, Auu, Auv, Avu, Avv
-    type(tVec) :: sbu_vec, sbv_vec, spre_u_vec, spre_v_vec
-    real(dp), dimension(:), allocatable :: u_a_o, v_a_o, sbu_o, sbv_o
-    real(dp), dimension(:), allocatable :: fr, spre_u, spre_v
-    real(dp) :: q_zi, ut_zi, dv_zi, subgr_exp, uabs, dbeta_duabs
-    integer  :: va, ierr
+    character(len=*), parameter                      :: routine_name = 'calc_dbeta_duv_base_a'
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: u_base_a, v_base_a
+    real(dp)                                         :: q_zi, ut_zi, uabs, dbeta_duabs
+    integer                                          :: vi
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -867,33 +874,63 @@ contains
       ! ok
     end select
 
+    ! Map basal velocities from the b-grid to the a-grid
+    call map_b_a_2D( self%mesh, u_base_b, u_base_a)
+    call map_b_a_2D( self%mesh, v_base_b, v_base_a)
+
+    q_zi  = 1._dp / C%slid_ZI_p
+    ut_zi = C%slid_ZI_ut
+
+    do vi = self%mesh%vi1, self%mesh%vi2
+      uabs = sqrt( C%slid_delta_v**2 + u_base_a( vi)**2 + v_base_a( vi)**2)
+      dbeta_duabs = ice%till_yield_stress( vi) * uabs**(q_zi - 2._dp) * (uabs + ut_zi)**(-q_zi - 1._dp) &
+        * ((q_zi - 1._dp) * ut_zi - uabs)
+      dbeta_du_a( vi) = dbeta_duabs * u_base_a( vi) / uabs
+      dbeta_dv_a( vi) = dbeta_duabs * v_base_a( vi) / uabs
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_dbeta_duv_base_a
+
+  subroutine calc_Jacobian_contribution_friction( self, geom, dbeta_du_a, dbeta_dv_a, J_friction)
+    !< The part of the Jacobian's coefficient-derivative term arising from the
+    !< basal friction coefficient beta_b's dependence on the velocity, given the
+    !< derivatives dbeta_a/du_a, dbeta_a/dv_a on the vertices (from
+    !< calc_dbeta_duv_base_a). This is the SSA-specific part: in the SSA, the
+    !< basal velocity is the (vertically averaged) velocity itself, and beta_b
+    !< multiplies it directly in the stress balance. See
+    !< SSA_FD_SNES_jacobian_derivation.tex.
+    !<   S_{u,v} = diag(dbeta_d{u,v}_a)*M_map_b_a                   (nV x nTri)
+    !<   Beta_deriv_{u,v} = M_map_a_b*S_{u,v} = d beta_b / d{u,v}    (nTri x nTri)
+    !<   => blocks = diag(spre_u)*Beta_deriv_{u,v}, diag(spre_v)*Beta_deriv_{u,v}
+
+    ! In/output variables:
+    class(type_momentum_balance_solver_SSA_FD_SNES),  intent(in   ) :: self
+    class(atype_ice_geometry_model_data),             intent(in   ) :: geom
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: dbeta_du_a, dbeta_dv_a
+    type(tMat),                                       intent(  out) :: J_friction
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'calc_Jacobian_contribution_friction'
+    type(tMat) :: Pab_map, Pba_map, S_u, S_v, Beta_deriv_u, Beta_deriv_v, Auu, Auv, Avu, Avv
+    type(tVec) :: sbu_vec, sbv_vec, spre_u_vec, spre_v_vec
+    real(dp), dimension(:), allocatable :: fr, spre_u, spre_v
+    real(dp) :: subgr_exp
+    integer  :: ierr
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
     call mat_CSR2petsc( self%mesh%M_map_a_b, Pab_map)
     call mat_CSR2petsc( self%mesh%M_map_b_a, Pba_map)
 
-    ! Per-vertex factors sbu = d beta_a/d u_a, sbv = d beta_a/d v_a
-    q_zi  = 1._dp / C%slid_ZI_p
-    ut_zi = C%slid_ZI_ut
-    dv_zi = C%slid_delta_v
-    subgr_exp = C%subgrid_friction_exponent_on_B_grid
-
-    allocate( u_a_o( self%mesh%vi1:self%mesh%vi2))
-    allocate( v_a_o( self%mesh%vi1:self%mesh%vi2))
-    call map_b_a_2D( self%mesh, self%u_vav_b, u_a_o)
-    call map_b_a_2D( self%mesh, self%v_vav_b, v_a_o)
-
-    allocate( sbu_o( self%mesh%vi1:self%mesh%vi2))
-    allocate( sbv_o( self%mesh%vi1:self%mesh%vi2))
-    do va = self%mesh%vi1, self%mesh%vi2
-      uabs = sqrt( dv_zi**2 + u_a_o( va)**2 + v_a_o( va)**2)
-      dbeta_duabs = ice%till_yield_stress( va) * uabs**(q_zi - 2._dp) * (uabs + ut_zi)**(-q_zi - 1._dp) &
-        * ((q_zi - 1._dp) * ut_zi - uabs)
-      sbu_o( va) = dbeta_duabs * u_a_o( va) / uabs
-      sbv_o( va) = dbeta_duabs * v_a_o( va) / uabs
-    end do
-    call vec_double2petsc( sbu_o, sbu_vec)
-    call vec_double2petsc( sbv_o, sbv_vec)
+    call vec_double2petsc( dbeta_du_a, sbu_vec)
+    call vec_double2petsc( dbeta_dv_a, sbv_vec)
 
     ! Row scalars: spre_u(ti) = -u(ti)*fr(ti), spre_v(ti) = -v(ti)*fr(ti)
+    subgr_exp = C%subgrid_friction_exponent_on_B_grid
     allocate( fr( self%mesh%ti1:self%mesh%ti2))
     if (C%do_GL_subgrid_friction) then
       fr = geom%fraction_gr_b( self%mesh%ti1:self%mesh%ti2) ** subgr_exp

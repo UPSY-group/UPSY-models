@@ -26,7 +26,7 @@ Limitations:
 
 - SSA only (no DIVA yet).
 - Sliding-law Jacobian term implemented for **Zoet-Iverson only**; any other
-  `choice_sliding_law` crashes in `calc_Jacobian_contribution_friction`.
+  `choice_sliding_law` crashes in `calc_dbeta_duv_base_a`.
 - All PETSc objects are rebuilt on every solve.
 
 ## Formulation
@@ -47,7 +47,7 @@ term, which has three contributions:
 | --- | --- | --- |
 | `N`'s own dependence on `u` | Glen shear-thinning, "coef_map" part of the viscosity term | `calc_Jacobian_contribution_N` |
 | `dN/dx`, `dN/dy`'s dependence on `u` | Glen shear-thinning, "coef_ddx/ddy" part | `calc_Jacobian_contribution_N_gradients` |
-| `beta_b`'s dependence on `u` | sliding law (Zoet-Iverson) | `calc_Jacobian_contribution_friction` |
+| `beta_b`'s dependence on `u` | sliding law (Zoet-Iverson) | `calc_dbeta_duv_base_a` (the sliding law's own derivative `dbeta_a/d{u,v}_a` on the vertices; independent of the approximation) + `calc_Jacobian_contribution_friction` (the SSA-specific chain: a<->b mapping, sub-grid friction scaling, row scalars `-u`, `-v`) |
 
 The full derivation is in
 [`SSA_FD_SNES_jacobian_derivation.tex`](SSA_FD_SNES_jacobian_derivation.tex)
@@ -202,11 +202,15 @@ Roughly in priority order.
    are polymorphic (`self%sliding_law`, `atype_sliding_law`). Add a type-bound
    procedure to `atype_sliding_law` returning `d beta_a / d|u|` on the
    vertices, implemented per law (Weertman, Coulomb, Budd, Tsai2015,
-   Schoof2005, idealised, Zoet-Iverson; zero for `no_sliding`). Then
-   `calc_Jacobian_contribution_friction` can drop its
+   Schoof2005, idealised, Zoet-Iverson; zero for `no_sliding`). The friction
+   term is already split along that line: `calc_dbeta_duv_base_a` (the
+   sliding-law part, plain arrays, takes `u_base_b` / `v_base_b` like
+   `calc_basal_friction_coefficient`) moves to the sliding law, dropping its
    `select case (C%choice_sliding_law)` and its hand-copied regularised `|u|`
-   (use `calc_uabs_base_a_regularised`) and keep only the chain
-   `d|u|/du`, the a<->b mapping and the sub-grid friction scaling. Also:
+   (use `calc_uabs_base_a_regularised`); `calc_Jacobian_contribution_friction`
+   (the approximation-specific chain) stays in the solver - a DIVA or BPA
+   Jacobian gets its own version of it, using the same sliding-law derivative.
+   Also:
    - zero the derivative where `min(C%slid_beta_max, beta)` is active (harmless
      at the default `1e20`, but inconsistent);
    - laws whose `beta` depends on `u` through more than `|u|` (if any) need

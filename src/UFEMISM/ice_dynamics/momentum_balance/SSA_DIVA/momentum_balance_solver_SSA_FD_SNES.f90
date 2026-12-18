@@ -90,7 +90,7 @@ module momentum_balance_solver_SSA_FD_SNES
   use model_configuration, only: C
   use mpi_basic, only: par
   use mpi_f08, only: MPI_ALLREDUCE, MPI_IN_PLACE, MPI_LOR, MPI_LOGICAL, MPI_COMM_WORLD
-  use petsc, only: PETSC_COMM_WORLD, PETSC_NULL_VEC, PETSC_DEFAULT_REAL, PETSC_FALSE, &
+  use petsc, only: PetscErrorF, PETSC_COMM_WORLD, PETSC_NULL_VEC, PETSC_DEFAULT_REAL, PETSC_FALSE, &
     tSNES, tVec, tMat, tKSP, tPC, &
     SNESCreate, SNESDestroy, SNESSetType, SNESNEWTONLS, SNESSetTolerances, SNESGetKSP, &
     SNESSolve, SNESGetIterationNumber, SNESGetLinearSolveIterations, SNESGetFunctionNorm, &
@@ -894,6 +894,41 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_dbeta_duv_base_a
+
+  subroutine calc_dbeta_duv_base_b( self, ice, u_base_b, v_base_b, S_u, S_v)
+
+    ! In/output variables:
+    class(type_momentum_balance_solver_SSA_FD_SNES),  intent(in   ) :: self
+    class(atype_ice_model_data),                      intent(in   ) :: ice
+    real(dp), dimension(:),                           intent(in   ) :: u_base_b, v_base_b
+    type(tMat),                                       intent(  out) :: S_u, S_v
+
+    ! Local variables:
+    character(len=*), parameter                      :: routine_name = 'calc_dbeta_duv_base_b'
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: dbeta_du_a, dbeta_dv_a
+    type(tMat)                                       :: Pba_map
+    type(tVec)                                       :: sbu_vec, sbv_vec
+    integer                                          :: ierr
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    call calc_dbeta_duv_base_a( self, ice, u_base_b, v_base_b, dbeta_du_a, dbeta_dv_a)
+
+    call vec_double2petsc( dbeta_du_a, sbu_vec)
+    call vec_double2petsc( dbeta_dv_a, sbv_vec)
+
+    call mat_CSR2petsc( self%mesh%M_map_b_a, Pba_map)
+
+    call combine_diag_scaled( Pba_map, sbu_vec, 1._dp, S_u)
+    call combine_diag_scaled( Pba_map, sbv_vec, 1._dp, S_v)
+
+    PetscCall( MatDestroy( Pba_map, ierr))
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_dbeta_duv_base_b
 
   subroutine calc_Jacobian_contribution_friction( self, geom, dbeta_du_a, dbeta_dv_a, J_friction)
     !< The part of the Jacobian's coefficient-derivative term arising from the

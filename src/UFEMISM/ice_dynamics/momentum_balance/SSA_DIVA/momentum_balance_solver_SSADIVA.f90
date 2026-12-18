@@ -88,7 +88,7 @@ module momentum_balance_solver_SSADIVA
       ! Linearised SSA/DIVA: PETSc block-matrix assembly and solve. The stiffness
       ! matrix and the load/solution vectors use the interleaved row/column
       ! numbering of tiuv2n, which MatCreateNest produces from the four u/v blocks
-      ! via strided index sets - see solve_linearised_SSA_DIVA_petsc_block.f90.
+      ! via strided index sets - see solve_linearised_SSA_DIVA_infinite_slab.f90.
       procedure, public  :: solve_SSA_DIVA_linearised
       procedure, public  :: assemble_SSA_DIVA_linearised_matrix_eq
       procedure, private :: calc_load_vector_and_initial_guess

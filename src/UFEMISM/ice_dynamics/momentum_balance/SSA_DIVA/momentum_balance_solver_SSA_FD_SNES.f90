@@ -18,7 +18,7 @@ module momentum_balance_solver_SSA_FD_SNES
   !
   ! Assembly is entirely in PETSc. A(u) and b(u) come from the shared SSA/DIVA
   ! assembly (atype_momentum_balance_solver_SSADIVA%assemble_SSA_DIVA_linearised_matrix_eq,
-  ! solve_linearised_SSA_DIVA_petsc_block.f90): four nTri x nTri blocks
+  ! solve_linearised_SSA_DIVA_infinite_slab.f90): four nTri x nTri blocks
   ! (x-stress/y-stress rows vs x-velocity/y-velocity columns) built directly from
   ! the shared FD operator matrices via PETSc's MatDiagonalScale/MatAXPY, combined
   ! with MatCreateNest into one matrix in the interleaved numbering (u and v of
@@ -90,7 +90,7 @@ module momentum_balance_solver_SSA_FD_SNES
   use model_configuration, only: C
   use mpi_basic, only: par
   use mpi_f08, only: MPI_ALLREDUCE, MPI_IN_PLACE, MPI_LOR, MPI_LOGICAL, MPI_COMM_WORLD
-  use petsc, only: PETSC_COMM_WORLD, PETSC_NULL_VEC, PETSC_DEFAULT_REAL, PETSC_FALSE, &
+  use petsc, only: PetscErrorF, PETSC_COMM_WORLD, PETSC_NULL_VEC, PETSC_DEFAULT_REAL, PETSC_FALSE, &
     tSNES, tVec, tMat, tKSP, tPC, &
     SNESCreate, SNESDestroy, SNESSetType, SNESNEWTONLS, SNESSetTolerances, SNESGetKSP, &
     SNESSolve, SNESGetIterationNumber, SNESGetLinearSolveIterations, SNESGetFunctionNorm, &
@@ -98,11 +98,10 @@ module momentum_balance_solver_SSA_FD_SNES
     VecDuplicate, VecCopy, VecDestroy, MatDestroy, MatCopy, MatAXPY, MatScale, DIFFERENT_NONZERO_PATTERN, &
     MatCreate, MatSetSizes, MatSetType, MATAIJ, MatSetUp, MatSetOption, MAT_NEW_NONZERO_ALLOCATION_ERR, &
     MatSetValues, INSERT_VALUES, ADD_VALUES, MatAssemblyBegin, MatAssemblyEnd, MAT_FINAL_ASSEMBLY, &
-    MatGetRow, MatRestoreRow, MatMatMult, MAT_INITIAL_MATRIX, MatZeroRows, &
-    MatDuplicate, MatDiagonalScale, MAT_COPY_VALUES
+    MatGetRow, MatRestoreRow, MatMatMult, MAT_INITIAL_MATRIX, MatZeroRows
   use petsc_basic, only: mat_CSR2petsc, vec_double2petsc, vec_petsc2double, &
-    multiply_PETSc_matrix_with_vector_1D, solve_matrix_equation_PETSc
-  use mesh_disc_apply_operators, only: map_b_a_2D
+    multiply_PETSc_matrix_with_vector_1D, solve_matrix_equation_PETSc, combine_diag_scaled, &
+    add_diag_scaled
   use ice_model_data, only: atype_ice_model_data
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use bed_roughness_model_types, only: type_bed_roughness_model
@@ -483,8 +482,9 @@ contains
     !< so this routine only has to add them to the Picard operator:
     !<   - calc_Jacobian_contribution_N: N's own dependence on the velocity
     !<   - calc_Jacobian_contribution_N_gradients: dN/dx, dN/dy's dependence
-    !<   - calc_Jacobian_contribution_friction: the sliding law's dependence
-    !<     (currently Zoet-Iverson only)
+    !<   - calc_Jacobian_contribution_friction: the sliding law's dependence, from
+    !<     the sliding law's derivatives dbeta_a/d{u,v}_b (calc_dbeta_a_duv_base_b;
+    !<     currently Zoet-Iverson only)
 
     ! In/output variables:
     class(type_momentum_balance_solver_SSA_FD_SNES), intent(in   ) :: self
@@ -518,7 +518,9 @@ contains
     call MatAXPY( J, 1.0_dp, J_N_gradients, DIFFERENT_NONZERO_PATTERN, ierr)
     call MatDestroy( J_N_gradients, ierr)
 
-    call calc_Jacobian_contribution_friction( self, ice, geom, J_friction)
+    ! Friction: the sliding law's derivative dbeta_a/d{u,v}_a (in the SSA, the basal
+    ! velocity is the vertically averaged velocity), then the SSA-specific chain
+    call calc_Jacobian_contribution_friction( self, ice, geom, self%u_vav_b, self%v_vav_b, J_friction)
     call MatAXPY( J, 1.0_dp, J_friction, DIFFERENT_NONZERO_PATTERN, ierr)
     call MatDestroy( J_friction, ierr)
 
@@ -716,13 +718,13 @@ contains
 
     call calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
 
-    call combine_diag_scaled( Pba_ddx, gxx_vec, G_u)
-    call add_diag_scaled(     G_u, Pba_ddy, gsh_vec)
-    call combine_diag_scaled( Pba_ddx, gsh_vec, G_v)
-    call add_diag_scaled(     G_v, Pba_ddy, gyy_vec)
+    call combine_diag_scaled( Pba_ddx, gxx_vec, 1._dp, G_u)
+    call add_diag_scaled(     G_u, Pba_ddy, gsh_vec, 1._dp)
+    call combine_diag_scaled( Pba_ddx, gsh_vec, 1._dp, G_v)
+    call add_diag_scaled(     G_v, Pba_ddy, gyy_vec, 1._dp)
 
-    call combine_diag_scaled( Pab_map, coef_map_u_vec, Row_u)
-    call combine_diag_scaled( Pab_map, coef_map_v_vec, Row_v)
+    call combine_diag_scaled( Pab_map, coef_map_u_vec, 1._dp, Row_u)
+    call combine_diag_scaled( Pab_map, coef_map_v_vec, 1._dp, Row_v)
 
     call MatMatMult( Row_u, G_u, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auu, ierr)
     call MatMatMult( Row_u, G_v, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auv, ierr)
@@ -800,15 +802,15 @@ contains
 
     call calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
 
-    call combine_diag_scaled( Pba_ddx, gxx_vec, G_u)
-    call add_diag_scaled(     G_u, Pba_ddy, gsh_vec)
-    call combine_diag_scaled( Pba_ddx, gsh_vec, G_v)
-    call add_diag_scaled(     G_v, Pba_ddy, gyy_vec)
+    call combine_diag_scaled( Pba_ddx, gxx_vec, 1._dp, G_u)
+    call add_diag_scaled(     G_u, Pba_ddy, gsh_vec, 1._dp)
+    call combine_diag_scaled( Pba_ddx, gsh_vec, 1._dp, G_v)
+    call add_diag_scaled(     G_v, Pba_ddy, gyy_vec, 1._dp)
 
-    call combine_diag_scaled( Pab_ddx, coef_ddx_u_vec, Row_u)
-    call add_diag_scaled(     Row_u, Pab_ddy, coef_ddy_u_vec)
-    call combine_diag_scaled( Pab_ddx, coef_ddx_v_vec, Row_v)
-    call add_diag_scaled(     Row_v, Pab_ddy, coef_ddy_v_vec)
+    call combine_diag_scaled( Pab_ddx, coef_ddx_u_vec, 1._dp, Row_u)
+    call add_diag_scaled(     Row_u, Pab_ddy, coef_ddy_u_vec, 1._dp)
+    call combine_diag_scaled( Pab_ddx, coef_ddx_v_vec, 1._dp, Row_v)
+    call add_diag_scaled(     Row_v, Pab_ddy, coef_ddy_v_vec, 1._dp)
 
     call MatMatMult( Row_u, G_u, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auu, ierr)
     call MatMatMult( Row_u, G_v, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auv, ierr)
@@ -833,125 +835,81 @@ contains
 
   end subroutine calc_Jacobian_contribution_N_gradients
 
-  subroutine calc_Jacobian_contribution_friction( self, ice, geom, J_friction)
+  subroutine calc_Jacobian_contribution_friction( self, ice, geom, u_base_b, v_base_b, J_friction)
     !< The part of the Jacobian's coefficient-derivative term arising from the
-    !< basal friction coefficient beta_b's dependence on the velocity (currently
-    !< Zoet-Iverson only). See SSA_FD_SNES_jacobian_derivation.tex.
-    !<   S_{u,v} = diag(sb{u,v})*M_map_b_a                          (nV x nTri)
-    !<   Beta_deriv_{u,v} = M_map_a_b*S_{u,v} = d beta_b / d{u,v}    (nTri x nTri)
-    !<   => blocks = diag(spre_u)*Beta_deriv_{u,v}, diag(spre_v)*Beta_deriv_{u,v}
+    !< basal friction coefficient beta_b's dependence on the velocity.
+    !< This is the SSA-specific part: in the SSA, the
+    !< basal velocity is the (vertically averaged) velocity itself, and beta_b
+    !< multiplies it directly in the stress balance. See
+    !< SSA_FD_SNES_jacobian_derivation.tex.
+    !<   => blocks = diag(spre_u) * dbeta_b_d{u,v}_b, diag(spre_v) * dbeta_b_d{u,v}_b
 
     ! In/output variables:
-    class(type_momentum_balance_solver_SSA_FD_SNES), intent(in   ) :: self
-    class(atype_ice_model_data),                     intent(in   ) :: ice
-    class(atype_ice_geometry_model_data),            intent(in   ) :: geom
-    type(tMat),                                      intent(  out) :: J_friction
+    class(type_momentum_balance_solver_SSA_FD_SNES),  intent(in   ) :: self
+    class(atype_ice_model_data),                      intent(in   ) :: ice
+    class(atype_ice_geometry_model_data),             intent(in   ) :: geom
+    real(dp), dimension(:),                           intent(in   ) :: u_base_b, v_base_b
+    type(tMat),                                       intent(  out) :: J_friction
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_Jacobian_contribution_friction'
-    type(tMat) :: Pab_map, Pba_map, S_u, S_v, Beta_deriv_u, Beta_deriv_v, Auu, Auv, Avu, Avv
-    type(tVec) :: sbu_vec, sbv_vec, spre_u_vec, spre_v_vec
-    real(dp), dimension(:), allocatable :: u_a_o, v_a_o, sbu_o, sbv_o
-    real(dp), dimension(:), allocatable :: fr, spre_u, spre_v
-    real(dp) :: q_zi, ut_zi, dv_zi, subgr_exp, uabs, dbeta_duabs
-    integer  :: va, ierr
+    character(len=*), parameter                      :: routine_name = 'calc_Jacobian_contribution_friction'
+    type(tMat)                                       :: M_map_a_b
+    type(tMat)                                       :: dbeta_a_du_b, dbeta_a_dv_b
+    type(tMat)                                       :: dbeta_b_du_b, dbeta_b_dv_b
+    real(dp), dimension(self%mesh%ti1:self%mesh%ti2) :: fr, spre_u, spre_v
+    type(tVec)                                       :: spre_u_vec, spre_v_vec
+    type(tMat)                                       :: Auu, Auv, Avu, Avv
+    integer                                          :: ierr
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    select case (C%choice_sliding_law)
-    case default
-      call crash('SSA_FD_SNES analytic Jacobian: sliding-law term only implemented for ' // &
-        '"Zoet-Iverson" (got "' // trim( C%choice_sliding_law) // '")')
-    case ('Zoet-Iverson')
-      ! ok
-    end select
+    call self%sliding_law%calc_dbeta_a_duv_base_b( ice, u_base_b, v_base_b, dbeta_a_du_b, dbeta_a_dv_b)
 
-    call mat_CSR2petsc( self%mesh%M_map_a_b, Pab_map)
-    call mat_CSR2petsc( self%mesh%M_map_b_a, Pba_map)
+    call mat_CSR2petsc( self%mesh%M_map_a_b, M_map_a_b)
+    PetscCall( MatMatMult( M_map_a_b, dbeta_a_du_b, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, dbeta_b_du_b, ierr))
+    PetscCall( MatMatMult( M_map_a_b, dbeta_a_dv_b, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, dbeta_b_dv_b, ierr))
 
-    ! Per-vertex factors sbu = d beta_a/d u_a, sbv = d beta_a/d v_a
-    q_zi  = 1._dp / C%slid_ZI_p
-    ut_zi = C%slid_ZI_ut
-    dv_zi = C%slid_delta_v
-    subgr_exp = C%subgrid_friction_exponent_on_B_grid
-
-    allocate( u_a_o( self%mesh%vi1:self%mesh%vi2))
-    allocate( v_a_o( self%mesh%vi1:self%mesh%vi2))
-    call map_b_a_2D( self%mesh, self%u_vav_b, u_a_o)
-    call map_b_a_2D( self%mesh, self%v_vav_b, v_a_o)
-
-    allocate( sbu_o( self%mesh%vi1:self%mesh%vi2))
-    allocate( sbv_o( self%mesh%vi1:self%mesh%vi2))
-    do va = self%mesh%vi1, self%mesh%vi2
-      uabs = sqrt( dv_zi**2 + u_a_o( va)**2 + v_a_o( va)**2)
-      dbeta_duabs = ice%till_yield_stress( va) * uabs**(q_zi - 2._dp) * (uabs + ut_zi)**(-q_zi - 1._dp) &
-        * ((q_zi - 1._dp) * ut_zi - uabs)
-      sbu_o( va) = dbeta_duabs * u_a_o( va) / uabs
-      sbv_o( va) = dbeta_duabs * v_a_o( va) / uabs
-    end do
-    call vec_double2petsc( sbu_o, sbu_vec)
-    call vec_double2petsc( sbv_o, sbv_vec)
-
-    ! Row scalars: spre_u(ti) = -u(ti)*fr(ti), spre_v(ti) = -v(ti)*fr(ti)
-    allocate( fr( self%mesh%ti1:self%mesh%ti2))
+    ! Row scalars: spre_u(ti) = -u(ti)*fr(ti), spre_v(ti) = -v(ti)*fr(ti), where u, v
+    ! is the velocity that beta_b multiplies in the stress balance. In the SSA that
+    ! is the vertically averaged velocity, which equals the basal velocity
+    ! u_base_b, v_base_b; in the DIVA these two differ.
     if (C%do_GL_subgrid_friction) then
-      fr = geom%fraction_gr_b( self%mesh%ti1:self%mesh%ti2) ** subgr_exp
+      fr = geom%fraction_gr_b( self%mesh%ti1:self%mesh%ti2) ** C%subgrid_friction_exponent_on_B_grid
     else
       fr = 1._dp
     end if
-    allocate( spre_u( self%mesh%ti1:self%mesh%ti2)); spre_u = -self%u_vav_b( self%mesh%ti1:self%mesh%ti2) * fr
-    allocate( spre_v( self%mesh%ti1:self%mesh%ti2)); spre_v = -self%v_vav_b( self%mesh%ti1:self%mesh%ti2) * fr
+
+    spre_u = -self%u_vav_b( self%mesh%ti1:self%mesh%ti2) * fr
+    spre_v = -self%v_vav_b( self%mesh%ti1:self%mesh%ti2) * fr
+
     call vec_double2petsc( spre_u, spre_u_vec)
     call vec_double2petsc( spre_v, spre_v_vec)
 
-    call combine_diag_scaled( Pba_map, sbu_vec, S_u)
-    call combine_diag_scaled( Pba_map, sbv_vec, S_v)
-    call MatMatMult( Pab_map, S_u, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Beta_deriv_u, ierr)
-    call MatMatMult( Pab_map, S_v, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Beta_deriv_v, ierr)
-
-    call combine_diag_scaled( Beta_deriv_u, spre_u_vec, Auu)
-    call combine_diag_scaled( Beta_deriv_v, spre_u_vec, Auv)
-    call combine_diag_scaled( Beta_deriv_u, spre_v_vec, Avu)
-    call combine_diag_scaled( Beta_deriv_v, spre_v_vec, Avv)
+    call combine_diag_scaled( dbeta_b_du_b, spre_u_vec, 1._dp, Auu)
+    call combine_diag_scaled( dbeta_b_dv_b, spre_u_vec, 1._dp, Auv)
+    call combine_diag_scaled( dbeta_b_du_b, spre_v_vec, 1._dp, Avu)
+    call combine_diag_scaled( dbeta_b_dv_b, spre_v_vec, 1._dp, Avv)
 
     call self%combine_uv_blocks_interleaved( Auu, Auv, Avu, Avv, J_friction)
     call zero_BC_rows_in_jacobian_term( self, J_friction)
 
-    call MatDestroy( Pab_map, ierr); call MatDestroy( Pba_map, ierr)
-    call MatDestroy( S_u, ierr); call MatDestroy( S_v, ierr)
-    call MatDestroy( Beta_deriv_u, ierr); call MatDestroy( Beta_deriv_v, ierr)
-    call MatDestroy( Auu, ierr); call MatDestroy( Auv, ierr); call MatDestroy( Avu, ierr); call MatDestroy( Avv, ierr)
-    call VecDestroy( sbu_vec, ierr); call VecDestroy( sbv_vec, ierr)
-    call VecDestroy( spre_u_vec, ierr); call VecDestroy( spre_v_vec, ierr)
+    PetscCall( MatDestroy( M_map_a_b, ierr))
+    PetscCall( MatDestroy( dbeta_a_du_b, ierr))
+    PetscCall( MatDestroy( dbeta_a_dv_b, ierr))
+    PetscCall( MatDestroy( dbeta_b_du_b, ierr))
+    PetscCall( MatDestroy( dbeta_b_dv_b, ierr))
+    PetscCall( VecDestroy( spre_u_vec, ierr))
+    PetscCall( VecDestroy( spre_v_vec, ierr))
+    PetscCall( MatDestroy( Auu, ierr))
+    PetscCall( MatDestroy( Auv, ierr))
+    PetscCall( MatDestroy( Avu, ierr))
+    PetscCall( MatDestroy( Avv, ierr))
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine calc_Jacobian_contribution_friction
-
-  subroutine combine_diag_scaled( op, dvec, dest)
-    !< dest := diag(dvec) * op   (dest freshly created)
-    type(tMat), intent(in   ) :: op
-    type(tVec), intent(in   ) :: dvec
-    type(tMat), intent(  out) :: dest
-    integer :: ierr
-    call MatDuplicate( op, MAT_COPY_VALUES, dest, ierr)
-    call MatDiagonalScale( dest, dvec, PETSC_NULL_VEC, ierr)
-  end subroutine combine_diag_scaled
-
-  subroutine add_diag_scaled( dest, op, dvec)
-    !< dest := dest + diag(dvec) * op
-    type(tMat), intent(inout) :: dest
-    type(tMat), intent(in   ) :: op
-    type(tVec), intent(in   ) :: dvec
-    type(tMat) :: tmp
-    integer    :: ierr
-    call MatDuplicate( op, MAT_COPY_VALUES, tmp, ierr)
-    call MatDiagonalScale( tmp, dvec, PETSC_NULL_VEC, ierr)
-    call MatAXPY( dest, 1._dp, tmp, DIFFERENT_NONZERO_PATTERN, ierr)
-    call MatDestroy( tmp, ierr)
-  end subroutine add_diag_scaled
 
   subroutine update_SSA_coefficients_from_velocity( self, ice, geom, bed_roughness)
     !< Recompute the velocity-dependent coefficients of the linearised SSA from the

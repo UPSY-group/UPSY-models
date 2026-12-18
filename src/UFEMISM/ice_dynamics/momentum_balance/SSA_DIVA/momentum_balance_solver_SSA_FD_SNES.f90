@@ -101,7 +101,7 @@ module momentum_balance_solver_SSA_FD_SNES
     MatGetRow, MatRestoreRow, MatMatMult, MAT_INITIAL_MATRIX, MatZeroRows, &
     MatDuplicate, MatDiagonalScale, MAT_COPY_VALUES
   use petsc_basic, only: mat_CSR2petsc, vec_double2petsc, vec_petsc2double, &
-    multiply_PETSc_matrix_with_vector_1D, solve_matrix_equation_PETSc
+    multiply_PETSc_matrix_with_vector_1D, solve_matrix_equation_PETSc, combine_diag_scaled
   use mesh_disc_apply_operators, only: map_b_a_2D
   use ice_model_data, only: atype_ice_model_data
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
@@ -723,13 +723,13 @@ contains
 
     call calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
 
-    call combine_diag_scaled( Pba_ddx, gxx_vec, G_u)
+    call combine_diag_scaled( Pba_ddx, gxx_vec, 1._dp, G_u)
     call add_diag_scaled(     G_u, Pba_ddy, gsh_vec)
-    call combine_diag_scaled( Pba_ddx, gsh_vec, G_v)
+    call combine_diag_scaled( Pba_ddx, gsh_vec, 1._dp, G_v)
     call add_diag_scaled(     G_v, Pba_ddy, gyy_vec)
 
-    call combine_diag_scaled( Pab_map, coef_map_u_vec, Row_u)
-    call combine_diag_scaled( Pab_map, coef_map_v_vec, Row_v)
+    call combine_diag_scaled( Pab_map, coef_map_u_vec, 1._dp, Row_u)
+    call combine_diag_scaled( Pab_map, coef_map_v_vec, 1._dp, Row_v)
 
     call MatMatMult( Row_u, G_u, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auu, ierr)
     call MatMatMult( Row_u, G_v, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auv, ierr)
@@ -807,14 +807,14 @@ contains
 
     call calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
 
-    call combine_diag_scaled( Pba_ddx, gxx_vec, G_u)
+    call combine_diag_scaled( Pba_ddx, gxx_vec, 1._dp, G_u)
     call add_diag_scaled(     G_u, Pba_ddy, gsh_vec)
-    call combine_diag_scaled( Pba_ddx, gsh_vec, G_v)
+    call combine_diag_scaled( Pba_ddx, gsh_vec, 1._dp, G_v)
     call add_diag_scaled(     G_v, Pba_ddy, gyy_vec)
 
-    call combine_diag_scaled( Pab_ddx, coef_ddx_u_vec, Row_u)
+    call combine_diag_scaled( Pab_ddx, coef_ddx_u_vec, 1._dp, Row_u)
     call add_diag_scaled(     Row_u, Pab_ddy, coef_ddy_u_vec)
-    call combine_diag_scaled( Pab_ddx, coef_ddx_v_vec, Row_v)
+    call combine_diag_scaled( Pab_ddx, coef_ddx_v_vec, 1._dp, Row_v)
     call add_diag_scaled(     Row_v, Pab_ddy, coef_ddy_v_vec)
 
     call MatMatMult( Row_u, G_u, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auu, ierr)
@@ -942,15 +942,15 @@ contains
     call vec_double2petsc( spre_u, spre_u_vec)
     call vec_double2petsc( spre_v, spre_v_vec)
 
-    call combine_diag_scaled( Pba_map, sbu_vec, S_u)
-    call combine_diag_scaled( Pba_map, sbv_vec, S_v)
+    call combine_diag_scaled( Pba_map, sbu_vec, 1._dp, S_u)
+    call combine_diag_scaled( Pba_map, sbv_vec, 1._dp, S_v)
     call MatMatMult( Pab_map, S_u, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Beta_deriv_u, ierr)
     call MatMatMult( Pab_map, S_v, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Beta_deriv_v, ierr)
 
-    call combine_diag_scaled( Beta_deriv_u, spre_u_vec, Auu)
-    call combine_diag_scaled( Beta_deriv_v, spre_u_vec, Auv)
-    call combine_diag_scaled( Beta_deriv_u, spre_v_vec, Avu)
-    call combine_diag_scaled( Beta_deriv_v, spre_v_vec, Avv)
+    call combine_diag_scaled( Beta_deriv_u, spre_u_vec, 1._dp, Auu)
+    call combine_diag_scaled( Beta_deriv_v, spre_u_vec, 1._dp, Auv)
+    call combine_diag_scaled( Beta_deriv_u, spre_v_vec, 1._dp, Avu)
+    call combine_diag_scaled( Beta_deriv_v, spre_v_vec, 1._dp, Avv)
 
     call self%combine_uv_blocks_interleaved( Auu, Auv, Avu, Avv, J_friction)
     call zero_BC_rows_in_jacobian_term( self, J_friction)
@@ -966,16 +966,6 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_Jacobian_contribution_friction
-
-  subroutine combine_diag_scaled( op, dvec, dest)
-    !< dest := diag(dvec) * op   (dest freshly created)
-    type(tMat), intent(in   ) :: op
-    type(tVec), intent(in   ) :: dvec
-    type(tMat), intent(  out) :: dest
-    integer :: ierr
-    call MatDuplicate( op, MAT_COPY_VALUES, dest, ierr)
-    call MatDiagonalScale( dest, dvec, PETSC_NULL_VEC, ierr)
-  end subroutine combine_diag_scaled
 
   subroutine add_diag_scaled( dest, op, dvec)
     !< dest := dest + diag(dvec) * op

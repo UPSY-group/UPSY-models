@@ -101,7 +101,8 @@ module momentum_balance_solver_SSA_FD_SNES
     MatGetRow, MatRestoreRow, MatMatMult, MAT_INITIAL_MATRIX, MatZeroRows, &
     MatDuplicate, MatDiagonalScale, MAT_COPY_VALUES
   use petsc_basic, only: mat_CSR2petsc, vec_double2petsc, vec_petsc2double, &
-    multiply_PETSc_matrix_with_vector_1D, solve_matrix_equation_PETSc, combine_diag_scaled
+    multiply_PETSc_matrix_with_vector_1D, solve_matrix_equation_PETSc, combine_diag_scaled, &
+    add_diag_scaled
   use mesh_disc_apply_operators, only: map_b_a_2D
   use ice_model_data, only: atype_ice_model_data
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
@@ -724,9 +725,9 @@ contains
     call calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
 
     call combine_diag_scaled( Pba_ddx, gxx_vec, 1._dp, G_u)
-    call add_diag_scaled(     G_u, Pba_ddy, gsh_vec)
+    call add_diag_scaled(     G_u, Pba_ddy, gsh_vec, 1._dp)
     call combine_diag_scaled( Pba_ddx, gsh_vec, 1._dp, G_v)
-    call add_diag_scaled(     G_v, Pba_ddy, gyy_vec)
+    call add_diag_scaled(     G_v, Pba_ddy, gyy_vec, 1._dp)
 
     call combine_diag_scaled( Pab_map, coef_map_u_vec, 1._dp, Row_u)
     call combine_diag_scaled( Pab_map, coef_map_v_vec, 1._dp, Row_v)
@@ -808,14 +809,14 @@ contains
     call calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
 
     call combine_diag_scaled( Pba_ddx, gxx_vec, 1._dp, G_u)
-    call add_diag_scaled(     G_u, Pba_ddy, gsh_vec)
+    call add_diag_scaled(     G_u, Pba_ddy, gsh_vec, 1._dp)
     call combine_diag_scaled( Pba_ddx, gsh_vec, 1._dp, G_v)
-    call add_diag_scaled(     G_v, Pba_ddy, gyy_vec)
+    call add_diag_scaled(     G_v, Pba_ddy, gyy_vec, 1._dp)
 
     call combine_diag_scaled( Pab_ddx, coef_ddx_u_vec, 1._dp, Row_u)
-    call add_diag_scaled(     Row_u, Pab_ddy, coef_ddy_u_vec)
+    call add_diag_scaled(     Row_u, Pab_ddy, coef_ddy_u_vec, 1._dp)
     call combine_diag_scaled( Pab_ddx, coef_ddx_v_vec, 1._dp, Row_v)
-    call add_diag_scaled(     Row_v, Pab_ddy, coef_ddy_v_vec)
+    call add_diag_scaled(     Row_v, Pab_ddy, coef_ddy_v_vec, 1._dp)
 
     call MatMatMult( Row_u, G_u, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auu, ierr)
     call MatMatMult( Row_u, G_v, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auv, ierr)
@@ -966,19 +967,6 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_Jacobian_contribution_friction
-
-  subroutine add_diag_scaled( dest, op, dvec)
-    !< dest := dest + diag(dvec) * op
-    type(tMat), intent(inout) :: dest
-    type(tMat), intent(in   ) :: op
-    type(tVec), intent(in   ) :: dvec
-    type(tMat) :: tmp
-    integer    :: ierr
-    call MatDuplicate( op, MAT_COPY_VALUES, tmp, ierr)
-    call MatDiagonalScale( tmp, dvec, PETSC_NULL_VEC, ierr)
-    call MatAXPY( dest, 1._dp, tmp, DIFFERENT_NONZERO_PATTERN, ierr)
-    call MatDestroy( tmp, ierr)
-  end subroutine add_diag_scaled
 
   subroutine update_SSA_coefficients_from_velocity( self, ice, geom, bed_roughness)
     !< Recompute the velocity-dependent coefficients of the linearised SSA from the

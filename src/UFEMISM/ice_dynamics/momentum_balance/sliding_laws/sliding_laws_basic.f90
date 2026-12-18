@@ -1,5 +1,7 @@
 module sliding_laws_basic
 
+#include <petsc/finclude/petscsys.h>
+
   use precisions, only: dp
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use crash_mod, only: crash
@@ -12,6 +14,8 @@ module sliding_laws_basic
   use mpi_distributed_shared_memory, only: gather_dist_shared_to_all
   use parameters, only: grav, ice_density
   use mesh_disc_apply_operators, only: map_b_a_2D
+  use petsc, only: PetscErrorF, tMat, tVec, MatDestroy, VecDestroy
+  use petsc_basic, only: vec_double2petsc, mat_CSR2petsc, combine_diag_scaled
 
   implicit none
 
@@ -24,10 +28,10 @@ module sliding_laws_basic
     contains
 
       procedure, public :: calc_basal_friction_coefficient
-
-      procedure(calc_basal_friction_coefficient_vel_on_a_ifc), deferred, public :: &
+      procedure(calc_basal_friction_coefficient_vel_on_a_ifc), deferred, private :: &
         calc_basal_friction_coefficient_vel_on_a
 
+      procedure, public :: calc_dbeta_a_duv_base_b
       procedure(calc_dbeta_a_duv_base_a_ifc), deferred, public :: &
         calc_dbeta_a_duv_base_a
 
@@ -109,6 +113,45 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_basal_friction_coefficient
+
+  subroutine calc_dbeta_a_duv_base_b( self, ice, u_base_b, v_base_b, dbeta_a_du_b, dbeta_a_dv_b)
+    !< Calculate the Jacobian of the basal friction coefficient on the b-grid
+    !< with respect to the basal velocities on the b-grid.
+
+    ! In/output variables:
+    class(atype_sliding_law),    intent(in   ) :: self
+    class(atype_ice_model_data), intent(in   ) :: ice
+    real(dp), dimension(:),      intent(in   ) :: u_base_b, v_base_b
+    type(tMat),                  intent(  out) :: dbeta_a_du_b, dbeta_a_dv_b  ! (nTri x nTri)
+
+    ! Local variables:
+    character(len=*), parameter                      :: routine_name = 'calc_dbeta_a_duv_base_b'
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: dbeta_du_a, dbeta_dv_a
+    type(tMat)                                       :: M_map_b_a
+    type(tVec)                                       :: dbeta_du_a_vec, dbeta_dv_a_vec
+    integer                                          :: ierr
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    call self%calc_dbeta_a_duv_base_a( ice, u_base_b, v_base_b, dbeta_du_a, dbeta_dv_a)
+
+    call vec_double2petsc( dbeta_du_a, dbeta_du_a_vec)
+    call vec_double2petsc( dbeta_dv_a, dbeta_dv_a_vec)
+
+    call mat_CSR2petsc( self%mesh%M_map_b_a, M_map_b_a)
+
+    call combine_diag_scaled( M_map_b_a, dbeta_du_a_vec, 1._dp, dbeta_a_du_b)
+    call combine_diag_scaled( M_map_b_a, dbeta_dv_a_vec, 1._dp, dbeta_a_dv_b)
+
+    PetscCall( MatDestroy( M_map_b_a, ierr))
+    PetscCall( VecDestroy( dbeta_du_a_vec, ierr))
+    PetscCall( VecDestroy( dbeta_dv_a_vec, ierr))
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_dbeta_a_duv_base_b
 
   subroutine calc_uabs_base_a_regularised( self, u_base_b, v_base_b, uabs_base_a)
 

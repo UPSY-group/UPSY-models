@@ -6,6 +6,7 @@ module sliding_laws_basic
   use models_basic, only: atype_model
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use bed_roughness_model_types, only: type_bed_roughness_model
+  use ice_model_data, only: atype_ice_model_data
   use model_configuration, only: C
   use mpi_distributed_memory, only: gather_to_all
   use mpi_distributed_shared_memory, only: gather_dist_shared_to_all
@@ -26,6 +27,9 @@ module sliding_laws_basic
 
       procedure(calc_basal_friction_coefficient_vel_on_a_ifc), deferred, public :: &
         calc_basal_friction_coefficient_vel_on_a
+
+      procedure(calc_dbeta_a_duv_base_a_ifc), deferred, public :: &
+        calc_dbeta_a_duv_base_a
 
       procedure, public :: calc_uabs_base_a_regularised
       procedure, public :: apply_grounded_fractions_to_bed_roughness
@@ -52,6 +56,14 @@ module sliding_laws_basic
       real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: till_yield_stress
       real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: basal_friction_coefficient
     end subroutine calc_basal_friction_coefficient_vel_on_a_ifc
+
+    subroutine calc_dbeta_a_duv_base_a_ifc( self, ice, u_base_b, v_base_b, dbeta_a_du_a, dbeta_a_dv_a)
+      import atype_sliding_law, atype_ice_model_data, dp
+      class(atype_sliding_law),                         intent(in   ) :: self
+      class(atype_ice_model_data),                      intent(in   ) :: ice
+      real(dp), dimension(:),                           intent(in   ) :: u_base_b, v_base_b
+      real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: dbeta_a_du_a, dbeta_a_dv_a  ! Diagonals of the (nV x nV) matrices
+    end subroutine calc_dbeta_a_duv_base_a_ifc
 
     function get_sliding_law_name_ifc( self) result( sliding_law_name)
       import atype_sliding_law

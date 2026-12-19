@@ -24,7 +24,7 @@ module momentum_balance_solver_BPA
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use netcdf_io_main
   use mpi_distributed_memory, only: gather_to_all
-  use constitutive_equation, only: calc_effective_viscosity_Glen_3D_uv_only, calc_ice_rheology_Glen
+  use constitutive_equation, only: calc_ice_rheology_Glen, calc_effective_viscosity_Glen
   use zeta_gradients, only: calc_zeta_gradients
   use reallocate_mod, only: reallocate_bounds, reallocate_clean
   use bed_roughness_model_types, only: type_bed_roughness_model
@@ -799,11 +799,12 @@ contains
 
   end subroutine calc_strain_rates
 
-  subroutine calc_effective_viscosity( self, ice, geom, Glens_flow_law_epsilon_sq_0_applied)
-    !< Calculate the effective viscosity eta, the product term N = eta*H, and the gradients of N
+  subroutine calc_effective_viscosity( self, ice, geom, epsilon_sq_0)
+    !< Calculate the effective viscosity eta
 
-    ! The effective viscosity eta is calculated separately on both the ak-grid (vertices, regular vertical)
-    ! and on the bks-grid (triangles, staggered vertical), using the strain rates calculated in calc_strain_rates.
+    ! Eta is calculated separately on both the ak-grid (vertices, regular vertical)
+    ! and on the bks-grid (triangles, staggered vertical), using the effective strain rates
+    ! calculated in calc_strain_rates.
     !
     ! eta_bk, deta_dx_bk, and deta_dy_bk are calculated from eta_ak
 
@@ -811,25 +812,18 @@ contains
     class(type_momentum_balance_solver_BPA), intent(inout) :: self
     class(atype_ice_model_data),             intent(inout) :: ice
     class(atype_ice_geometry_model_data),    intent(in   ) :: geom
-    real(dp),                                intent(in   ) :: Glens_flow_law_epsilon_sq_0_applied
+    real(dp),                                intent(in   ) :: epsilon_sq_0
 
     ! Local variables:
     character(len=*), parameter           :: routine_name = 'calc_effective_viscosity'
     real(dp), dimension(:,:), allocatable :: A_flow_bks
     integer                               :: vi,ti,k,ks
-    real(dp)                              :: A_min, eta_max
     real(dp), dimension(:,:), allocatable :: eta_bk_from_ak, eta_bk_from_bks
     real(dp)                              :: uabs_base, uabs_surf, R_shear
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Calculate maximum allowed effective viscosity, for stability
-    A_min = 1E-18_dp
-    eta_max = 0.5_dp * A_min**(-1._dp / C%Glens_flow_law_exponent) * &
-      (Glens_flow_law_epsilon_sq_0_applied)**((1._dp - C%Glens_flow_law_exponent)/(2._dp*C%Glens_flow_law_exponent))
-
-    ! allocate memory
     allocate( A_flow_bks( self%mesh%ti1:self%mesh%ti2, 1:self%mesh%nz-1))
 
     ! == Calculate effective viscosity on the ak-grid
@@ -845,18 +839,10 @@ contains
       call calc_ice_rheology_Glen( self%mesh, ice, geom)
 
       ! Calculate effective viscosity
-      do vi = self%mesh%vi1, self%mesh%vi2
-      do k  = 1, self%mesh%nz
-        self%eta_ak( vi,k) = calc_effective_viscosity_Glen_3D_uv_only( Glens_flow_law_epsilon_sq_0_applied, &
-          self%du_dx_ak( vi,k), self%du_dy_ak( vi,k), self%du_dz_ak( vi,k), &
-          self%dv_dx_ak( vi,k), self%dv_dy_ak( vi,k), self%dv_dz_ak( vi,k), ice%A_flow( vi,k))
-      end do
-      end do
+      self%eta_ak = calc_effective_viscosity_Glen( ice%A_flow, &
+        self%epsilon_sq_ak, epsilon_sq_0)
 
     end select
-
-    ! Safety
-    self%eta_ak = min( max( self%eta_ak, C%visc_eff_min), eta_max)
 
     ! == Calculate effective viscosity on the bks-grid
 
@@ -871,18 +857,10 @@ contains
       call map_ak_bks( self%mesh, self%mesh%M_map_ak_bks, ice%A_flow, A_flow_bks)
 
       ! Calculate effective viscosity
-      do ti = self%mesh%ti1, self%mesh%ti2
-      do ks  = 1, self%mesh%nz-1
-        self%eta_bks( ti,ks) = calc_effective_viscosity_Glen_3D_uv_only( C%Glens_flow_law_epsilon_sq_0, &
-          self%du_dx_bks( ti,ks), self%du_dy_bks( ti,ks), self%du_dz_bks( ti,ks), &
-          self%dv_dx_bks( ti,ks), self%dv_dy_bks( ti,ks), self%dv_dz_bks( ti,ks), A_flow_bks( ti,ks))
-      end do
-      end do
+      self%eta_bks = calc_effective_viscosity_Glen( A_flow_bks, &
+        self%epsilon_sq_bks, epsilon_sq_0)
 
     end select
-
-    ! Safety
-    self%eta_bks = min( max( self%eta_bks, C%visc_eff_min), eta_max)
 
     ! Calculate the horizontal gradients of the effective viscosity from its value on the ak-grid
     call calc_3D_gradient_ak_bk(  self%mesh, self%mesh%M_ddx_ak_bk , self%eta_ak , self%deta_dx_bk)

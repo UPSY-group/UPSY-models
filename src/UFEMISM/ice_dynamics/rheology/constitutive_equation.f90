@@ -12,8 +12,7 @@ module constitutive_equation
 
   private
 
-  public :: calc_effective_viscosity_Glen, &
-    calc_effective_viscosity_Glen_3D_uv_only, calc_ice_rheology_Glen
+  public :: calc_effective_viscosity_Glen, calc_ice_rheology_Glen
 
 contains
 
@@ -49,35 +48,6 @@ contains
     eta = min( max( eta, C%visc_eff_min), eta_max)
 
   end function calc_effective_viscosity_Glen
-
-  pure function calc_effective_viscosity_Glen_3D_uv_only( Glens_flow_law_epsilon_sq_0_applied, &
-    du_dx, du_dy, du_dz, dv_dx, dv_dy, dv_dz, A) RESULT( eta)
-    !< Calculate the effective viscosity eta as a function of the strain rates du/dx,
-    !< du/dy, du/dz, dv/dx, dv/dy, dv/dz (so excluding the gradients of w),
-    !< according to Glen's flow law.
-
-    ! In/output variables:
-    real(dp), intent(in)    :: Glens_flow_law_epsilon_sq_0_applied
-    real(dp), intent(in)    :: du_dx, du_dy, du_dz, dv_dx, dv_dy, dv_dz
-    real(dp), intent(in)    :: A
-    real(dp)                :: eta
-
-    ! Local variables:
-    real(dp) :: epsilon_sq
-
-    ! Calculate the square of the effective strain rate epsilon
-    epsilon_sq = du_dx**2 + &
-                 dv_dy**2 + &
-                 du_dx * dv_dy + &
-                 0.25_dp * (du_dy + dv_dx)**2 + &
-                 0.25_dp * (du_dz**2 + dv_dz**2) + &
-                 Glens_flow_law_epsilon_sq_0_applied
-
-    ! Calculate the effective viscosity eta
-    eta = 0.5_dp * A**(-1._dp / C%Glens_flow_law_exponent) * &
-      (epsilon_sq)**((1._dp - C%Glens_flow_law_exponent) / (2._dp*C%Glens_flow_law_exponent))
-
-  end function calc_effective_viscosity_Glen_3D_uv_only
 
   ! The calculation of the temperature-dependent flow factor
 

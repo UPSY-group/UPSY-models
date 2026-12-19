@@ -1,7 +1,6 @@
 module flow_laws_basic
 
   use precisions, only: dp
-  use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine, crash
   use models_basic, only: atype_model
   use mesh_basic, only: type_mesh
   use ice_model_data, only: atype_ice_model_data
@@ -20,6 +19,9 @@ module flow_laws_basic
       procedure(calc_flow_law_prefactors_ifc), deferred, public :: calc_flow_law_prefactors
       procedure(calc_effective_viscosity_ifc), deferred, public :: calc_effective_viscosity
 
+      procedure, public                          :: get_model_name
+      procedure(get_flow_law_name_ifc), deferred :: get_flow_law_name
+
   end type atype_flow_law
 
   ! Abstract interfaces for deferred procedures
@@ -36,15 +38,28 @@ module flow_laws_basic
     end subroutine calc_flow_law_prefactors_ifc
 
     pure elemental function calc_effective_viscosity_ifc( self, &
-      A_flow, epsilon_sq, epsilon_sq_0) result( eta)
+      epsilon_sq, epsilon_sq_0) result( eta)
       import atype_flow_law, dp
       class(atype_flow_law), intent(in   ) :: self
-      real(dp),              intent(in   ) :: A_flow
       real(dp),              intent(in   ) :: epsilon_sq
       real(dp),              intent(in   ) :: epsilon_sq_0
       real(dp)                             :: eta
     end function calc_effective_viscosity_ifc
 
+    function get_flow_law_name_ifc( self) result( flow_law_name)
+      import atype_flow_law
+      class(atype_flow_law), intent(in) :: self
+      character(len=:), allocatable     :: flow_law_name
+    end function get_flow_law_name_ifc
+
   end interface
+
+contains
+
+  function get_model_name( self) result( model_name)
+    class(atype_flow_law), intent(in) :: self
+    character(len=:), allocatable :: model_name
+    model_name = 'flow_law' // self%get_flow_law_name()
+  end function get_model_name
 
 end module flow_laws_basic

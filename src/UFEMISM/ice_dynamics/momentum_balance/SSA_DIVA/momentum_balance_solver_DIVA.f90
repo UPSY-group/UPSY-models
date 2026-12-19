@@ -70,6 +70,7 @@ module momentum_balance_solver_DIVA
 
       procedure, public :: initialise_DIVA_velocities_from_file
       procedure, public :: calc_vertical_shear_strain_rates
+      procedure, public :: calc_effective_strain_rate_squared
       procedure, public :: calc_effective_viscosity
       procedure, public :: calc_F_integrals
       procedure, public :: calc_effective_basal_friction_coefficient
@@ -692,6 +693,38 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_vertical_shear_strain_rates
+
+  subroutine calc_effective_strain_rate_squared( self, epsilon_sq_0)
+
+    ! In/output variables:
+    class(type_momentum_balance_solver_DIVA), intent(inout) :: self
+    real(dp),                                 intent(in   ) :: epsilon_sq_0
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'calc_effective_strain_rate_squared'
+    integer                     :: vi, k
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    do vi = self%mesh%vi1, self%mesh%vi2
+      do k = 1, self%mesh%nz
+
+        self%epsilon_sq_3D_a( vi,k) = &
+          self%du_dx_a( vi)**2 + &
+          self%dv_dy_a( vi)**2 + &
+          self%du_dx_a( vi) * self%dv_dy_a( vi) + &
+          0.25_dp * (self%du_dy_a( vi) + self%dv_dx_a( vi))**2 + &
+          0.25_dp * (self%du_dz_3D_a( vi,k)**2 + self%dv_dz_3D_a( vi,k)**2) + &
+          epsilon_sq_0
+
+      end do
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_effective_strain_rate_squared
 
   subroutine calc_effective_viscosity( self, ice, geom, Glens_flow_law_epsilon_sq_0_applied)
 

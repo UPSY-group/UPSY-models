@@ -454,7 +454,6 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Calculate the vertical average of Glen's flow parameter A
     do vi = self%mesh%vi1, self%mesh%vi2
 
       self%epsilon_sq_vav_a( vi) = &

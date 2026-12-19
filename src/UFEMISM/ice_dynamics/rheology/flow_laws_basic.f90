@@ -60,10 +60,9 @@ module flow_laws_basic
       type(type_mesh), target,    intent(in   ) :: mesh_new
     end subroutine flow_law_remap_ifc
 
-    subroutine calc_flow_law_prefactors_ifc( self, mesh, ice, geom)
+    subroutine calc_flow_law_prefactors_ifc( self, ice, geom)
       import atype_flow_law, type_mesh, atype_ice_model_data, atype_ice_geometry_model_data
       class(atype_flow_law),                intent(inout) :: self
-      type(type_mesh),                      intent(in   ) :: mesh
       class(atype_ice_model_data),          intent(in   ) :: ice
       class(atype_ice_geometry_model_data), intent(in   ) :: geom
     end subroutine calc_flow_law_prefactors_ifc

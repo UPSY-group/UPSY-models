@@ -519,8 +519,8 @@ contains
       call calc_ice_rheology_Glen( self%mesh, ice, geom)
       call self%calc_vertically_averaged_flow_parameter( ice)
       call self%calc_vertically_averaged_effective_strain_rate_squared( epsilon_sq_0)
-      self%eta_vav_a = calc_effective_viscosity_Glen( &
-        self%A_flow_vav_a, self%epsilon_sq_vav_a, epsilon_sq_0)
+      call calc_effective_viscosity_Glen( &
+        self%A_flow_vav_a, self%epsilon_sq_vav_a, epsilon_sq_0, self%eta_vav_a)
 
     else
       call crash('unknown choice_flow_law "' // trim( C%choice_flow_law) // '"!')

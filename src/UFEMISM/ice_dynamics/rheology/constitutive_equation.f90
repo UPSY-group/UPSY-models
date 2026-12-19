@@ -14,6 +14,11 @@ module constitutive_equation
 
   public :: calc_effective_viscosity_Glen, calc_ice_rheology_Glen
 
+  interface calc_effective_viscosity_Glen
+    procedure :: calc_effective_viscosity_Glen_2D
+    procedure :: calc_effective_viscosity_Glen_3D
+  end interface calc_effective_viscosity_Glen
+
 contains
 
   ! ===== Glen's Flow Law =====
@@ -22,19 +27,24 @@ contains
   ! The flow law itself, relating the effective viscosity to the effective strain rate,
   ! and a (temperature-dependent) "flow factor"
 
-  pure elemental function calc_effective_viscosity_Glen( A_flow, &
-    epsilon_sq, epsilon_sq_0) result( eta)
+  subroutine calc_effective_viscosity_Glen_2D( A_flow, &
+    epsilon_sq, epsilon_sq_0, eta)
 
     ! In/output variables:
-    real(dp), intent(in   ) :: A_flow
-    real(dp), intent(in   ) :: epsilon_sq
-    real(dp), intent(in   ) :: epsilon_sq_0
-    real(dp)                :: eta
+    real(dp), dimension(:), intent(in   ) :: A_flow
+    real(dp), dimension(:), intent(in   ) :: epsilon_sq
+    real(dp),               intent(in   ) :: epsilon_sq_0
+    real(dp), dimension(:), intent(  out) :: eta
 
     ! Local variables:
+    character(len=*), parameter :: routine_name = 'calc_effective_viscosity_Glen_2D'
     real(dp)                    :: exponent_A, exponent_epsilon_sq
     real(dp), parameter         :: A_flow_min = 1e-18_dp
     real(dp)                    :: eta_max
+    integer                     :: i
+
+    ! Add routine to path
+    call init_routine( routine_name)
 
     exponent_A          = -1._dp / C%Glens_flow_law_exponent
     exponent_epsilon_sq = (1._dp - C%Glens_flow_law_exponent) / (2._dp*C%Glens_flow_law_exponent)
@@ -42,12 +52,54 @@ contains
     ! Calculate maximum allowed effective viscosity, for stability
     eta_max = 0.5_dp * A_flow_min**exponent_A * epsilon_sq_0**exponent_epsilon_sq
 
-    eta = 0.5_dp * A_flow**exponent_A * epsilon_sq**exponent_epsilon_sq
+    do i = 1, size( eta,1)
+      eta( i) = 0.5_dp * A_flow( i)**exponent_A * epsilon_sq( i)**exponent_epsilon_sq
+      ! Apply limits for numerical stability
+      eta( i) = min( max( eta( i), C%visc_eff_min), eta_max)
+    end do
 
-    ! Apply limits for numerical stability
-    eta = min( max( eta, C%visc_eff_min), eta_max)
+    ! Finalise routine path
+    call finalise_routine( routine_name)
 
-  end function calc_effective_viscosity_Glen
+  end subroutine calc_effective_viscosity_Glen_2D
+
+  subroutine calc_effective_viscosity_Glen_3D( A_flow, &
+    epsilon_sq, epsilon_sq_0, eta)
+
+    ! In/output variables:
+    real(dp), dimension(:,:), intent(in   ) :: A_flow
+    real(dp), dimension(:,:), intent(in   ) :: epsilon_sq
+    real(dp),                 intent(in   ) :: epsilon_sq_0
+    real(dp), dimension(:,:), intent(  out) :: eta
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'calc_effective_viscosity_Glen_3D'
+    real(dp)                    :: exponent_A, exponent_epsilon_sq
+    real(dp), parameter         :: A_flow_min = 1e-18_dp
+    real(dp)                    :: eta_max
+    integer                     :: i,k
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    exponent_A          = -1._dp / C%Glens_flow_law_exponent
+    exponent_epsilon_sq = (1._dp - C%Glens_flow_law_exponent) / (2._dp*C%Glens_flow_law_exponent)
+
+    ! Calculate maximum allowed effective viscosity, for stability
+    eta_max = 0.5_dp * A_flow_min**exponent_A * epsilon_sq_0**exponent_epsilon_sq
+
+    do i = 1, size( eta,1)
+    do k = 1, size( eta,2)
+      eta( i,k) = 0.5_dp * A_flow( i,k)**exponent_A * epsilon_sq( i,k)**exponent_epsilon_sq
+      ! Apply limits for numerical stability
+      eta( i,k) = min( max( eta( i,k), C%visc_eff_min), eta_max)
+    end do
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_effective_viscosity_Glen_3D
 
   ! The calculation of the temperature-dependent flow factor
 

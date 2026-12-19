@@ -839,8 +839,8 @@ contains
       call calc_ice_rheology_Glen( self%mesh, ice, geom)
 
       ! Calculate effective viscosity
-      self%eta_ak = calc_effective_viscosity_Glen( ice%A_flow, &
-        self%epsilon_sq_ak, epsilon_sq_0)
+      call calc_effective_viscosity_Glen( ice%A_flow, &
+        self%epsilon_sq_ak, epsilon_sq_0, self%eta_ak)
 
     end select
 
@@ -857,8 +857,8 @@ contains
       call map_ak_bks( self%mesh, self%mesh%M_map_ak_bks, ice%A_flow, A_flow_bks)
 
       ! Calculate effective viscosity
-      self%eta_bks = calc_effective_viscosity_Glen( A_flow_bks, &
-        self%epsilon_sq_bks, epsilon_sq_0)
+      call calc_effective_viscosity_Glen( A_flow_bks, &
+        self%epsilon_sq_bks, epsilon_sq_0, self%eta_bks)
 
     end select
 

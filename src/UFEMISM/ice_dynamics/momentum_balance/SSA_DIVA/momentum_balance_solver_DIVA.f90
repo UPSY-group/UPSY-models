@@ -748,7 +748,8 @@ contains
 
       call calc_ice_rheology_Glen( self%mesh, ice, geom)
       call self%calc_effective_strain_rate_squared( epsilon_sq_0)
-      self%eta_3D_a = calc_effective_viscosity_Glen( ice%A_flow, self%epsilon_sq_3D_a, epsilon_sq_0)
+      call calc_effective_viscosity_Glen( ice%A_flow, &
+        self%epsilon_sq_3D_a, epsilon_sq_0, self%eta_3D_a)
 
     else
       call crash('unknown choice_flow_law "' // TRIM( C%choice_flow_law) // '"!')

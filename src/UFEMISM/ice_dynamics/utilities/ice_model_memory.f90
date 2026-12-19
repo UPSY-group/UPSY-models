@@ -7,6 +7,7 @@ module ice_model_memory
   use mesh_basic, only: type_mesh
   use ice_model_main, only: type_ice_model
   use momentum_balance_solver_main, only: create_momentum_balance_solver
+  use flow_laws_main, only: create_flow_law
 
   implicit none
 
@@ -37,6 +38,9 @@ contains
 
     call create_momentum_balance_solver( ice%momentum_balance_solver, C%choice_stress_balance_approximation)
     call ice%momentum_balance_solver%allocate( region_name, mesh)
+
+    call create_flow_law( ice%flow_law, C%choice_flow_law)
+    call ice%flow_law%allocate( region_name, mesh)
 
     if (C%do_apply_ISMIP7_fracture_mask) then
       allocate( ice%ISMIP7_fracture)

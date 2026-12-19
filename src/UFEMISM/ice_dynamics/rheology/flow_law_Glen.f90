@@ -13,6 +13,8 @@ module flow_law_Glen
   use Arakawa_grid_mod, only: Arakawa_grid
   use fields_dimensions, only: third_dimension
   use UPSY_main, only: UPSY
+  use mesh_disc_apply_operators, only: map_ak_bks
+  use mesh_zeta, only: vertical_average
 
   implicit none
 
@@ -33,7 +35,11 @@ module flow_law_Glen
       procedure, public :: deallocate_flow_law => flow_law_Glen_deallocate
       procedure, public :: remap_flow_law      => flow_law_Glen_remap
 
-      procedure, public :: calc_flow_law_prefactors       => calc_Glen_flow_factor_A
+      procedure, public  :: calc_flow_law_prefactors => calc_Glen_flow_factor_A
+      procedure, private :: calc_A_flow_ak
+      procedure, private :: calc_A_flow_vav_a
+      procedure, private :: calc_A_flow_bks
+
       procedure, public :: calc_effective_viscosity_ak    => calc_effective_viscosity_Glen_ak
       procedure, public :: calc_effective_viscosity_vav_a => calc_effective_viscosity_Glen_vav_a
       procedure, public :: calc_effective_viscosity_bks   => calc_effective_viscosity_Glen_bks
@@ -135,6 +141,28 @@ contains
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'calc_Glen_flow_factor_A'
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    call self%calc_A_flow_ak( ice, geom)
+    call self%calc_A_flow_vav_a()
+    call self%calc_A_flow_bks()
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_Glen_flow_factor_A
+
+  subroutine calc_A_flow_ak( self, ice, geom)
+
+    ! In/output variables
+    class(type_flow_law_Glen),            intent(inout) :: self
+    class(atype_ice_model_data),          intent(in   ) :: ice
+    class(atype_ice_geometry_model_data), intent(in   ) :: geom
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'calc_A_flow_ak'
     integer                     :: vi,k
     real(dp), parameter         :: T_switch    = 263.15_dp     ! [K]           Temperature separating the "low" from the "high" temperature regime
     real(dp), parameter         :: A_low_temp  = 1.14E-05_dp   ! [Pa^-3 yr^-1] The constant a in the Arrhenius relationship
@@ -205,7 +233,50 @@ contains
     ! Finalise routine path
     call finalise_routine( routine_name)
 
-  end subroutine calc_Glen_flow_factor_A
+  end subroutine calc_A_flow_ak
+
+  subroutine calc_A_flow_vav_a( self)
+
+    ! In/output variables:
+    class(type_flow_law_Glen), intent(inout) :: self
+
+    ! Local variables:
+    character(len=*), parameter        :: routine_name = 'calc_A_flow_vav_a'
+    integer                            :: vi
+    real(dp), dimension( self%mesh%nz) :: A_prof
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    do vi = self%mesh%vi1, self%mesh%vi2
+      A_prof = self%A_flow_ak( vi,:)
+      self%A_flow_vav_a( vi) = vertical_average( self%mesh%zeta, A_prof)
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_A_flow_vav_a
+
+  subroutine calc_A_flow_bks( self)
+
+    ! In/output variables:
+    class(type_flow_law_Glen), intent(inout) :: self
+
+    ! Local variables:
+    character(len=*), parameter        :: routine_name = 'calc_A_flow_bks'
+    integer                            :: vi
+    real(dp), dimension( self%mesh%nz) :: A_prof
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    call map_ak_bks( self%mesh, self%mesh%M_map_ak_bks, self%A_flow_ak, self%A_flow_bks)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_A_flow_bks
 
   subroutine calc_effective_viscosity_Glen_ak( self, &
     epsilon_sq_ak, epsilon_sq_0, eta_ak)

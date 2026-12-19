@@ -22,6 +22,7 @@ module fields_dimensions
   type type_third_dimension_factory
   contains
     procedure :: ice_zeta            => third_dimension_factory_ice_zeta
+    procedure :: ice_zeta_stag       => third_dimension_factory_ice_zeta_stag
     procedure :: month               => third_dimension_factory_month
     procedure :: ocean_depth         => third_dimension_factory_ocean_depth
     procedure :: bedrock_CDF         => third_dimension_factory_bedrock_CDF
@@ -54,7 +55,7 @@ contains
     type(type_third_dimension)                      :: res
 
     ! Local variables:
-    character(len=1024), parameter :: routine_name = 'initialise_scaled_vertical_coordinate'
+    character(len=1024), parameter :: routine_name = 'third_dimension_factory_ice_zeta'
     real(dp), dimension(n  )       :: zeta
     real(dp), dimension(n-1)       :: zeta_stag
 
@@ -83,6 +84,46 @@ contains
     call finalise_routine( routine_name)
 
   end function third_dimension_factory_ice_zeta
+
+  function third_dimension_factory_ice_zeta_stag( self, n, choice_zeta_grid, R) result( res)
+
+    ! In/output variables:
+    class(type_third_dimension_factory), intent(in) :: self
+    integer,                             intent(in) :: n
+    character(len=*),                    intent(in) :: choice_zeta_grid
+    real(dp), optional,                  intent(in) :: R
+    type(type_third_dimension)                      :: res
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'third_dimension_factory_ice_zeta_stag'
+    real(dp), dimension(n  )    :: zeta
+    real(dp), dimension(n-1)    :: zeta_stag
+
+    ! Add routine to call stack
+    call init_routine( routine_name)
+
+    res%name  = 'zeta_stag'
+    res%n     = n-1
+    res%units = '-'
+
+    ! Calculate zeta values
+    select case (choice_zeta_grid)
+    case default
+      call crash('unknown choice_zeta_grid "' // trim( choice_zeta_grid) // '"')
+    case ('regular')
+      call initialise_scaled_vertical_coordinate_regular( n, zeta, zeta_stag)
+    case ('irregular_log')
+      call initialise_scaled_vertical_coordinate_irregular_log( n, R, zeta, zeta_stag)
+    case ('old_15_layer_zeta')
+      call initialise_scaled_vertical_coordinate_old_15_layer( n, zeta, zeta_stag)
+    end select
+
+    res%val = zeta_stag
+
+    ! Remove routine from call stack
+    call finalise_routine( routine_name)
+
+  end function third_dimension_factory_ice_zeta_stag
 
   function third_dimension_factory_month( self) result( res)
     class(type_third_dimension_factory), intent(in) :: self

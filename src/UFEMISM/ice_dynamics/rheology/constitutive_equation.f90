@@ -12,12 +12,10 @@ module constitutive_equation
 
   private
 
-  public :: calc_effective_viscosity_Glen, calc_ice_rheology_Glen
-
-  interface calc_effective_viscosity_Glen
-    procedure :: calc_effective_viscosity_Glen_2D
-    procedure :: calc_effective_viscosity_Glen_3D
-  end interface calc_effective_viscosity_Glen
+  public :: calc_effective_viscosity_Glen_vav_a, &
+    calc_effective_viscosity_Glen_ak, &
+    calc_effective_viscosity_Glen_bks, &
+    calc_ice_rheology_Glen
 
 contains
 
@@ -27,21 +25,22 @@ contains
   ! The flow law itself, relating the effective viscosity to the effective strain rate,
   ! and a (temperature-dependent) "flow factor"
 
-  subroutine calc_effective_viscosity_Glen_2D( A_flow, &
-    epsilon_sq, epsilon_sq_0, eta)
+  subroutine calc_effective_viscosity_Glen_vav_a( mesh, A_flow_vav_a, &
+    epsilon_sq_vav_a, epsilon_sq_0, eta_vav_a)
 
     ! In/output variables:
-    real(dp), dimension(:), intent(in   ) :: A_flow
-    real(dp), dimension(:), intent(in   ) :: epsilon_sq
-    real(dp),               intent(in   ) :: epsilon_sq_0
-    real(dp), dimension(:), intent(  out) :: eta
+    type(type_mesh),                        intent(in   ) :: mesh
+    real(dp), dimension(mesh%vi1:mesh%vi2), intent(in   ) :: A_flow_vav_a
+    real(dp), dimension(mesh%vi1:mesh%vi2), intent(in   ) :: epsilon_sq_vav_a
+    real(dp),                               intent(in   ) :: epsilon_sq_0
+    real(dp), dimension(mesh%vi1:mesh%vi2), intent(  out) :: eta_vav_a
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_effective_viscosity_Glen_2D'
+    character(len=*), parameter :: routine_name = 'calc_effective_viscosity_Glen_vav_a'
     real(dp)                    :: exponent_A, exponent_epsilon_sq
     real(dp), parameter         :: A_flow_min = 1e-18_dp
     real(dp)                    :: eta_max
-    integer                     :: i
+    integer                     :: vi
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -52,32 +51,33 @@ contains
     ! Calculate maximum allowed effective viscosity, for stability
     eta_max = 0.5_dp * A_flow_min**exponent_A * epsilon_sq_0**exponent_epsilon_sq
 
-    do i = 1, size( eta,1)
-      eta( i) = 0.5_dp * A_flow( i)**exponent_A * epsilon_sq( i)**exponent_epsilon_sq
+    do vi = mesh%vi1, mesh%vi2
+      eta_vav_a( vi) = 0.5_dp * A_flow_vav_a( vi)**exponent_A * epsilon_sq_vav_a( vi)**exponent_epsilon_sq
       ! Apply limits for numerical stability
-      eta( i) = min( max( eta( i), C%visc_eff_min), eta_max)
+      eta_vav_a( vi) = min( max( eta_vav_a( vi), C%visc_eff_min), eta_max)
     end do
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
-  end subroutine calc_effective_viscosity_Glen_2D
+  end subroutine calc_effective_viscosity_Glen_vav_a
 
-  subroutine calc_effective_viscosity_Glen_3D( A_flow, &
-    epsilon_sq, epsilon_sq_0, eta)
+  subroutine calc_effective_viscosity_Glen_ak( mesh, A_flow_ak, &
+    epsilon_sq_ak, epsilon_sq_0, eta_ak)
 
     ! In/output variables:
-    real(dp), dimension(:,:), intent(in   ) :: A_flow
-    real(dp), dimension(:,:), intent(in   ) :: epsilon_sq
-    real(dp),                 intent(in   ) :: epsilon_sq_0
-    real(dp), dimension(:,:), intent(  out) :: eta
+    type(type_mesh),                                  intent(in   ) :: mesh
+    real(dp), dimension(mesh%vi1:mesh%vi2,1:mesh%nz), intent(in   ) :: A_flow_ak
+    real(dp), dimension(mesh%vi1:mesh%vi2,1:mesh%nz), intent(in   ) :: epsilon_sq_ak
+    real(dp),                                         intent(in   ) :: epsilon_sq_0
+    real(dp), dimension(mesh%vi1:mesh%vi2,1:mesh%nz), intent(  out) :: eta_ak
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_effective_viscosity_Glen_3D'
+    character(len=*), parameter :: routine_name = 'calc_effective_viscosity_Glen_ak'
     real(dp)                    :: exponent_A, exponent_epsilon_sq
     real(dp), parameter         :: A_flow_min = 1e-18_dp
     real(dp)                    :: eta_max
-    integer                     :: i,k
+    integer                     :: vi,k
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -88,18 +88,57 @@ contains
     ! Calculate maximum allowed effective viscosity, for stability
     eta_max = 0.5_dp * A_flow_min**exponent_A * epsilon_sq_0**exponent_epsilon_sq
 
-    do i = 1, size( eta,1)
-    do k = 1, size( eta,2)
-      eta( i,k) = 0.5_dp * A_flow( i,k)**exponent_A * epsilon_sq( i,k)**exponent_epsilon_sq
+    do vi = mesh%vi1, mesh%vi2
+    do k = 1, mesh%nz
+      eta_ak( vi,k) = 0.5_dp * A_flow_ak( vi,k)**exponent_A * epsilon_sq_ak( vi,k)**exponent_epsilon_sq
       ! Apply limits for numerical stability
-      eta( i,k) = min( max( eta( i,k), C%visc_eff_min), eta_max)
+      eta_ak( vi,k) = min( max( eta_ak( vi,k), C%visc_eff_min), eta_max)
     end do
     end do
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
-  end subroutine calc_effective_viscosity_Glen_3D
+  end subroutine calc_effective_viscosity_Glen_ak
+
+  subroutine calc_effective_viscosity_Glen_bks( mesh, A_flow_bks, &
+    epsilon_sq_bks, epsilon_sq_0, eta_bks)
+
+    ! In/output variables:
+    type(type_mesh),                                    intent(in   ) :: mesh
+    real(dp), dimension(mesh%ti1:mesh%ti2,1:mesh%nz-1), intent(in   ) :: A_flow_bks
+    real(dp), dimension(mesh%ti1:mesh%ti2,1:mesh%nz-1), intent(in   ) :: epsilon_sq_bks
+    real(dp),                                           intent(in   ) :: epsilon_sq_0
+    real(dp), dimension(mesh%ti1:mesh%ti2,1:mesh%nz-1), intent(  out) :: eta_bks
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'calc_effective_viscosity_Glen_bks'
+    real(dp)                    :: exponent_A, exponent_epsilon_sq
+    real(dp), parameter         :: A_flow_min = 1e-18_dp
+    real(dp)                    :: eta_max
+    integer                     :: ti,ks
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    exponent_A          = -1._dp / C%Glens_flow_law_exponent
+    exponent_epsilon_sq = (1._dp - C%Glens_flow_law_exponent) / (2._dp*C%Glens_flow_law_exponent)
+
+    ! Calculate maximum allowed effective viscosity, for stability
+    eta_max = 0.5_dp * A_flow_min**exponent_A * epsilon_sq_0**exponent_epsilon_sq
+
+    do ti = mesh%ti1, mesh%ti2
+    do ks = 1, mesh%nz-1
+      eta_bks( ti,ks) = 0.5_dp * A_flow_bks( ti,ks)**exponent_A * epsilon_sq_bks( ti,ks)**exponent_epsilon_sq
+      ! Apply limits for numerical stability
+      eta_bks( ti,ks) = min( max( eta_bks( ti,ks), C%visc_eff_min), eta_max)
+    end do
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_effective_viscosity_Glen_bks
 
   ! The calculation of the temperature-dependent flow factor
 

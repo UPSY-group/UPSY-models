@@ -24,7 +24,8 @@ module momentum_balance_solver_BPA
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use netcdf_io_main
   use mpi_distributed_memory, only: gather_to_all
-  use constitutive_equation, only: calc_ice_rheology_Glen, calc_effective_viscosity_Glen
+  use constitutive_equation, only: calc_ice_rheology_Glen, calc_effective_viscosity_Glen_ak, &
+    calc_effective_viscosity_Glen_bks
   use zeta_gradients, only: calc_zeta_gradients
   use reallocate_mod, only: reallocate_bounds, reallocate_clean
   use bed_roughness_model_types, only: type_bed_roughness_model
@@ -839,7 +840,7 @@ contains
       call calc_ice_rheology_Glen( self%mesh, ice, geom)
 
       ! Calculate effective viscosity
-      call calc_effective_viscosity_Glen( ice%A_flow, &
+      call calc_effective_viscosity_Glen_ak( self%mesh, ice%A_flow, &
         self%epsilon_sq_ak, epsilon_sq_0, self%eta_ak)
 
     end select
@@ -857,7 +858,7 @@ contains
       call map_ak_bks( self%mesh, self%mesh%M_map_ak_bks, ice%A_flow, A_flow_bks)
 
       ! Calculate effective viscosity
-      call calc_effective_viscosity_Glen( A_flow_bks, &
+      call calc_effective_viscosity_Glen_bks( self%mesh, A_flow_bks, &
         self%epsilon_sq_bks, epsilon_sq_0, self%eta_bks)
 
     end select

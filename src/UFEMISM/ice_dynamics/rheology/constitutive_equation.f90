@@ -12,7 +12,7 @@ module constitutive_equation
 
   private
 
-  public :: calc_effective_viscosity_Glen_2D, calc_effective_viscosity_Glen_3D_uv_only, &
+  public :: calc_vertically_averaged_effective_viscosity_Glen, calc_effective_viscosity_Glen_3D_uv_only, &
     calc_ice_rheology_Glen
 
 contains
@@ -23,33 +23,42 @@ contains
   ! The flow law itself, relating the effective viscosity to the effective strain rate,
   ! and a (temperature-dependent) "flow factor"
 
-  pure function calc_effective_viscosity_Glen_2D( Glens_flow_law_epsilon_sq_0_applied, &
-    du_dx, du_dy, dv_dx, dv_dy, A) result( eta)
-    !< Calculate the effective viscosity eta as a function of the strain rates du/dx,
-    !< du/dy, dv/dx, dv/dy, (so excluding the vertical shear strain rates du/dz, dv/dz,
-    !< and the gradients of w), according to Glen's flow law.
+  subroutine calc_vertically_averaged_effective_viscosity_Glen( A_flow_vav, &
+    epsilon_sq_vav, epsilon_sq_0, eta_vav)
 
     ! In/output variables:
-    real(dp), intent(in)    :: Glens_flow_law_epsilon_sq_0_applied
-    real(dp), intent(in)    :: du_dx, du_dy, dv_dx, dv_dy
-    real(dp), intent(in)    :: A
-    real(dp)                :: eta
+    real(dp), dimension(:), intent(in   ) :: A_flow_vav
+    real(dp), dimension(:), intent(in   ) :: epsilon_sq_vav
+    real(dp),               intent(in   ) :: epsilon_sq_0
+    real(dp), dimension(:), intent(  out) :: eta_vav
 
     ! Local variables:
-    real(dp) :: epsilon_sq
+    character(len=*), parameter :: routine_name = 'calc_vertically_averaged_effective_viscosity_Glen'
+    real(dp)                    :: exponent_A, exponent_epsilon_sq
+    real(dp), parameter         :: A_flow_min = 1e-18_dp
+    real(dp)                    :: eta_max
+    integer                     :: i
 
-    ! Calculate the square of the effective strain rate epsilon
-    epsilon_sq = du_dx**2 + &
-                 dv_dy**2 + &
-                 du_dx * dv_dy + &
-                 0.25_dp * (du_dy + dv_dx)**2 + &
-                 Glens_flow_law_epsilon_sq_0_applied
+    ! Add routine to path
+    call init_routine( routine_name)
 
-    ! Calculate the effective viscosity eta
-    eta = 0.5_dp * A**(-1._dp / C%Glens_flow_law_exponent) * &
-      (epsilon_sq)**((1._dp - C%Glens_flow_law_exponent) / (2._dp*C%Glens_flow_law_exponent))
+    exponent_A          = -1._dp / C%Glens_flow_law_exponent
+    exponent_epsilon_sq = (1._dp - C%Glens_flow_law_exponent) / (2._dp*C%Glens_flow_law_exponent)
 
-  end function calc_effective_viscosity_Glen_2D
+    ! Calculate maximum allowed effective viscosity, for stability
+    eta_max = 0.5_dp * A_flow_min**exponent_A * epsilon_sq_0**exponent_epsilon_sq
+
+    do i = 1, size( A_flow_vav,1)
+      eta_vav( i) = 0.5_dp * A_flow_vav( i)**exponent_A * &
+        (epsilon_sq_vav( i))**exponent_epsilon_sq
+      ! Apply limits for numerical stability
+      eta_vav( i) = min( max( eta_vav( i), C%visc_eff_min), eta_max)
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_vertically_averaged_effective_viscosity_Glen
 
   pure function calc_effective_viscosity_Glen_3D_uv_only( Glens_flow_law_epsilon_sq_0_applied, &
     du_dx, du_dy, du_dz, dv_dx, dv_dy, dv_dz, A) RESULT( eta)

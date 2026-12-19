@@ -16,7 +16,7 @@ module momentum_balance_solver_SSA
   use ice_velocity_model_basic, only: atype_ice_velocity_model
   use netcdf_io_main
   use mesh_disc_apply_operators, only: ddx_a_b_2D, ddy_a_b_2D, map_a_b_2D, ddx_b_a_2D, ddy_b_a_2D, map_b_a_2D
-  use constitutive_equation, only: calc_ice_rheology_Glen, calc_effective_viscosity_Glen_2D
+  use constitutive_equation, only: calc_ice_rheology_Glen, calc_vertically_averaged_effective_viscosity_Glen
   use mesh_zeta, only: vertical_average
   use mpi_distributed_memory, only: gather_to_all
   use reallocate_mod, only: reallocate_bounds, reallocate_clean
@@ -51,6 +51,7 @@ module momentum_balance_solver_SSA
 
       procedure, public :: initialise_SSA_velocities_from_file
       procedure, public :: calc_vertically_averaged_flow_parameter
+      procedure, public :: calc_vertically_averaged_effective_strain_rate_squared
       procedure, public :: calc_effective_viscosity
       procedure, public :: calc_applied_basal_friction_coefficient
 
@@ -440,6 +441,36 @@ contains
 
   ! == Calculate several intermediate terms in the SSA
 
+  subroutine calc_vertically_averaged_effective_strain_rate_squared( self, epsilon_sq_0)
+
+    ! In/output variables:
+    class(type_momentum_balance_solver_SSA), intent(inout) :: self
+    real(dp),                                intent(in   ) :: epsilon_sq_0
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'calc_vertically_averaged_effective_strain_rate_squared'
+    integer                     :: vi
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    ! Calculate the vertical average of Glen's flow parameter A
+    do vi = self%mesh%vi1, self%mesh%vi2
+
+      self%epsilon_sq_vav_a( vi) = &
+        self%du_dx_a( vi)**2 + &
+        self%dv_dy_a( vi)**2 + &
+        self%du_dx_a( vi) * self%dv_dy_a( vi) + &
+        0.25_dp * (self%du_dy_a( vi) + self%dv_dx_a( vi))**2 + &
+        epsilon_sq_0
+
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_vertically_averaged_effective_strain_rate_squared
+
   subroutine calc_vertically_averaged_flow_parameter( self, ice)
     !< Calculate the vertical average of Glen's flow parameter A
 
@@ -477,40 +508,27 @@ contains
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'calc_effective_viscosity'
-    real(dp)                    :: A_min, eta_max
     integer                     :: vi
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Calculate maximum allowed effective viscosity, for stability
-    A_min = 1E-18_dp
-    eta_max = 0.5_dp * A_min**(-1._dp / C%Glens_flow_law_exponent) * &
-      (Glens_flow_law_epsilon_sq_0_applied)**((1._dp - C%Glens_flow_law_exponent)/(2._dp*C%Glens_flow_law_exponent))
-
     ! Calculate the effective viscosity eta
     if (C%choice_flow_law == 'Glen') then
       ! Calculate the effective viscosity eta according to Glen's flow law
 
-      ! Calculate flow factors
       call calc_ice_rheology_Glen( self%mesh, ice, geom)
       call self%calc_vertically_averaged_flow_parameter( ice)
-
-      ! Calculate effective viscosity
-      do vi = self%mesh%vi1, self%mesh%vi2
-        self%eta_vav_a( vi) = calc_effective_viscosity_Glen_2D( Glens_flow_law_epsilon_sq_0_applied, &
-          self%du_dx_a( vi), self%du_dy_a( vi), self%dv_dx_a( vi), self%dv_dy_a( vi), self%A_flow_vav_a( vi))
-      end do
+      call self%calc_vertically_averaged_effective_strain_rate_squared( Glens_flow_law_epsilon_sq_0_applied)
+      call calc_vertically_averaged_effective_viscosity_Glen( &
+        self%A_flow_vav_a, self%epsilon_sq_vav_a, Glens_flow_law_epsilon_sq_0_applied, self%eta_vav_a)
 
     else
       call crash('unknown choice_flow_law "' // trim( C%choice_flow_law) // '"!')
     end if
 
+    ! Calculate the product term N = eta * H on the a-grid
     do vi = self%mesh%vi1, self%mesh%vi2
-      ! Safety
-      self%eta_vav_a( vi) = min( max( self%eta_vav_a( vi), C%visc_eff_min), eta_max)
-
-      ! Calculate the product term N = eta * H on the a-grid
       self%N_a( vi) = self%eta_vav_a( vi) * max( 0.1_dp, geom%Hi( vi))
     end do
 

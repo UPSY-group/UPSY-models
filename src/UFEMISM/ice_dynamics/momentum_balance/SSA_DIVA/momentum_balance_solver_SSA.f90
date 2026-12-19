@@ -496,14 +496,14 @@ contains
 
   end subroutine calc_vertically_averaged_flow_parameter
 
-  subroutine calc_effective_viscosity( self, ice, geom, Glens_flow_law_epsilon_sq_0_applied)
+  subroutine calc_effective_viscosity( self, ice, geom, epsilon_sq_0)
     !< Calculate the effective viscosity eta, the product term N = eta*H, and the gradients of N
 
     ! In/output variables:
     class(type_momentum_balance_solver_SSA), intent(inout) :: self
     class(atype_ice_model_data),             intent(inout) :: ice
     class(atype_ice_geometry_model_data),    intent(in   ) :: geom
-    real(dp),                                intent(in   ) :: Glens_flow_law_epsilon_sq_0_applied
+    real(dp),                                intent(in   ) :: epsilon_sq_0
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'calc_effective_viscosity'
@@ -518,9 +518,9 @@ contains
 
       call calc_ice_rheology_Glen( self%mesh, ice, geom)
       call self%calc_vertically_averaged_flow_parameter( ice)
-      call self%calc_vertically_averaged_effective_strain_rate_squared( Glens_flow_law_epsilon_sq_0_applied)
+      call self%calc_vertically_averaged_effective_strain_rate_squared( epsilon_sq_0)
       call calc_vertically_averaged_effective_viscosity_Glen( &
-        self%A_flow_vav_a, self%epsilon_sq_vav_a, Glens_flow_law_epsilon_sq_0_applied, self%eta_vav_a)
+        self%A_flow_vav_a, self%epsilon_sq_vav_a, epsilon_sq_0, self%eta_vav_a)
 
     else
       call crash('unknown choice_flow_law "' // trim( C%choice_flow_law) // '"!')

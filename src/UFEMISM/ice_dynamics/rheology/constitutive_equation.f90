@@ -12,8 +12,8 @@ module constitutive_equation
 
   private
 
-  public :: calc_vertically_averaged_effective_viscosity_Glen, calc_effective_viscosity_Glen_3D_uv_only, &
-    calc_ice_rheology_Glen
+  public :: calc_vertically_averaged_effective_viscosity_Glen, calc_effective_viscosity_Glen_3D, &
+    calc_effective_viscosity_Glen_3D_uv_only, calc_ice_rheology_Glen
 
 contains
 
@@ -59,6 +59,45 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_vertically_averaged_effective_viscosity_Glen
+
+  subroutine calc_effective_viscosity_Glen_3D( A_flow, &
+    epsilon_sq, epsilon_sq_0, eta)
+
+    ! In/output variables:
+    real(dp), dimension(:,:), intent(in   ) :: A_flow
+    real(dp), dimension(:,:), intent(in   ) :: epsilon_sq
+    real(dp),                 intent(in   ) :: epsilon_sq_0
+    real(dp), dimension(:,:), intent(  out) :: eta
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'calc_effective_viscosity_Glen_3D'
+    real(dp)                    :: exponent_A, exponent_epsilon_sq
+    real(dp), parameter         :: A_flow_min = 1e-18_dp
+    real(dp)                    :: eta_max
+    integer                     :: i,k
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    exponent_A          = -1._dp / C%Glens_flow_law_exponent
+    exponent_epsilon_sq = (1._dp - C%Glens_flow_law_exponent) / (2._dp*C%Glens_flow_law_exponent)
+
+    ! Calculate maximum allowed effective viscosity, for stability
+    eta_max = 0.5_dp * A_flow_min**exponent_A * epsilon_sq_0**exponent_epsilon_sq
+
+    do i = 1, size( A_flow,1)
+    do k = 1, size( A_flow,2)
+      eta( i,k) = 0.5_dp * A_flow( i,k)**exponent_A * &
+        (epsilon_sq( i,k))**exponent_epsilon_sq
+      ! Apply limits for numerical stability
+      eta( i,k) = min( max( eta( i,k), C%visc_eff_min), eta_max)
+    end do
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_effective_viscosity_Glen_3D
 
   pure function calc_effective_viscosity_Glen_3D_uv_only( Glens_flow_law_epsilon_sq_0_applied, &
     du_dx, du_dy, du_dz, dv_dx, dv_dy, dv_dz, A) RESULT( eta)

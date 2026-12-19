@@ -21,7 +21,7 @@ module momentum_balance_solver_DIVA
     MPI_LOR, MPI_LOGICAL, MPI_MIN, MPI_MAX
   use checksum_mod, only: checksum
   use mesh_zeta, only: integrate_from_zeta_is_one_to_zeta_is_zetap, vertical_average
-  use constitutive_equation, only: calc_ice_rheology_Glen, calc_effective_viscosity_Glen_3D_uv_only
+  use constitutive_equation, only: calc_ice_rheology_Glen, calc_effective_viscosity_Glen_3D
   use mesh_disc_apply_operators, only: map_a_b_2D, map_a_b_3D, ddx_a_b_2D, ddy_a_b_2D, &
     map_b_a_2D, map_b_a_3D, ddx_b_a_2D, ddy_b_a_2D
 
@@ -726,51 +726,34 @@ contains
 
   end subroutine calc_effective_strain_rate_squared
 
-  subroutine calc_effective_viscosity( self, ice, geom, Glens_flow_law_epsilon_sq_0_applied)
+  subroutine calc_effective_viscosity( self, ice, geom, epsilon_sq_0)
 
     ! In/output variables:
     class(type_momentum_balance_solver_DIVA), intent(inout) :: self
     class(atype_ice_model_data),              intent(inout) :: ice
     class(atype_ice_geometry_model_data),     intent(in   ) :: geom
-    real(dp),                                 intent(in   ) :: Glens_flow_law_epsilon_sq_0_applied
+    real(dp),                                 intent(in   ) :: epsilon_sq_0
 
     ! Local variables:
     character(len=*), parameter       :: routine_name = 'calc_effective_viscosity'
     integer                           :: vi,k
-    real(dp)                          :: A_min, eta_max
     real(dp), dimension(self%mesh%nz) :: prof
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Calculate maximum allowed effective viscosity, for stability
-    A_min = 1E-18_dp
-    eta_max = 0.5_dp * A_min**(-1._dp / C%Glens_flow_law_exponent) * &
-      (Glens_flow_law_epsilon_sq_0_applied)**((1._dp - C%Glens_flow_law_exponent)/(2._dp*C%Glens_flow_law_exponent))
-
     ! Calculate the effective viscosity eta
     if (C%choice_flow_law == 'Glen') then
       ! Calculate the effective viscosity eta according to Glen's flow law
 
-      ! Calculate flow factors
       call calc_ice_rheology_Glen( self%mesh, ice, geom)
-
-      ! Calculate effective viscosity
-      do vi = self%mesh%vi1, self%mesh%vi2
-      do k  = 1, self%mesh%nz
-        self%eta_3D_a( vi,k) = calc_effective_viscosity_Glen_3D_uv_only( &
-          Glens_flow_law_epsilon_sq_0_applied, &
-          self%du_dx_a( vi), self%du_dy_a( vi), self%du_dz_3D_a( vi,k), &
-          self%dv_dx_a( vi), self%dv_dy_a( vi), self%dv_dz_3D_a( vi,k), ice%A_flow( vi,k))
-      end do
-      end do
+      call self%calc_effective_strain_rate_squared( epsilon_sq_0)
+      call calc_effective_viscosity_Glen_3D( ice%A_flow, &
+        self%epsilon_sq_3D_a, epsilon_sq_0, self%eta_3D_a)
 
     else
       call crash('unknown choice_flow_law "' // TRIM( C%choice_flow_law) // '"!')
     end if
-
-    ! Safety
-    self%eta_3D_a = min( max( self%eta_3D_a, C%visc_eff_min), eta_max)
 
     ! Map effective viscosity to the b-grid
     call map_a_b_3D( self%mesh, self%eta_3D_a, self%eta_3D_b)

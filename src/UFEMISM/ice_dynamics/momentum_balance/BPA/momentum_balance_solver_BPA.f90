@@ -58,6 +58,8 @@ module momentum_balance_solver_BPA
       real(dp), dimension(:,:), allocatable :: dv_dx_bks
       real(dp), dimension(:,:), allocatable :: dv_dy_bks
       real(dp), dimension(:,:), allocatable :: dv_dz_bks
+      real(dp), dimension(:,:), allocatable :: epsilon_sq_ak               ! Effective strain rate
+      real(dp), dimension(:,:), allocatable :: epsilon_sq_bks
       real(dp), dimension(:,:), allocatable :: eta_ak                      ! Effective viscosity
       real(dp), dimension(:,:), allocatable :: eta_bks
       real(dp), dimension(:,:), allocatable :: eta_bk
@@ -224,6 +226,8 @@ contains
     allocate( self%dv_dx_bks(                    self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz-1), source = 0._dp)
     allocate( self%dv_dy_bks(                    self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz-1), source = 0._dp)
     allocate( self%dv_dz_bks(                    self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz-1), source = 0._dp)
+    allocate( self%epsilon_sq_ak(                self%mesh%vi1:self%mesh%vi2,1:self%mesh%nz  ), source = 0._dp)
+    allocate( self%epsilon_sq_bks(               self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz-1), source = 0._dp)
     allocate( self%eta_ak(                       self%mesh%vi1:self%mesh%vi2,1:self%mesh%nz  ), source = 0._dp)
     allocate( self%eta_bks(                      self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz-1), source = 0._dp)
     allocate( self%eta_bk(                       self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz  ), source = 0._dp)
@@ -273,6 +277,8 @@ contains
     deallocate( self%dv_dx_bks)
     deallocate( self%dv_dy_bks)
     deallocate( self%dv_dz_bks)
+    deallocate( self%epsilon_sq_ak)
+    deallocate( self%epsilon_sq_bks)
     deallocate( self%eta_ak)
     deallocate( self%eta_bks)
     deallocate( self%eta_bk)
@@ -486,7 +492,7 @@ contains
       viscosity_iteration_i = viscosity_iteration_i + 1
 
       ! Calculate the strain rates for the current velocity solution
-      call self%calc_strain_rates()
+      call self%calc_strain_rates( Glens_flow_law_epsilon_sq_0_applied)
 
       ! Calculate the effective viscosity for the current velocity solution
       call self%calc_effective_viscosity( ice, geom, Glens_flow_law_epsilon_sq_0_applied)
@@ -654,6 +660,8 @@ contains
     call reallocate_bounds( self%dv_dx_bks                   , mesh_new%ti1 , mesh_new%ti2, mesh_new%nz-1)       ! [yr^-1] 2-D horizontal strain rates
     call reallocate_bounds( self%dv_dy_bks                   , mesh_new%ti1 , mesh_new%ti2, mesh_new%nz-1)
     call reallocate_bounds( self%dv_dz_bks                   , mesh_new%ti1 , mesh_new%ti2, mesh_new%nz-1)
+    call reallocate_bounds( self%epsilon_sq_ak               , mesh_new%vi1 , mesh_new%vi2, mesh_new%nz  )       ! Effective viscosity
+    call reallocate_bounds( self%epsilon_sq_bks              , mesh_new%ti1 , mesh_new%ti2, mesh_new%nz-1)
     call reallocate_bounds( self%eta_ak                      , mesh_new%vi1 , mesh_new%vi2, mesh_new%nz  )       ! Effective viscosity
     call reallocate_bounds( self%eta_bks                     , mesh_new%ti1 , mesh_new%ti2, mesh_new%nz-1)
     call reallocate_bounds( self%eta_bk                      , mesh_new%ti1 , mesh_new%ti2, mesh_new%nz  )
@@ -713,7 +721,7 @@ contains
 
   end subroutine calc_driving_stress
 
-  subroutine calc_strain_rates( self)
+  subroutine calc_strain_rates( self, epsilon_sq_0)
     !< Calculate the strain rates
 
     ! The velocities u and v are defined on the bk-grid (triangles, regular vertical)
@@ -728,9 +736,11 @@ contains
 
     ! In/output variables:
     class(type_momentum_balance_solver_BPA), intent(inout) :: self
+    real(dp),                                intent(in   ) :: epsilon_sq_0
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'calc_strain_rates'
+    integer                     :: vi,k,ti,ks
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -755,6 +765,35 @@ contains
     call map_bks_ak( self%mesh, self%mesh%M_map_bks_ak, self%du_dz_bks, self%du_dz_ak)
     call map_bks_ak( self%mesh, self%mesh%M_map_bks_ak, self%dv_dz_bks, self%dv_dz_ak)
 
+    ! Calculate effective strain rates on both grids
+    do vi = self%mesh%vi1, self%mesh%vi2
+    do k  = 1, self%mesh%nz
+
+      self%epsilon_sq_ak( vi,k) = &
+        self%du_dx_ak( vi,k)**2 + &
+        self%dv_dy_ak( vi,k)**2 + &
+        self%du_dx_ak( vi,k) * self%dv_dy_ak( vi,k) + &
+        0.25_dp * (self%du_dy_ak( vi,k) + self%dv_dx_ak( vi,k))**2 + &
+        0.25_dp * (self%du_dz_ak( vi,k)**2 + self%dv_dz_ak( vi,k)**2) + &
+        epsilon_sq_0
+
+    end do
+    end do
+
+    do ti = self%mesh%ti1, self%mesh%ti2
+    do ks = 1, self%mesh%nz-1
+
+      self%epsilon_sq_bks( ti,ks) = &
+        self%du_dx_bks( ti,ks)**2 + &
+        self%dv_dy_bks( ti,ks)**2 + &
+        self%du_dx_bks( ti,ks) * self%dv_dy_bks( ti,ks) + &
+        0.25_dp * (self%du_dy_bks( ti,ks) + self%dv_dx_bks( ti,ks))**2 + &
+        0.25_dp * (self%du_dz_bks( ti,ks)**2 + self%dv_dz_bks( ti,ks)**2) + &
+        epsilon_sq_0
+
+    end do
+    end do
+
     ! Finalise routine path
     call finalise_routine( routine_name)
 
@@ -776,7 +815,7 @@ contains
 
     ! Local variables:
     character(len=*), parameter           :: routine_name = 'calc_effective_viscosity'
-    real(dp), dimension(:,:), allocatable ::  A_flow_bks
+    real(dp), dimension(:,:), allocatable :: A_flow_bks
     integer                               :: vi,ti,k,ks
     real(dp)                              :: A_min, eta_max
     real(dp), dimension(:,:), allocatable :: eta_bk_from_ak, eta_bk_from_bks

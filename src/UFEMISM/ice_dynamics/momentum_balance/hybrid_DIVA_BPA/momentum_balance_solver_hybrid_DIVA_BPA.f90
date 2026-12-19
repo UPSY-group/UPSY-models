@@ -321,7 +321,7 @@ contains
       ! =======================================
 
       ! Calculate the strain rates for the current velocity solution
-      call self%BPA%calc_strain_rates()
+      call self%BPA%calc_strain_rates( Glens_flow_law_epsilon_sq_0_applied)
 
       ! Calculate the effective viscosity for the current velocity solution
       call self%BPA%calc_effective_viscosity( ice, geom, Glens_flow_law_epsilon_sq_0_applied)

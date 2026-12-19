@@ -1,6 +1,7 @@
 module flow_laws_basic
 
   use precisions, only: dp
+  use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use models_basic, only: atype_model
   use mesh_basic, only: type_mesh
   use ice_model_data, only: atype_ice_model_data
@@ -16,12 +17,23 @@ module flow_laws_basic
 
     contains
 
-      procedure(calc_flow_law_prefactors_ifc), deferred, public :: calc_flow_law_prefactors
+      ! Procedures for model memory management and operation
+      procedure, public :: allocate   => flow_law_allocate
+      procedure, public :: deallocate => flow_law_deallocate
+      procedure, public :: remap      => flow_law_remap
 
-      procedure(calc_effective_viscosity_vav_a_ifc), deferred, private :: calc_effective_viscosity_vav_a
-      procedure(calc_effective_viscosity_ak_ifc),    deferred, private :: calc_effective_viscosity_ak
-      procedure(calc_effective_viscosity_bks_ifc),   deferred, private :: calc_effective_viscosity_bks
+      ! Deferred procedures that must be overridden by each individual flow law model implementation
+      procedure(flow_law_allocate_ifc),   deferred :: allocate_flow_law
+      procedure(flow_law_deallocate_ifc), deferred :: deallocate_flow_law
+      procedure(flow_law_remap_ifc),      deferred :: remap_flow_law
 
+      ! The actual physics of the flow law
+      procedure(calc_flow_law_prefactors_ifc),       deferred, public :: calc_flow_law_prefactors
+      procedure(calc_effective_viscosity_vav_a_ifc), deferred, public :: calc_effective_viscosity_vav_a
+      procedure(calc_effective_viscosity_ak_ifc),    deferred, public :: calc_effective_viscosity_ak
+      procedure(calc_effective_viscosity_bks_ifc),   deferred, public :: calc_effective_viscosity_bks
+
+      ! Model name
       procedure, public                                  :: get_model_name
       procedure(get_flow_law_name_ifc), deferred, public :: get_flow_law_name
 
@@ -31,6 +43,22 @@ module flow_laws_basic
   ! ===========================================
 
   abstract interface
+
+    subroutine flow_law_allocate_ifc( self)
+      import atype_flow_law
+      class(atype_flow_law), intent(inout) :: self
+    end subroutine flow_law_allocate_ifc
+
+    subroutine flow_law_deallocate_ifc( self)
+      import atype_flow_law
+      class(atype_flow_law), intent(inout) :: self
+    end subroutine flow_law_deallocate_ifc
+
+    subroutine flow_law_remap_ifc( self, mesh_new)
+      import atype_flow_law, type_mesh
+      class(atype_flow_law), intent(inout) :: self
+      type(type_mesh), target,    intent(in   ) :: mesh_new
+    end subroutine flow_law_remap_ifc
 
     subroutine calc_flow_law_prefactors_ifc( self, mesh, ice, geom)
       import atype_flow_law, type_mesh, atype_ice_model_data, atype_ice_geometry_model_data
@@ -76,6 +104,83 @@ module flow_laws_basic
   end interface
 
 contains
+
+  subroutine flow_law_allocate( self, region_name, mesh)
+
+    ! In/output variables:
+    class(atype_flow_law),   intent(inout) :: self
+    character(len=*),        intent(in   ) :: region_name
+    type(type_mesh), target, intent(in   ) :: mesh
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'flow_law_allocate'
+
+    ! Add routine to call stack
+    call init_routine( routine_name)
+
+    ! Allocate all the stuff that is common to all models
+    call self%allocate_model( region_name, mesh)
+
+    ! Allocate all the stuff that is common to all flow laws
+
+    ! Allocate stuff that is specific to each individual flow law implementation
+    call self%allocate_flow_law()
+
+    ! Remove routine from call stack
+    call finalise_routine( routine_name)
+
+  end subroutine flow_law_allocate
+
+  subroutine flow_law_deallocate( self)
+
+    ! In/output variables:
+    class(atype_flow_law), intent(inout) :: self
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'flow_law_deallocate'
+
+    ! Add routine to call stack
+    call init_routine( routine_name)
+
+    ! Deallocate stuff that is common to all models
+    call self%deallocate_model()
+
+    ! Deallocate stuff that is common to all flow laws
+
+    ! Deallocate stuff that is specific to each individual flow law implementation
+    call self%deallocate_flow_law()
+
+    ! Remove routine from call stack
+    call finalise_routine( routine_name)
+
+  end subroutine flow_law_deallocate
+
+  subroutine flow_law_remap( self, mesh_new)
+
+    ! In/output variables:
+    class(atype_flow_law),   intent(inout) :: self
+    type(type_mesh), target, intent(in   ) :: mesh_new
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'flow_law_remap'
+
+    ! Add routine to call stack
+    call init_routine( routine_name)
+
+    ! Remap stuff that is common to all models
+    call self%remap_model( mesh_new)
+
+    ! Remap stuff that is common to all flow laws
+
+    ! Remap stuff that is specific to each individual flow law implementation
+    call self%remap_flow_law( mesh_new)
+
+    call self%checksum()
+
+    ! Remove routine from call stack
+    call finalise_routine( routine_name)
+
+  end subroutine flow_law_remap
 
   function get_model_name( self) result( model_name)
     class(atype_flow_law), intent(in) :: self

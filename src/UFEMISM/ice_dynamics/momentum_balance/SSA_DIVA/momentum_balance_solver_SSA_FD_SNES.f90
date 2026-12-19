@@ -106,6 +106,7 @@ module momentum_balance_solver_SSA_FD_SNES
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
   use bed_roughness_model_types, only: type_bed_roughness_model
   use momentum_balance_solver_SSA, only: type_momentum_balance_solver_SSA
+  use flow_laws_basic, only: atype_flow_law
 
   implicit none
 
@@ -197,7 +198,7 @@ contains
     model_name = 'SSA_FD_SNES'
   end function get_momentum_balance_solver_name_SSA_FD_SNES
 
-  subroutine momentum_balance_solver_SSA_FD_SNES_run( self, ice, geom, bed_roughness, &
+  subroutine momentum_balance_solver_SSA_FD_SNES_run( self, ice, geom, flow_law, bed_roughness, &
     BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, BC_prescr_mask_bk, BC_prescr_u_bk, BC_prescr_v_bk)
     !< Calculate ice velocities by solving the non-linear SSA with PETSc's SNES and
     !< an analytic Jacobian.
@@ -206,6 +207,7 @@ contains
     class(type_momentum_balance_solver_SSA_FD_SNES), intent(inout) :: self
     class(atype_ice_model_data),                     intent(inout) :: ice
     class(atype_ice_geometry_model_data),            intent(in   ) :: geom
+    class(atype_flow_law),                           intent(inout) :: flow_law
     type(type_bed_roughness_model),                  intent(in   ) :: bed_roughness
     integer,  dimension(:  ), optional,             intent(in   ) :: BC_prescr_mask_b   ! Mask of triangles where velocity is prescribed
     real(dp), dimension(:  ), optional,             intent(in   ) :: BC_prescr_u_b      ! Prescribed velocities in the x-direction

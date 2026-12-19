@@ -14,6 +14,7 @@ module momentum_balance_solver_none
   use mesh_zeta, only: integrate_from_zeta_is_one_to_zeta_is_zetap
   use momentum_balance_solver_basic, only: atype_momentum_balance_solver
   use bed_roughness_model_types, only: type_bed_roughness_model
+  use flow_laws_basic, only: atype_flow_law
 
   implicit none
 
@@ -95,13 +96,14 @@ contains
 
   end subroutine momentum_balance_solver_none_initialise
 
-  subroutine momentum_balance_solver_none_run( self, ice, geom, bed_roughness, &
+  subroutine momentum_balance_solver_none_run( self, ice, geom, flow_law, bed_roughness, &
     BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, BC_prescr_mask_bk, BC_prescr_u_bk, BC_prescr_v_bk)
 
     ! In/output variables:
     class(type_momentum_balance_solver_none), intent(inout) :: self
     class(atype_ice_model_data),              intent(inout) :: ice
     class(atype_ice_geometry_model_data),     intent(in   ) :: geom
+    class(atype_flow_law),                    intent(inout) :: flow_law
     type(type_bed_roughness_model),           intent(in   ) :: bed_roughness
     integer,  dimension(:  ), optional,       intent(in   ) :: BC_prescr_mask_b      ! Mask of triangles where velocity is prescribed
     real(dp), dimension(:  ), optional,       intent(in   ) :: BC_prescr_u_b         ! Prescribed velocities in the x-direction

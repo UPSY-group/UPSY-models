@@ -115,7 +115,7 @@ contains
       ! Calculate ice velocities for the predicted geometry
       !   u_n+1 in Robinson et al., 2020, Eq. 31
       call region%ice%momentum_balance_solver%run( region%ice, region%ice%geom, &
-        region%bed_roughness, region%ice%vel, region%BMB%BMB)
+        region%ice%flow_law, region%bed_roughness, region%ice%vel, region%BMB%BMB)
 
       ! Update stability info
       region%ice%dt_ice     = region%ice%pc%dt_np1

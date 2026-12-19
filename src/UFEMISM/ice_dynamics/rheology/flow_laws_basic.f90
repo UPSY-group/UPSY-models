@@ -17,10 +17,13 @@ module flow_laws_basic
     contains
 
       procedure(calc_flow_law_prefactors_ifc), deferred, public :: calc_flow_law_prefactors
-      procedure(calc_effective_viscosity_ifc), deferred, public :: calc_effective_viscosity
 
-      procedure, public                          :: get_model_name
-      procedure(get_flow_law_name_ifc), deferred :: get_flow_law_name
+      procedure(calc_effective_viscosity_vav_a_ifc), deferred, private :: calc_effective_viscosity_vav_a
+      procedure(calc_effective_viscosity_ak_ifc),    deferred, private :: calc_effective_viscosity_ak
+      procedure(calc_effective_viscosity_bks_ifc),   deferred, private :: calc_effective_viscosity_bks
+
+      procedure, public                                  :: get_model_name
+      procedure(get_flow_law_name_ifc), deferred, public :: get_flow_law_name
 
   end type atype_flow_law
 
@@ -37,14 +40,32 @@ module flow_laws_basic
       class(atype_ice_geometry_model_data), intent(in   ) :: geom
     end subroutine calc_flow_law_prefactors_ifc
 
-    pure elemental function calc_effective_viscosity_ifc( self, &
-      epsilon_sq, epsilon_sq_0) result( eta)
+    subroutine calc_effective_viscosity_vav_a_ifc( self, &
+      epsilon_sq_vav_a, epsilon_sq_0, eta_vav_a)
       import atype_flow_law, dp
-      class(atype_flow_law), intent(in   ) :: self
-      real(dp),              intent(in   ) :: epsilon_sq
-      real(dp),              intent(in   ) :: epsilon_sq_0
-      real(dp)                             :: eta
-    end function calc_effective_viscosity_ifc
+      class(atype_flow_law),                            intent(in   ) :: self
+      real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: epsilon_sq_vav_a
+      real(dp),                                         intent(in   ) :: epsilon_sq_0
+      real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: eta_vav_a
+    end subroutine calc_effective_viscosity_vav_a_ifc
+
+    subroutine calc_effective_viscosity_ak_ifc( self, &
+      epsilon_sq_ak, epsilon_sq_0, eta_ak)
+      import atype_flow_law, dp
+      class(atype_flow_law),                                           intent(in   ) :: self
+      real(dp), dimension(self%mesh%vi1:self%mesh%vi2,1:self%mesh%nz), intent(in   ) :: epsilon_sq_ak
+      real(dp),                                                        intent(in   ) :: epsilon_sq_0
+      real(dp), dimension(self%mesh%vi1:self%mesh%vi2,1:self%mesh%nz), intent(  out) :: eta_ak
+    end subroutine calc_effective_viscosity_ak_ifc
+
+    subroutine calc_effective_viscosity_bks_ifc( self, &
+      epsilon_sq_bks, epsilon_sq_0, eta_bks)
+      import atype_flow_law, dp
+      class(atype_flow_law),                                             intent(in   ) :: self
+      real(dp), dimension(self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz-1), intent(in   ) :: epsilon_sq_bks
+      real(dp),                                                          intent(in   ) :: epsilon_sq_0
+      real(dp), dimension(self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz-1), intent(  out) :: eta_bks
+    end subroutine calc_effective_viscosity_bks_ifc
 
     function get_flow_law_name_ifc( self) result( flow_law_name)
       import atype_flow_law

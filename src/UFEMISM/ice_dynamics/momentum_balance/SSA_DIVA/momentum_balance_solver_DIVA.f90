@@ -42,6 +42,7 @@ module momentum_balance_solver_DIVA
     ! Intermediate data fields
     real(dp), dimension(:,:), allocatable :: du_dz_3D_a                  ! [yr^-1] 3-D vertical shear strain rates
     real(dp), dimension(:,:), allocatable :: dv_dz_3D_a
+    real(dp), dimension(:,:), allocatable :: epsilon_sq_3D_a             ! [yr^-1] Effective strain rate
     real(dp), dimension(:,:), allocatable :: eta_3D_a                    ! Effective viscosity
     real(dp), dimension(:,:), allocatable :: eta_3D_b
     real(dp), dimension(:,:), allocatable :: F1_3D_a                     ! F-integrals
@@ -107,6 +108,7 @@ contains
     ! Intermediate data fields
     allocate( self%du_dz_3D_a(                   self%mesh%vi1:self%mesh%vi2,1:self%mesh%nz), source = 0._dp)
     allocate( self%dv_dz_3D_a(                   self%mesh%vi1:self%mesh%vi2,1:self%mesh%nz), source = 0._dp)
+    allocate( self%epsilon_sq_3D_a(              self%mesh%vi1:self%mesh%vi2,1:self%mesh%nz), source = 0._dp)
     allocate( self%eta_3D_a(                     self%mesh%vi1:self%mesh%vi2,1:self%mesh%nz), source = 0._dp)
     allocate( self%eta_3D_b(                     self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz), source = 0._dp)
     allocate( self%F1_3D_a(                      self%mesh%vi1:self%mesh%vi2,1:self%mesh%nz), source = 0._dp)
@@ -148,6 +150,7 @@ contains
     ! Intermediate data fields
     deallocate( self%du_dz_3D_a)
     deallocate( self%dv_dz_3D_a)
+    deallocate( self%epsilon_sq_3D_a)
     deallocate( self%eta_3D_a)
     deallocate( self%eta_3D_b)
     deallocate( self%F1_3D_a)
@@ -283,6 +286,8 @@ contains
     self%du_dz_3D_a( self%mesh%vi1:self%mesh%vi2,:) = d_loc_3D_a
     call read_field_from_mesh_file_dp_3D  ( filename, 'dv_dz_3D_a', d_loc_3D_a, time_to_read = timeframe)
     self%dv_dz_3D_a( self%mesh%vi1:self%mesh%vi2,:) = d_loc_3D_a
+    call read_field_from_mesh_file_dp_3D  ( filename, 'epsilon_sq_3D_a', d_loc_3D_a, time_to_read = timeframe)
+    self%epsilon_sq_3D_a( self%mesh%vi1:self%mesh%vi2,:) = d_loc_3D_a
     call read_field_from_mesh_file_dp_3D  ( filename, 'eta_3D_a', d_loc_3D_a, time_to_read = timeframe)
     self%eta_3D_a( self%mesh%vi1:self%mesh%vi2,:) = d_loc_3D_a
     call read_field_from_mesh_file_dp_3D_b( filename, 'eta_3D_b', d_loc_3D_b, time_to_read = timeframe)
@@ -622,22 +627,23 @@ contains
     ! reallocate everything else
     ! ==========================
 
-    call reallocate_bounds( self%u_base_b  , mesh_new%ti1, mesh_new%ti2             )
-    call reallocate_bounds( self%v_base_b  , mesh_new%ti1, mesh_new%ti2             )
-   !call reallocate_bounds( DIVA%u_3D_b    , mesh_new%ti1, mesh_new%ti2, mesh_new%nz)
-   !call reallocate_bounds( DIVA%v_3D_b    , mesh_new%ti1, mesh_new%ti2, mesh_new%nz)
-    call reallocate_bounds( self%du_dz_3D_a, mesh_new%vi1, mesh_new%vi2, mesh_new%nz)
-    call reallocate_bounds( self%dv_dz_3D_a, mesh_new%vi1, mesh_new%vi2, mesh_new%nz)
-    call reallocate_bounds( self%eta_3D_a  , mesh_new%vi1, mesh_new%vi2, mesh_new%nz)
-   !call reallocate_bounds( DIVA%eta_3D_b  , mesh_new%ti1, mesh_new%ti2, mesh_new%nz)
-    call reallocate_bounds( self%F1_3D_a   , mesh_new%vi1, mesh_new%vi2, mesh_new%nz)
-    call reallocate_bounds( self%F2_3D_a   , mesh_new%vi1, mesh_new%vi2, mesh_new%nz)
-    call reallocate_bounds( self%F1_3D_b   , mesh_new%ti1, mesh_new%ti2, mesh_new%nz)
-    call reallocate_bounds( self%F2_3D_b   , mesh_new%ti1, mesh_new%ti2, mesh_new%nz)
-    call reallocate_bounds( self%beta_eff_a, mesh_new%vi1, mesh_new%vi2             )
-    call reallocate_bounds( self%beta_eff_b, mesh_new%ti1, mesh_new%ti2             )
-   !call reallocate_bounds( DIVA%tau_bx_b  , mesh_new%ti1, mesh_new%ti2             )
-   !call reallocate_bounds( DIVA%tau_by_b  , mesh_new%ti1, mesh_new%ti2             )
+    call reallocate_bounds( self%u_base_b       , mesh_new%ti1, mesh_new%ti2             )
+    call reallocate_bounds( self%v_base_b       , mesh_new%ti1, mesh_new%ti2             )
+   !call reallocate_bounds( DIVA%u_3D_b         , mesh_new%ti1, mesh_new%ti2, mesh_new%nz)
+   !call reallocate_bounds( DIVA%v_3D_b         , mesh_new%ti1, mesh_new%ti2, mesh_new%nz)
+    call reallocate_bounds( self%du_dz_3D_a     , mesh_new%vi1, mesh_new%vi2, mesh_new%nz)
+    call reallocate_bounds( self%dv_dz_3D_a     , mesh_new%vi1, mesh_new%vi2, mesh_new%nz)
+    call reallocate_bounds( self%epsilon_sq_3D_a, mesh_new%vi1, mesh_new%vi2, mesh_new%nz)
+    call reallocate_bounds( self%eta_3D_a       , mesh_new%vi1, mesh_new%vi2, mesh_new%nz)
+   !call reallocate_bounds( DIVA%eta_3D_b       , mesh_new%ti1, mesh_new%ti2, mesh_new%nz)
+    call reallocate_bounds( self%F1_3D_a        , mesh_new%vi1, mesh_new%vi2, mesh_new%nz)
+    call reallocate_bounds( self%F2_3D_a        , mesh_new%vi1, mesh_new%vi2, mesh_new%nz)
+    call reallocate_bounds( self%F1_3D_b        , mesh_new%ti1, mesh_new%ti2, mesh_new%nz)
+    call reallocate_bounds( self%F2_3D_b        , mesh_new%ti1, mesh_new%ti2, mesh_new%nz)
+    call reallocate_bounds( self%beta_eff_a     , mesh_new%vi1, mesh_new%vi2             )
+    call reallocate_bounds( self%beta_eff_b     , mesh_new%ti1, mesh_new%ti2             )
+   !call reallocate_bounds( DIVA%tau_bx_b       , mesh_new%ti1, mesh_new%ti2             )
+   !call reallocate_bounds( DIVA%tau_by_b       , mesh_new%ti1, mesh_new%ti2             )
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -1034,6 +1040,7 @@ contains
     call add_field_mesh_dp_2D  ( self%restart_filename, ncid, 'dv_dy_a'                     , long_name = 'Vertically averaged yy strain rate', units = 'yr^-1')
     call add_field_mesh_dp_3D  ( self%restart_filename, ncid, 'du_dz_3D_a'                  , long_name = '3-D xz strain rate', units = 'yr^-1')
     call add_field_mesh_dp_3D  ( self%restart_filename, ncid, 'dv_dz_3D_a'                  , long_name = '3-D yz strain rate', units = 'yr^-1')
+    call add_field_mesh_dp_3D  ( self%restart_filename, ncid, 'epsilon_sq_3D_a'             , long_name = '3-D effective strain rate on a-grid')
     call add_field_mesh_dp_3D  ( self%restart_filename, ncid, 'eta_3D_a'                    , long_name = '3-D effective viscosity on a-grid')
     call add_field_mesh_dp_3D_b( self%restart_filename, ncid, 'eta_3D_b'                    , long_name = '3-D effective viscosity on b-grid')
     call add_field_mesh_dp_2D  ( self%restart_filename, ncid, 'eta_vav_a'                   , long_name = 'Vertically averaged effective viscosity on a-grid')
@@ -1110,6 +1117,7 @@ contains
     call write_to_field_multopt_mesh_dp_2D  ( self%mesh, self%restart_filename, ncid, 'dv_dy_a'                     , self%dv_dy_a)
     call write_to_field_multopt_mesh_dp_3D  ( self%mesh, self%restart_filename, ncid, 'du_dz_3D_a'                  , self%du_dz_3D_a)
     call write_to_field_multopt_mesh_dp_3D  ( self%mesh, self%restart_filename, ncid, 'dv_dz_3D_a'                  , self%dv_dz_3D_a)
+    call write_to_field_multopt_mesh_dp_3D  ( self%mesh, self%restart_filename, ncid, 'epsilon_sq_3D_a'             , self%epsilon_sq_3D_a)
     call write_to_field_multopt_mesh_dp_3D  ( self%mesh, self%restart_filename, ncid, 'eta_3D_a'                    , self%eta_3D_a)
     call write_to_field_multopt_mesh_dp_3D_b( self%mesh, self%restart_filename, ncid, 'eta_3D_b'                    , self%eta_3D_b)
     call write_to_field_multopt_mesh_dp_2D  ( self%mesh, self%restart_filename, ncid, 'eta_vav_a'                   , self%eta_vav_a)

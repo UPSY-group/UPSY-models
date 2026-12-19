@@ -32,7 +32,7 @@ module momentum_balance_solver_SSA
   type, extends(atype_momentum_balance_solver_SSADIVA) :: type_momentum_balance_solver_SSA
 
       ! Intermediate data fields
-      real(dp), dimension(:), allocatable :: A_flow_vav_a                ! [Pa^-3 y^-1] Vertically averaged Glen's flow law parameter
+      real(dp), dimension(:), allocatable :: A_flow_vav_a                ! [Pa^-n y^-1] Vertically averaged Glen's flow law parameter
       real(dp), dimension(:), allocatable :: epsilon_sq_vav_a            ! [y^-1]       Vertically averaged effective strain rate
 
     contains

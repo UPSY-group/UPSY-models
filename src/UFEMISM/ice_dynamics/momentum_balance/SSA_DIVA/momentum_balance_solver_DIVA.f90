@@ -21,7 +21,7 @@ module momentum_balance_solver_DIVA
     MPI_LOR, MPI_LOGICAL, MPI_MIN, MPI_MAX
   use checksum_mod, only: checksum
   use mesh_zeta, only: integrate_from_zeta_is_one_to_zeta_is_zetap, vertical_average
-  use constitutive_equation, only: calc_ice_rheology_Glen, calc_effective_viscosity_Glen_3D
+  use constitutive_equation, only: calc_ice_rheology_Glen, calc_effective_viscosity_Glen
   use mesh_disc_apply_operators, only: map_a_b_2D, map_a_b_3D, ddx_a_b_2D, ddy_a_b_2D, &
     map_b_a_2D, map_b_a_3D, ddx_b_a_2D, ddy_b_a_2D
 
@@ -748,8 +748,7 @@ contains
 
       call calc_ice_rheology_Glen( self%mesh, ice, geom)
       call self%calc_effective_strain_rate_squared( epsilon_sq_0)
-      call calc_effective_viscosity_Glen_3D( ice%A_flow, &
-        self%epsilon_sq_3D_a, epsilon_sq_0, self%eta_3D_a)
+      self%eta_3D_a = calc_effective_viscosity_Glen( ice%A_flow, self%epsilon_sq_3D_a, epsilon_sq_0)
 
     else
       call crash('unknown choice_flow_law "' // TRIM( C%choice_flow_law) // '"!')

@@ -12,7 +12,6 @@ module momentum_balance_solver_SIA
   use ice_velocity_model_basic, only: atype_ice_velocity_model
   use parameters, only: grav, ice_density, NaN
   use reallocate_mod, only: reallocate_bounds
-  use constitutive_equation, only: calc_ice_rheology_Glen
   use mesh_disc_apply_operators, only: ddx_a_b_2D, ddy_a_b_2D, map_a_b_2D, map_a_b_3D, ddx_a_a_2D, ddy_a_a_2D
   use mesh_zeta, only: integrate_from_zeta_is_one_to_zeta_is_zetap
   use momentum_balance_solver_basic, only: atype_momentum_balance_solver
@@ -194,9 +193,6 @@ contains
     allocate( dHs_dx_b( self%mesh%ti1:self%mesh%ti2                ))
     allocate( dHs_dy_b( self%mesh%ti1:self%mesh%ti2                ))
     allocate( A_flow_b( self%mesh%ti1:self%mesh%ti2, 1:self%mesh%nz))
-
-    ! Calculate flow factors
-    call calc_ice_rheology_Glen( self%mesh, ice, geom)
 
     ! Calculate ice thickness, surface elevation, surface slopes, and ice flow factor on the b-grid
     call map_a_b_2D( self%mesh, geom%Hi   , Hi_b    )

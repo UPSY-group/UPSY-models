@@ -9,7 +9,6 @@ module momentum_balance_solver_SIASSA
   use ice_velocity_model_basic, only: atype_ice_velocity_model
   use parameters, only: grav, ice_density, NaN
   use reallocate_mod, only: reallocate_bounds
-  use constitutive_equation, only: calc_ice_rheology_Glen
   use mesh_disc_apply_operators, only: ddx_a_b_2D, ddy_a_b_2D, map_a_b_2D, map_a_b_3D, ddx_a_a_2D, ddy_a_a_2D
   use mesh_zeta, only: integrate_from_zeta_is_one_to_zeta_is_zetap
   use momentum_balance_solver_basic, only: atype_momentum_balance_solver

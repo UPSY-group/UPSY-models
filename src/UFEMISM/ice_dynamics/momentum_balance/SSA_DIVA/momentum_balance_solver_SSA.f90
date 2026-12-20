@@ -16,7 +16,7 @@ module momentum_balance_solver_SSA
   use ice_velocity_model_basic, only: atype_ice_velocity_model
   use netcdf_io_main
   use mesh_disc_apply_operators, only: ddx_a_b_2D, ddy_a_b_2D, map_a_b_2D, ddx_b_a_2D, ddy_b_a_2D, map_b_a_2D
-  use constitutive_equation, only: calc_ice_rheology_Glen, calc_effective_viscosity_Glen_vav_a
+  use constitutive_equation, only: calc_effective_viscosity_Glen_vav_a
   use mesh_zeta, only: vertical_average
   use mpi_distributed_memory, only: gather_to_all
   use reallocate_mod, only: reallocate_bounds, reallocate_clean
@@ -518,7 +518,6 @@ contains
     if (C%choice_flow_law == 'Glen') then
       ! Calculate the effective viscosity eta according to Glen's flow law
 
-      call calc_ice_rheology_Glen( self%mesh, ice, geom)
       call self%calc_vertically_averaged_flow_parameter( ice)
       call self%calc_vertically_averaged_effective_strain_rate_squared( epsilon_sq_0)
       call calc_effective_viscosity_Glen_vav_a( self%mesh, &

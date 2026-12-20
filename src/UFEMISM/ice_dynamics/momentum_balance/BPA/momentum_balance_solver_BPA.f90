@@ -24,7 +24,7 @@ module momentum_balance_solver_BPA
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use netcdf_io_main
   use mpi_distributed_memory, only: gather_to_all
-  use constitutive_equation, only: calc_ice_rheology_Glen, calc_effective_viscosity_Glen_ak, &
+  use constitutive_equation, only: calc_effective_viscosity_Glen_ak, &
     calc_effective_viscosity_Glen_bks
   use zeta_gradients, only: calc_zeta_gradients
   use reallocate_mod, only: reallocate_bounds, reallocate_clean
@@ -837,9 +837,6 @@ contains
       call crash('unknown choice_flow_law "' // trim( C%choice_flow_law) // '"!')
     case ('Glen')
       ! Calculate the effective viscosity eta according to Glen's flow law
-
-      ! Calculate flow factors
-      call calc_ice_rheology_Glen( self%mesh, ice, geom)
 
       ! Calculate effective viscosity
       call calc_effective_viscosity_Glen_ak( self%mesh, ice%A_flow, &

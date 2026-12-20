@@ -19,6 +19,7 @@ module predictor_corrector_scheme
   use ice_thickness_safeties, only: alter_ice_thickness
   use checksum_mod, only: checksum
   use remove_unconnected_shelves_mod, only: remove_unconnected_shelves
+  use constitutive_equation, only: calc_ice_rheology_Glen
 
   implicit none
 
@@ -111,6 +112,7 @@ contains
         region%ice%geom%Hi( vi) = region%ice%pc%Hi_star_np1( vi)
       end do
       call region%ice%geom%calc_all_secondary_geometry_variables( region%ice%dHb)
+      call calc_ice_rheology_Glen( region%mesh, region%ice, region%ice%geom)
 
       ! Calculate ice velocities for the predicted geometry
       !   u_n+1 in Robinson et al., 2020, Eq. 31

@@ -78,7 +78,7 @@ contains
       remap_method = UPSY%remapping%method%reallocate())
 
     call self%create_field( self%A_flow_bks, self%wA_flow_bks, &
-      self%mesh, Arakawa_grid%a(), third_dimension%ice_zeta_stag( C%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
+      self%mesh, Arakawa_grid%b(), third_dimension%ice_zeta_stag( C%nz, C%choice_zeta_grid, C%zeta_irregular_log_R), &
       name      = 'A_flow_bks', &
       long_name = "Glen's flow law prefactor", &
       units     = 'Pa^-n yr^-1', &
@@ -264,9 +264,7 @@ contains
     class(type_flow_law_Glen), intent(inout) :: self
 
     ! Local variables:
-    character(len=*), parameter        :: routine_name = 'calc_A_flow_bks'
-    integer                            :: vi
-    real(dp), dimension( self%mesh%nz) :: A_prof
+    character(len=*), parameter :: routine_name = 'calc_A_flow_bks'
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -377,7 +375,7 @@ contains
     ! Calculate maximum allowed effective viscosity, for stability
     eta_max = 0.5_dp * A_flow_min**exponent_A * epsilon_sq_0**exponent_epsilon_sq
 
-    do ti = self%mesh%vi1, self%mesh%vi2
+    do ti = self%mesh%ti1, self%mesh%ti2
     do ks = 1, self%mesh%nz-1
       eta_bks( ti,ks) = 0.5_dp * self%A_flow_bks( ti,ks)**exponent_A * epsilon_sq_bks( ti,ks)**exponent_epsilon_sq
       ! Apply limits for numerical stability

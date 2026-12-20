@@ -24,9 +24,9 @@ module flow_law_Glen
 
   type, extends( atype_flow_law) :: type_flow_law_Glen
 
-      real(dp), dimension(:,:), contiguous, pointer :: A_flow_ak
-      real(dp), dimension(:  ), contiguous, pointer :: A_flow_vav_a
-      real(dp), dimension(:,:), contiguous, pointer :: A_flow_bks
+      real(dp), dimension(:,:), contiguous, pointer :: A_flow_ak     => null()
+      real(dp), dimension(:  ), contiguous, pointer :: A_flow_vav_a  => null()
+      real(dp), dimension(:,:), contiguous, pointer :: A_flow_bks    => null()
       type(MPI_WIN) :: wA_flow_ak, wA_flow_vav_a, wA_flow_bks
 
     contains

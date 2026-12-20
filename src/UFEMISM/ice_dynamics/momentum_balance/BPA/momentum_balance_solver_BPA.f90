@@ -410,7 +410,7 @@ contains
     class(type_momentum_balance_solver_BPA), intent(inout) :: self
     class(atype_ice_model_data),             intent(inout) :: ice
     class(atype_ice_geometry_model_data),    intent(in   ) :: geom
-    class(atype_flow_law),                   intent(inout) :: flow_law
+    class(atype_flow_law),                   intent(in   ) :: flow_law
     type(type_bed_roughness_model),          intent(in   ) :: bed_roughness
     integer,  dimension(:  ), optional,      intent(in   ) :: BC_prescr_mask_b      ! Mask of triangles where velocity is prescribed
     real(dp), dimension(:  ), optional,      intent(in   ) :: BC_prescr_u_b         ! Prescribed velocities in the x-direction

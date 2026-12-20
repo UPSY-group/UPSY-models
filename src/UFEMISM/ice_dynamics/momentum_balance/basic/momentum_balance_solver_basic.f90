@@ -53,6 +53,8 @@ module momentum_balance_solver_basic
       procedure(create_restart_file_old_ifc),   deferred :: create_restart_file_old
       procedure(write_to_restart_file_old_ifc), deferred :: write_to_restart_file_old
 
+      procedure, nopass, public :: calc_effective_strain_rate_squared
+
   end type atype_momentum_balance_solver
 
   ! Abstract interfaces for deferred procedures
@@ -302,5 +304,32 @@ contains
     character(len=:), allocatable :: model_name
     model_name = 'momentum_balance_solver_' // self%get_momentum_balance_solver_name()
   end function get_model_name
+
+  pure function calc_effective_strain_rate_squared( &
+    du_dx, du_dy, du_dz, &
+    dv_dx, dv_dy, dv_dz, &
+    dw_dx, dw_dy, &
+    epsilon_sq_0) result( epsilon_sq)
+
+    ! In/output variables:
+    real(dp), intent(in) :: du_dx, du_dy, du_dz
+    real(dp), intent(in) :: dv_dx, dv_dy, dv_dz
+    real(dp), intent(in) :: dw_dx, dw_dy
+    real(dp), intent(in) :: epsilon_sq_0
+    real(dp)             :: epsilon_sq
+
+    ! Local variables:
+    real(dp) :: dw_dz
+
+    ! Incompressibility
+    dw_dz = -(du_dx + dv_dy)
+
+    epsilon_sq = epsilon_sq_0 + 0.5_dp * ( &
+      du_dx**2 + dv_dy**2 + dw_dz**2 + &
+      0.5_dp * (du_dy + dv_dx)**2 + &
+      0.5_dp * (du_dz + dw_dx)**2 + &
+      0.5_dp * (dv_dz + dw_dy)**2)
+
+  end function calc_effective_strain_rate_squared
 
 end module momentum_balance_solver_basic

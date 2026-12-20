@@ -18,6 +18,7 @@ module momentum_balance_solver_basic
   use sliding_laws_basic, only: atype_sliding_law
   use sliding_laws_main, only: create_sliding_law
   use flow_laws_basic, only: atype_flow_law
+  use constitutive_equation, only: calc_ice_rheology_Glen
 
   implicit none
 
@@ -242,6 +243,7 @@ contains
 
     ! Run stuff that is common to all basic momentum balance solvers
     call self%sliding_law%run_model()
+    call calc_ice_rheology_Glen( self%mesh, ice, geom)
 
     ! Run stuff that is specific to each individual basic momentum balance solver
     call self%run_momentum_balance_solver( ice, geom, flow_law, bed_roughness, &

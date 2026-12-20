@@ -288,8 +288,6 @@ contains
     self%du_dz_3D_a( self%mesh%vi1:self%mesh%vi2,:) = d_loc_3D_a
     call read_field_from_mesh_file_dp_3D  ( filename, 'dv_dz_3D_a', d_loc_3D_a, time_to_read = timeframe)
     self%dv_dz_3D_a( self%mesh%vi1:self%mesh%vi2,:) = d_loc_3D_a
-    call read_field_from_mesh_file_dp_3D  ( filename, 'epsilon_sq_3D_a', d_loc_3D_a, time_to_read = timeframe)
-    self%epsilon_sq_3D_a( self%mesh%vi1:self%mesh%vi2,:) = d_loc_3D_a
     call read_field_from_mesh_file_dp_3D  ( filename, 'eta_3D_a', d_loc_3D_a, time_to_read = timeframe)
     self%eta_3D_a( self%mesh%vi1:self%mesh%vi2,:) = d_loc_3D_a
     call read_field_from_mesh_file_dp_3D_b( filename, 'eta_3D_b', d_loc_3D_b, time_to_read = timeframe)

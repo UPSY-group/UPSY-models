@@ -52,7 +52,6 @@ module momentum_balance_solver_SSA
 
       procedure, public :: initialise_SSA_velocities_from_file
       procedure, public :: calc_vertically_averaged_flow_parameter
-      procedure, public :: calc_vertically_averaged_effective_strain_rate_squared
       procedure, public :: calc_effective_viscosity
       procedure, public :: calc_applied_basal_friction_coefficient
 
@@ -443,35 +442,6 @@ contains
 
   ! == Calculate several intermediate terms in the SSA
 
-  subroutine calc_vertically_averaged_effective_strain_rate_squared( self, epsilon_sq_0)
-
-    ! In/output variables:
-    class(type_momentum_balance_solver_SSA), intent(inout) :: self
-    real(dp),                                intent(in   ) :: epsilon_sq_0
-
-    ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_vertically_averaged_effective_strain_rate_squared'
-    integer                     :: vi
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    do vi = self%mesh%vi1, self%mesh%vi2
-
-      self%epsilon_sq_vav_a( vi) = &
-        self%du_dx_a( vi)**2 + &
-        self%dv_dy_a( vi)**2 + &
-        self%du_dx_a( vi) * self%dv_dy_a( vi) + &
-        0.25_dp * (self%du_dy_a( vi) + self%dv_dx_a( vi))**2 + &
-        epsilon_sq_0
-
-    end do
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_vertically_averaged_effective_strain_rate_squared
-
   subroutine calc_vertically_averaged_flow_parameter( self, ice)
     !< Calculate the vertical average of Glen's flow parameter A
 
@@ -519,7 +489,14 @@ contains
       ! Calculate the effective viscosity eta according to Glen's flow law
 
       call self%calc_vertically_averaged_flow_parameter( ice)
-      call self%calc_vertically_averaged_effective_strain_rate_squared( epsilon_sq_0)
+
+      do vi = self%mesh%vi1, self%mesh%vi2
+        self%epsilon_sq_vav_a( vi) = self%calc_effective_strain_rate_squared( &
+          self%du_dx_a( vi), self%du_dy_a( vi), 0._dp, &
+          self%dv_dx_a( vi), self%dv_dy_a( vi), 0._dp, &
+          0._dp, 0._dp, epsilon_sq_0)
+      end do
+
       call calc_effective_viscosity_Glen_vav_a( self%mesh, &
         self%A_flow_vav_a, self%epsilon_sq_vav_a, epsilon_sq_0, self%eta_vav_a)
 

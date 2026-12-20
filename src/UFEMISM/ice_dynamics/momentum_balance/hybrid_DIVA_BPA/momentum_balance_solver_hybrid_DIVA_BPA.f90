@@ -32,6 +32,7 @@ module momentum_balance_solver_hybrid_DIVA_BPA
   use momentum_balance_solver_basic, only: atype_momentum_balance_solver
   use momentum_balance_solver_DIVA, only: type_momentum_balance_solver_DIVA
   use momentum_balance_solver_BPA, only: type_momentum_balance_solver_BPA
+  use flow_laws_basic, only: atype_flow_law
 
   implicit none
 
@@ -202,7 +203,7 @@ contains
 
   end subroutine momentum_balance_solver_hybrid_DIVA_BPA_initialise
 
-  subroutine momentum_balance_solver_hybrid_DIVA_BPA_run( self, ice, geom, bed_roughness, &
+  subroutine momentum_balance_solver_hybrid_DIVA_BPA_run( self, ice, geom, flow_law, bed_roughness, &
     BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, BC_prescr_mask_bk, BC_prescr_u_bk, BC_prescr_v_bk)
     !< Calculate ice velocities by solving the hybrid DIVA/BPA
 
@@ -210,6 +211,7 @@ contains
     class(type_momentum_balance_solver_hybrid_DIVA_BPA), intent(inout) :: self
     class(atype_ice_model_data),                         intent(inout) :: ice
     class(atype_ice_geometry_model_data),                intent(in   ) :: geom
+    class(atype_flow_law),                               intent(in   ) :: flow_law
     type(type_bed_roughness_model),                      intent(in   ) :: bed_roughness
     integer,  dimension(:  ), optional,                  intent(in   ) :: BC_prescr_mask_b      ! Mask of triangles where velocity is prescribed
     real(dp), dimension(:  ), optional,                  intent(in   ) :: BC_prescr_u_b         ! Prescribed velocities in the x-direction
@@ -321,7 +323,7 @@ contains
       ! =======================================
 
       ! Calculate the strain rates for the current velocity solution
-      call self%BPA%calc_strain_rates()
+      call self%BPA%calc_strain_rates( Glens_flow_law_epsilon_sq_0_applied)
 
       ! Calculate the effective viscosity for the current velocity solution
       call self%BPA%calc_effective_viscosity( ice, geom, Glens_flow_law_epsilon_sq_0_applied)

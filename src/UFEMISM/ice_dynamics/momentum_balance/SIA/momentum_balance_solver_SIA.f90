@@ -12,7 +12,6 @@ module momentum_balance_solver_SIA
   use ice_velocity_model_basic, only: atype_ice_velocity_model
   use parameters, only: grav, ice_density, NaN
   use reallocate_mod, only: reallocate_bounds
-  use constitutive_equation, only: calc_ice_rheology_Glen
   use mesh_disc_apply_operators, only: ddx_a_b_2D, ddy_a_b_2D, map_a_b_2D, map_a_b_3D, ddx_a_a_2D, ddy_a_a_2D
   use mesh_zeta, only: integrate_from_zeta_is_one_to_zeta_is_zetap
   use momentum_balance_solver_basic, only: atype_momentum_balance_solver
@@ -20,6 +19,7 @@ module momentum_balance_solver_SIA
   use Arakawa_grid_mod, only: Arakawa_grid
   use fields_dimensions, only: third_dimension
   use bed_roughness_model_types, only: type_bed_roughness_model
+  use flow_laws_basic, only: atype_flow_law
 
   implicit none
 
@@ -148,13 +148,14 @@ contains
 
   end subroutine momentum_balance_solver_SIA_initialise
 
-  subroutine momentum_balance_solver_SIA_run( self, ice, geom, bed_roughness, &
+  subroutine momentum_balance_solver_SIA_run( self, ice, geom, flow_law, bed_roughness, &
     BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, BC_prescr_mask_bk, BC_prescr_u_bk, BC_prescr_v_bk)
 
     ! In/output variables:
     class(type_momentum_balance_solver_SIA), intent(inout) :: self
     class(atype_ice_model_data),             intent(inout) :: ice
     class(atype_ice_geometry_model_data),    intent(in   ) :: geom
+    class(atype_flow_law),                   intent(in   ) :: flow_law
     type(type_bed_roughness_model),          intent(in   ) :: bed_roughness
     integer,  dimension(:  ), optional,      intent(in   ) :: BC_prescr_mask_b      ! Mask of triangles where velocity is prescribed
     real(dp), dimension(:  ), optional,      intent(in   ) :: BC_prescr_u_b         ! Prescribed velocities in the x-direction
@@ -192,9 +193,6 @@ contains
     allocate( dHs_dx_b( self%mesh%ti1:self%mesh%ti2                ))
     allocate( dHs_dy_b( self%mesh%ti1:self%mesh%ti2                ))
     allocate( A_flow_b( self%mesh%ti1:self%mesh%ti2, 1:self%mesh%nz))
-
-    ! Calculate flow factors
-    call calc_ice_rheology_Glen( self%mesh, ice, geom)
 
     ! Calculate ice thickness, surface elevation, surface slopes, and ice flow factor on the b-grid
     call map_a_b_2D( self%mesh, geom%Hi   , Hi_b    )

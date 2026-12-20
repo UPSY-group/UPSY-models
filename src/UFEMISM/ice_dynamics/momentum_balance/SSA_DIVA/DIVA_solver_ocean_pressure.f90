@@ -19,7 +19,7 @@
 !   use mesh_disc_apply_operators, only: map_a_b_2D, map_a_b_3D, ddx_a_b_2D, ddy_a_b_2D, &
 !     map_b_a_2D, map_b_a_3D, ddx_b_a_2D, ddy_b_a_2D
 !   use mesh_zeta, only: integrate_from_zeta_is_one_to_zeta_is_zetap, vertical_average
-!   use constitutive_equation, only: calc_ice_rheology_Glen, calc_effective_viscosity_Glen_3D_uv_only
+!   use constitutive_equation, only: calc_effective_viscosity_Glen_3D_uv_only
 !   use mpi_distributed_memory, only: gather_to_all
 !   use reallocate_mod, only: reallocate_bounds, reallocate_clean
 !   use solve_linearised_SSA_DIVA_ocean_pressure, only: solve_SSA_DIVA_linearised_ocean_pressure
@@ -842,9 +842,6 @@
 !     ! Calculate the effective viscosity eta
 !     if (C%choice_flow_law == 'Glen') then
 !       ! Calculate the effective viscosity eta according to Glen's flow law
-
-!       ! Calculate flow factors
-!       call calc_ice_rheology_Glen( mesh, ice, geom)
 
 !       call map_mesh_vertices_to_graph( mesh, ice%A_flow, DIVA%graphs%graph_a, DIVA%A_flow_3D_a)
 

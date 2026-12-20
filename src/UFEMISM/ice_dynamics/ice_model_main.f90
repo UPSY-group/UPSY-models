@@ -5,6 +5,7 @@ module ice_model_main
   use ice_velocity_model_basic, only: atype_ice_velocity_model
   use momentum_balance_solver_basic, only: atype_momentum_balance_solver
   use ISMIP7_fracture, only: type_ISMIP7_fracture_model
+  use flow_laws_basic, only: atype_flow_law
 
   implicit none
 
@@ -18,6 +19,7 @@ module ice_model_main
       class(atype_ice_velocity_model),      allocatable :: vel                       !< Ice-sheet velocity
       class(atype_momentum_balance_solver), allocatable :: momentum_balance_solver   !< The momentum balance solver
       class(type_ISMIP7_fracture_model),    allocatable :: ISMIP7_fracture           !< The ISMIP7 mask-based hydrofracture model
+      class(atype_flow_law),                allocatable :: flow_law                  !< The flow law
 
     contains
 

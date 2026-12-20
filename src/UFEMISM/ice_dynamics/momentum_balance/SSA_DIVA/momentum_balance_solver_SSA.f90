@@ -16,12 +16,13 @@ module momentum_balance_solver_SSA
   use ice_velocity_model_basic, only: atype_ice_velocity_model
   use netcdf_io_main
   use mesh_disc_apply_operators, only: ddx_a_b_2D, ddy_a_b_2D, map_a_b_2D, ddx_b_a_2D, ddy_b_a_2D, map_b_a_2D
-  use constitutive_equation, only: calc_ice_rheology_Glen, calc_effective_viscosity_Glen_2D
+  use constitutive_equation, only: calc_effective_viscosity_Glen_vav_a
   use mesh_zeta, only: vertical_average
   use mpi_distributed_memory, only: gather_to_all
   use reallocate_mod, only: reallocate_bounds, reallocate_clean
   use bed_roughness_model_types, only: type_bed_roughness_model
   use momentum_balance_solver_SSADIVA, only: atype_momentum_balance_solver_SSADIVA
+  use flow_laws_basic, only: atype_flow_law
 
   implicit none
 
@@ -32,7 +33,8 @@ module momentum_balance_solver_SSA
   type, extends(atype_momentum_balance_solver_SSADIVA) :: type_momentum_balance_solver_SSA
 
       ! Intermediate data fields
-      real(dp), dimension(:), allocatable :: A_flow_vav_a                ! [Pa^-3 y^-1] Vertically averaged Glen's flow law parameter
+      real(dp), dimension(:), allocatable :: A_flow_vav_a                ! [Pa^-n y^-1] Vertically averaged Glen's flow law parameter
+      real(dp), dimension(:), allocatable :: epsilon_sq_vav_a            ! [y^-1]       Vertically averaged effective strain rate
 
     contains
 
@@ -50,6 +52,7 @@ module momentum_balance_solver_SSA
 
       procedure, public :: initialise_SSA_velocities_from_file
       procedure, public :: calc_vertically_averaged_flow_parameter
+      procedure, public :: calc_vertically_averaged_effective_strain_rate_squared
       procedure, public :: calc_effective_viscosity
       procedure, public :: calc_applied_basal_friction_coefficient
 
@@ -76,7 +79,8 @@ contains
     ! Allocate variables that are specific to the SSA solver
 
     ! Intermediate data fields
-    allocate( self%A_flow_vav_a( self%mesh%vi1:self%mesh%vi2), source = 0._dp)
+    allocate( self%A_flow_vav_a    ( self%mesh%vi1:self%mesh%vi2), source = 0._dp)
+    allocate( self%epsilon_sq_vav_a( self%mesh%vi1:self%mesh%vi2), source = 0._dp)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -101,6 +105,7 @@ contains
 
     ! Intermediate data fields
     deallocate( self%A_flow_vav_a)
+    deallocate( self%epsilon_sq_vav_a)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -207,7 +212,7 @@ contains
 
   end subroutine initialise_SSA_velocities_from_file
 
-  subroutine momentum_balance_solver_SSA_run( self, ice, geom, bed_roughness, &
+  subroutine momentum_balance_solver_SSA_run( self, ice, geom, flow_law, bed_roughness, &
     BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, BC_prescr_mask_bk, BC_prescr_u_bk, BC_prescr_v_bk)
     !< Calculate ice velocities by solving the Shallow Shelf Approximation
 
@@ -215,6 +220,7 @@ contains
     class(type_momentum_balance_solver_SSA), intent(inout) :: self
     class(atype_ice_model_data),             intent(inout) :: ice
     class(atype_ice_geometry_model_data),    intent(in   ) :: geom
+    class(atype_flow_law),                   intent(in   ) :: flow_law
     type(type_bed_roughness_model),          intent(in   ) :: bed_roughness
     integer,  dimension(:  ), optional,      intent(in   ) :: BC_prescr_mask_b      ! Mask of triangles where velocity is prescribed
     real(dp), dimension(:  ), optional,      intent(in   ) :: BC_prescr_u_b         ! Prescribed velocities in the x-direction
@@ -421,7 +427,8 @@ contains
 
     ! Remap variables that are specific to the SSA solver
 
-    call reallocate_bounds( self%A_flow_vav_a, mesh_new%vi1, mesh_new%vi2)
+    call reallocate_bounds( self%A_flow_vav_a    , mesh_new%vi1, mesh_new%vi2)
+    call reallocate_bounds( self%epsilon_sq_vav_a, mesh_new%vi1, mesh_new%vi2)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -435,6 +442,35 @@ contains
   end function get_momentum_balance_solver_name
 
   ! == Calculate several intermediate terms in the SSA
+
+  subroutine calc_vertically_averaged_effective_strain_rate_squared( self, epsilon_sq_0)
+
+    ! In/output variables:
+    class(type_momentum_balance_solver_SSA), intent(inout) :: self
+    real(dp),                                intent(in   ) :: epsilon_sq_0
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'calc_vertically_averaged_effective_strain_rate_squared'
+    integer                     :: vi
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    do vi = self%mesh%vi1, self%mesh%vi2
+
+      self%epsilon_sq_vav_a( vi) = &
+        self%du_dx_a( vi)**2 + &
+        self%dv_dy_a( vi)**2 + &
+        self%du_dx_a( vi) * self%dv_dy_a( vi) + &
+        0.25_dp * (self%du_dy_a( vi) + self%dv_dx_a( vi))**2 + &
+        epsilon_sq_0
+
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_vertically_averaged_effective_strain_rate_squared
 
   subroutine calc_vertically_averaged_flow_parameter( self, ice)
     !< Calculate the vertical average of Glen's flow parameter A
@@ -462,51 +498,37 @@ contains
 
   end subroutine calc_vertically_averaged_flow_parameter
 
-  subroutine calc_effective_viscosity( self, ice, geom, Glens_flow_law_epsilon_sq_0_applied)
+  subroutine calc_effective_viscosity( self, ice, geom, epsilon_sq_0)
     !< Calculate the effective viscosity eta, the product term N = eta*H, and the gradients of N
 
     ! In/output variables:
     class(type_momentum_balance_solver_SSA), intent(inout) :: self
     class(atype_ice_model_data),             intent(inout) :: ice
     class(atype_ice_geometry_model_data),    intent(in   ) :: geom
-    real(dp),                                intent(in   ) :: Glens_flow_law_epsilon_sq_0_applied
+    real(dp),                                intent(in   ) :: epsilon_sq_0
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'calc_effective_viscosity'
-    real(dp)                    :: A_min, eta_max
     integer                     :: vi
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Calculate maximum allowed effective viscosity, for stability
-    A_min = 1E-18_dp
-    eta_max = 0.5_dp * A_min**(-1._dp / C%Glens_flow_law_exponent) * &
-      (Glens_flow_law_epsilon_sq_0_applied)**((1._dp - C%Glens_flow_law_exponent)/(2._dp*C%Glens_flow_law_exponent))
-
     ! Calculate the effective viscosity eta
     if (C%choice_flow_law == 'Glen') then
       ! Calculate the effective viscosity eta according to Glen's flow law
 
-      ! Calculate flow factors
-      call calc_ice_rheology_Glen( self%mesh, ice, geom)
       call self%calc_vertically_averaged_flow_parameter( ice)
-
-      ! Calculate effective viscosity
-      do vi = self%mesh%vi1, self%mesh%vi2
-        self%eta_vav_a( vi) = calc_effective_viscosity_Glen_2D( Glens_flow_law_epsilon_sq_0_applied, &
-          self%du_dx_a( vi), self%du_dy_a( vi), self%dv_dx_a( vi), self%dv_dy_a( vi), self%A_flow_vav_a( vi))
-      end do
+      call self%calc_vertically_averaged_effective_strain_rate_squared( epsilon_sq_0)
+      call calc_effective_viscosity_Glen_vav_a( self%mesh, &
+        self%A_flow_vav_a, self%epsilon_sq_vav_a, epsilon_sq_0, self%eta_vav_a)
 
     else
       call crash('unknown choice_flow_law "' // trim( C%choice_flow_law) // '"!')
     end if
 
+    ! Calculate the product term N = eta * H on the a-grid
     do vi = self%mesh%vi1, self%mesh%vi2
-      ! Safety
-      self%eta_vav_a( vi) = min( max( self%eta_vav_a( vi), C%visc_eff_min), eta_max)
-
-      ! Calculate the product term N = eta * H on the a-grid
       self%N_a( vi) = self%eta_vav_a( vi) * max( 0.1_dp, geom%Hi( vi))
     end do
 

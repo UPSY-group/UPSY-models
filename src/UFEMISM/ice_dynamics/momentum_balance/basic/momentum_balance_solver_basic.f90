@@ -17,6 +17,8 @@ module momentum_balance_solver_basic
   use bed_roughness_model_types, only: type_bed_roughness_model
   use sliding_laws_basic, only: atype_sliding_law
   use sliding_laws_main, only: create_sliding_law
+  use flow_laws_basic, only: atype_flow_law
+  use constitutive_equation, only: calc_ice_rheology_Glen
 
   implicit none
 
@@ -73,13 +75,14 @@ module momentum_balance_solver_basic
       class(atype_momentum_balance_solver), intent(inout) :: self
     end subroutine momentum_balance_solver_initialise_ifc
 
-    subroutine momentum_balance_solver_run_ifc( self, ice, geom, bed_roughness, &
+    subroutine momentum_balance_solver_run_ifc( self, ice, geom, flow_law, bed_roughness, &
       BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, BC_prescr_mask_bk, BC_prescr_u_bk, BC_prescr_v_bk)
       import atype_momentum_balance_solver, atype_ice_model_data, atype_ice_geometry_model_data, &
-        type_bed_roughness_model, dp
+        type_bed_roughness_model, dp, atype_flow_law
       class(atype_momentum_balance_solver), intent(inout) :: self
       class(atype_ice_model_data),          intent(inout) :: ice
       class(atype_ice_geometry_model_data), intent(in   ) :: geom
+      class(atype_flow_law),                intent(in   ) :: flow_law
       type(type_bed_roughness_model),       intent(in   ) :: bed_roughness
       integer,  dimension(:  ), optional,   intent(in   ) :: BC_prescr_mask_b      ! Mask of triangles where velocity is prescribed
       real(dp), dimension(:  ), optional,   intent(in   ) :: BC_prescr_u_b         ! Prescribed velocities in the x-direction
@@ -211,13 +214,14 @@ contains
 
   end subroutine momentum_balance_solver_initialise
 
-  recursive subroutine momentum_balance_solver_run( self, ice, geom, bed_roughness, vel, BMB, &
+  recursive subroutine momentum_balance_solver_run( self, ice, geom, flow_law, bed_roughness, vel, BMB, &
     BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, BC_prescr_mask_bk, BC_prescr_u_bk, BC_prescr_v_bk)
 
     ! In/output variables:
     class(atype_momentum_balance_solver),             intent(inout) :: self
     class(atype_ice_model_data),                      intent(inout) :: ice
     class(atype_ice_geometry_model_data),             intent(in   ) :: geom
+    class(atype_flow_law),                            intent(in   ) :: flow_law
     type(type_bed_roughness_model),                   intent(in   ) :: bed_roughness
     class(atype_ice_velocity_model),                  intent(inout) :: vel
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: BMB
@@ -239,9 +243,10 @@ contains
 
     ! Run stuff that is common to all basic momentum balance solvers
     call self%sliding_law%run_model()
+    call calc_ice_rheology_Glen( self%mesh, ice, geom)
 
     ! Run stuff that is specific to each individual basic momentum balance solver
-    call self%run_momentum_balance_solver( ice, geom, bed_roughness, &
+    call self%run_momentum_balance_solver( ice, geom, flow_law, bed_roughness, &
       BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, BC_prescr_mask_bk, BC_prescr_u_bk, BC_prescr_v_bk)
 
     ! Update the velocity model

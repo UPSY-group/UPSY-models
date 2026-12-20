@@ -9,13 +9,13 @@ module momentum_balance_solver_SIASSA
   use ice_velocity_model_basic, only: atype_ice_velocity_model
   use parameters, only: grav, ice_density, NaN
   use reallocate_mod, only: reallocate_bounds
-  use constitutive_equation, only: calc_ice_rheology_Glen
   use mesh_disc_apply_operators, only: ddx_a_b_2D, ddy_a_b_2D, map_a_b_2D, map_a_b_3D, ddx_a_a_2D, ddy_a_a_2D
   use mesh_zeta, only: integrate_from_zeta_is_one_to_zeta_is_zetap
   use momentum_balance_solver_basic, only: atype_momentum_balance_solver
   use momentum_balance_solver_SIA, only: type_momentum_balance_solver_SIA
   use momentum_balance_solver_SSA, only: type_momentum_balance_solver_SSA
   use bed_roughness_model_types, only: type_bed_roughness_model
+  use flow_laws_basic, only: atype_flow_law
 
   implicit none
 
@@ -105,13 +105,14 @@ contains
 
   end subroutine momentum_balance_solver_SIASSA_initialise
 
-  subroutine momentum_balance_solver_SIASSA_run( self, ice, geom, bed_roughness, &
+  subroutine momentum_balance_solver_SIASSA_run( self, ice, geom, flow_law, bed_roughness, &
     BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, BC_prescr_mask_bk, BC_prescr_u_bk, BC_prescr_v_bk)
 
     ! In/output variables:
     class(type_momentum_balance_solver_SIASSA), intent(inout) :: self
     class(atype_ice_model_data),                intent(inout) :: ice
     class(atype_ice_geometry_model_data),       intent(in   ) :: geom
+    class(atype_flow_law),                      intent(in   ) :: flow_law
     type(type_bed_roughness_model),             intent(in   ) :: bed_roughness
     integer,  dimension(:  ), optional,         intent(in   ) :: BC_prescr_mask_b      ! Mask of triangles where velocity is prescribed
     real(dp), dimension(:  ), optional,         intent(in   ) :: BC_prescr_u_b         ! Prescribed velocities in the x-direction
@@ -127,9 +128,9 @@ contains
     call init_routine( routine_name)
 
     ! Run all the stuff that is specific to the SIA/SSA momentum balance solver
-    call self%SIA%run_momentum_balance_solver( ice, geom, bed_roughness, &
+    call self%SIA%run_momentum_balance_solver( ice, geom, flow_law, bed_roughness, &
       BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, BC_prescr_mask_bk, BC_prescr_u_bk, BC_prescr_v_bk)
-    call self%SSA%run_momentum_balance_solver( ice, geom, bed_roughness, &
+    call self%SSA%run_momentum_balance_solver( ice, geom, flow_law, bed_roughness, &
       BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, BC_prescr_mask_bk, BC_prescr_u_bk, BC_prescr_v_bk)
 
     self%n_visc_its = self%SSA%n_visc_its

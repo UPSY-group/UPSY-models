@@ -24,7 +24,8 @@ module momentum_balance_solver_BPA
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use netcdf_io_main
   use mpi_distributed_memory, only: gather_to_all
-  use constitutive_equation, only: calc_effective_viscosity_Glen_3D_uv_only, calc_ice_rheology_Glen
+  use constitutive_equation, only: calc_effective_viscosity_Glen_ak, &
+    calc_effective_viscosity_Glen_bks
   use zeta_gradients, only: calc_zeta_gradients
   use reallocate_mod, only: reallocate_bounds, reallocate_clean
   use bed_roughness_model_types, only: type_bed_roughness_model
@@ -32,6 +33,7 @@ module momentum_balance_solver_BPA
   use ISMIP_HOM_boundary_conditions, only: u_BC_ISMIP_HOM_3D
   use parallel_array_info_type, only: type_par_arr_info
   use checksum_mod, only: checksum
+  use flow_laws_basic, only: atype_flow_law
 
   implicit none
 
@@ -58,6 +60,8 @@ module momentum_balance_solver_BPA
       real(dp), dimension(:,:), allocatable :: dv_dx_bks
       real(dp), dimension(:,:), allocatable :: dv_dy_bks
       real(dp), dimension(:,:), allocatable :: dv_dz_bks
+      real(dp), dimension(:,:), allocatable :: epsilon_sq_ak               ! Effective strain rate
+      real(dp), dimension(:,:), allocatable :: epsilon_sq_bks
       real(dp), dimension(:,:), allocatable :: eta_ak                      ! Effective viscosity
       real(dp), dimension(:,:), allocatable :: eta_bks
       real(dp), dimension(:,:), allocatable :: eta_bk
@@ -224,6 +228,8 @@ contains
     allocate( self%dv_dx_bks(                    self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz-1), source = 0._dp)
     allocate( self%dv_dy_bks(                    self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz-1), source = 0._dp)
     allocate( self%dv_dz_bks(                    self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz-1), source = 0._dp)
+    allocate( self%epsilon_sq_ak(                self%mesh%vi1:self%mesh%vi2,1:self%mesh%nz  ), source = 0._dp)
+    allocate( self%epsilon_sq_bks(               self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz-1), source = 0._dp)
     allocate( self%eta_ak(                       self%mesh%vi1:self%mesh%vi2,1:self%mesh%nz  ), source = 0._dp)
     allocate( self%eta_bks(                      self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz-1), source = 0._dp)
     allocate( self%eta_bk(                       self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz  ), source = 0._dp)
@@ -273,6 +279,8 @@ contains
     deallocate( self%dv_dx_bks)
     deallocate( self%dv_dy_bks)
     deallocate( self%dv_dz_bks)
+    deallocate( self%epsilon_sq_ak)
+    deallocate( self%epsilon_sq_bks)
     deallocate( self%eta_ak)
     deallocate( self%eta_bks)
     deallocate( self%eta_bk)
@@ -394,7 +402,7 @@ contains
 
   end subroutine initialise_BPA_velocities_from_file
 
-  subroutine momentum_balance_solver_BPA_run( self, ice, geom, bed_roughness, &
+  subroutine momentum_balance_solver_BPA_run( self, ice, geom, flow_law, bed_roughness, &
     BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, BC_prescr_mask_bk, BC_prescr_u_bk, BC_prescr_v_bk)
     !< Calculate ice velocities by solving the Blatter-Pattyn Approximation
 
@@ -402,6 +410,7 @@ contains
     class(type_momentum_balance_solver_BPA), intent(inout) :: self
     class(atype_ice_model_data),             intent(inout) :: ice
     class(atype_ice_geometry_model_data),    intent(in   ) :: geom
+    class(atype_flow_law),                   intent(in   ) :: flow_law
     type(type_bed_roughness_model),          intent(in   ) :: bed_roughness
     integer,  dimension(:  ), optional,      intent(in   ) :: BC_prescr_mask_b      ! Mask of triangles where velocity is prescribed
     real(dp), dimension(:  ), optional,      intent(in   ) :: BC_prescr_u_b         ! Prescribed velocities in the x-direction
@@ -486,7 +495,7 @@ contains
       viscosity_iteration_i = viscosity_iteration_i + 1
 
       ! Calculate the strain rates for the current velocity solution
-      call self%calc_strain_rates()
+      call self%calc_strain_rates( Glens_flow_law_epsilon_sq_0_applied)
 
       ! Calculate the effective viscosity for the current velocity solution
       call self%calc_effective_viscosity( ice, geom, Glens_flow_law_epsilon_sq_0_applied)
@@ -654,6 +663,8 @@ contains
     call reallocate_bounds( self%dv_dx_bks                   , mesh_new%ti1 , mesh_new%ti2, mesh_new%nz-1)       ! [yr^-1] 2-D horizontal strain rates
     call reallocate_bounds( self%dv_dy_bks                   , mesh_new%ti1 , mesh_new%ti2, mesh_new%nz-1)
     call reallocate_bounds( self%dv_dz_bks                   , mesh_new%ti1 , mesh_new%ti2, mesh_new%nz-1)
+    call reallocate_bounds( self%epsilon_sq_ak               , mesh_new%vi1 , mesh_new%vi2, mesh_new%nz  )       ! Effective viscosity
+    call reallocate_bounds( self%epsilon_sq_bks              , mesh_new%ti1 , mesh_new%ti2, mesh_new%nz-1)
     call reallocate_bounds( self%eta_ak                      , mesh_new%vi1 , mesh_new%vi2, mesh_new%nz  )       ! Effective viscosity
     call reallocate_bounds( self%eta_bks                     , mesh_new%ti1 , mesh_new%ti2, mesh_new%nz-1)
     call reallocate_bounds( self%eta_bk                      , mesh_new%ti1 , mesh_new%ti2, mesh_new%nz  )
@@ -713,7 +724,7 @@ contains
 
   end subroutine calc_driving_stress
 
-  subroutine calc_strain_rates( self)
+  subroutine calc_strain_rates( self, epsilon_sq_0)
     !< Calculate the strain rates
 
     ! The velocities u and v are defined on the bk-grid (triangles, regular vertical)
@@ -728,9 +739,11 @@ contains
 
     ! In/output variables:
     class(type_momentum_balance_solver_BPA), intent(inout) :: self
+    real(dp),                                intent(in   ) :: epsilon_sq_0
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'calc_strain_rates'
+    integer                     :: vi,k,ti,ks
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -755,16 +768,46 @@ contains
     call map_bks_ak( self%mesh, self%mesh%M_map_bks_ak, self%du_dz_bks, self%du_dz_ak)
     call map_bks_ak( self%mesh, self%mesh%M_map_bks_ak, self%dv_dz_bks, self%dv_dz_ak)
 
+    ! Calculate effective strain rates on both grids
+    do vi = self%mesh%vi1, self%mesh%vi2
+    do k  = 1, self%mesh%nz
+
+      self%epsilon_sq_ak( vi,k) = &
+        self%du_dx_ak( vi,k)**2 + &
+        self%dv_dy_ak( vi,k)**2 + &
+        self%du_dx_ak( vi,k) * self%dv_dy_ak( vi,k) + &
+        0.25_dp * (self%du_dy_ak( vi,k) + self%dv_dx_ak( vi,k))**2 + &
+        0.25_dp * (self%du_dz_ak( vi,k)**2 + self%dv_dz_ak( vi,k)**2) + &
+        epsilon_sq_0
+
+    end do
+    end do
+
+    do ti = self%mesh%ti1, self%mesh%ti2
+    do ks = 1, self%mesh%nz-1
+
+      self%epsilon_sq_bks( ti,ks) = &
+        self%du_dx_bks( ti,ks)**2 + &
+        self%dv_dy_bks( ti,ks)**2 + &
+        self%du_dx_bks( ti,ks) * self%dv_dy_bks( ti,ks) + &
+        0.25_dp * (self%du_dy_bks( ti,ks) + self%dv_dx_bks( ti,ks))**2 + &
+        0.25_dp * (self%du_dz_bks( ti,ks)**2 + self%dv_dz_bks( ti,ks)**2) + &
+        epsilon_sq_0
+
+    end do
+    end do
+
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine calc_strain_rates
 
-  subroutine calc_effective_viscosity( self, ice, geom, Glens_flow_law_epsilon_sq_0_applied)
-    !< Calculate the effective viscosity eta, the product term N = eta*H, and the gradients of N
+  subroutine calc_effective_viscosity( self, ice, geom, epsilon_sq_0)
+    !< Calculate the effective viscosity eta
 
-    ! The effective viscosity eta is calculated separately on both the ak-grid (vertices, regular vertical)
-    ! and on the bks-grid (triangles, staggered vertical), using the strain rates calculated in calc_strain_rates.
+    ! Eta is calculated separately on both the ak-grid (vertices, regular vertical)
+    ! and on the bks-grid (triangles, staggered vertical), using the effective strain rates
+    ! calculated in calc_strain_rates.
     !
     ! eta_bk, deta_dx_bk, and deta_dy_bk are calculated from eta_ak
 
@@ -772,25 +815,18 @@ contains
     class(type_momentum_balance_solver_BPA), intent(inout) :: self
     class(atype_ice_model_data),             intent(inout) :: ice
     class(atype_ice_geometry_model_data),    intent(in   ) :: geom
-    real(dp),                                intent(in   ) :: Glens_flow_law_epsilon_sq_0_applied
+    real(dp),                                intent(in   ) :: epsilon_sq_0
 
     ! Local variables:
     character(len=*), parameter           :: routine_name = 'calc_effective_viscosity'
-    real(dp), dimension(:,:), allocatable ::  A_flow_bks
+    real(dp), dimension(:,:), allocatable :: A_flow_bks
     integer                               :: vi,ti,k,ks
-    real(dp)                              :: A_min, eta_max
     real(dp), dimension(:,:), allocatable :: eta_bk_from_ak, eta_bk_from_bks
     real(dp)                              :: uabs_base, uabs_surf, R_shear
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Calculate maximum allowed effective viscosity, for stability
-    A_min = 1E-18_dp
-    eta_max = 0.5_dp * A_min**(-1._dp / C%Glens_flow_law_exponent) * &
-      (Glens_flow_law_epsilon_sq_0_applied)**((1._dp - C%Glens_flow_law_exponent)/(2._dp*C%Glens_flow_law_exponent))
-
-    ! allocate memory
     allocate( A_flow_bks( self%mesh%ti1:self%mesh%ti2, 1:self%mesh%nz-1))
 
     ! == Calculate effective viscosity on the ak-grid
@@ -802,22 +838,11 @@ contains
     case ('Glen')
       ! Calculate the effective viscosity eta according to Glen's flow law
 
-      ! Calculate flow factors
-      call calc_ice_rheology_Glen( self%mesh, ice, geom)
-
       ! Calculate effective viscosity
-      do vi = self%mesh%vi1, self%mesh%vi2
-      do k  = 1, self%mesh%nz
-        self%eta_ak( vi,k) = calc_effective_viscosity_Glen_3D_uv_only( Glens_flow_law_epsilon_sq_0_applied, &
-          self%du_dx_ak( vi,k), self%du_dy_ak( vi,k), self%du_dz_ak( vi,k), &
-          self%dv_dx_ak( vi,k), self%dv_dy_ak( vi,k), self%dv_dz_ak( vi,k), ice%A_flow( vi,k))
-      end do
-      end do
+      call calc_effective_viscosity_Glen_ak( self%mesh, ice%A_flow, &
+        self%epsilon_sq_ak, epsilon_sq_0, self%eta_ak)
 
     end select
-
-    ! Safety
-    self%eta_ak = min( max( self%eta_ak, C%visc_eff_min), eta_max)
 
     ! == Calculate effective viscosity on the bks-grid
 
@@ -832,18 +857,10 @@ contains
       call map_ak_bks( self%mesh, self%mesh%M_map_ak_bks, ice%A_flow, A_flow_bks)
 
       ! Calculate effective viscosity
-      do ti = self%mesh%ti1, self%mesh%ti2
-      do ks  = 1, self%mesh%nz-1
-        self%eta_bks( ti,ks) = calc_effective_viscosity_Glen_3D_uv_only( C%Glens_flow_law_epsilon_sq_0, &
-          self%du_dx_bks( ti,ks), self%du_dy_bks( ti,ks), self%du_dz_bks( ti,ks), &
-          self%dv_dx_bks( ti,ks), self%dv_dy_bks( ti,ks), self%dv_dz_bks( ti,ks), A_flow_bks( ti,ks))
-      end do
-      end do
+      call calc_effective_viscosity_Glen_bks( self%mesh, A_flow_bks, &
+        self%epsilon_sq_bks, epsilon_sq_0, self%eta_bks)
 
     end select
-
-    ! Safety
-    self%eta_bks = min( max( self%eta_bks, C%visc_eff_min), eta_max)
 
     ! Calculate the horizontal gradients of the effective viscosity from its value on the ak-grid
     call calc_3D_gradient_ak_bk(  self%mesh, self%mesh%M_ddx_ak_bk , self%eta_ak , self%deta_dx_bk)

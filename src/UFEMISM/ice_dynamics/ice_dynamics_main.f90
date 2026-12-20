@@ -968,7 +968,7 @@ contains
 
       ! Update velocity solution around the calving front
       call ice%momentum_balance_solver%run( ice, ice%geom, &
-        bed_roughness, ice%vel, BMB_new, &
+        ice%flow_law, bed_roughness, ice%vel, BMB_new, &
         BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, BC_prescr_mask_bk, BC_prescr_u_bk, BC_prescr_v_bk)
 
       ! Calculate dH/dt around the calving front
@@ -1079,7 +1079,7 @@ contains
 
       ! Calculate ice velocities for the predicted geometry
       call region%ice%momentum_balance_solver%run( region%ice, region%ice%geom, &
-        region%bed_roughness, region%ice%vel, BMB_dummy)
+        region%ice%flow_law, region%bed_roughness, region%ice%vel, BMB_dummy)
 
       ! Calculate thinning rates for current geometry and velocity
       call calc_dHi_dt( region%mesh, region%ice%geom, region%ice%vel, SMB_dummy, BMB_dummy, LMB_dummy, AMB_dummy, &

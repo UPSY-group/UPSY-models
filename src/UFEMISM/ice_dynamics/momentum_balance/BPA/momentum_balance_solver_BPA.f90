@@ -775,7 +775,7 @@ contains
       self%epsilon_sq_ak( vi,k) = self%calc_effective_strain_rate_squared( &
         self%du_dx_ak( vi,k), self%du_dy_ak( vi,k), self%du_dz_ak( vi,k), &
         self%dv_dx_ak( vi,k), self%dv_dy_ak( vi,k), self%dv_dz_ak( vi,k), &
-        0._dp, 0._dp, epsilon_sq_0)
+        0._dp, 0._dp)
 
     end do
     end do
@@ -786,7 +786,7 @@ contains
       self%epsilon_sq_bks( ti,ks) = self%calc_effective_strain_rate_squared( &
         self%du_dx_bks( ti,ks), self%du_dy_bks( ti,ks), self%du_dz_bks( ti,ks), &
         self%dv_dx_bks( ti,ks), self%dv_dy_bks( ti,ks), self%dv_dz_bks( ti,ks), &
-        0._dp, 0._dp, epsilon_sq_0)
+        0._dp, 0._dp)
 
     end do
     end do

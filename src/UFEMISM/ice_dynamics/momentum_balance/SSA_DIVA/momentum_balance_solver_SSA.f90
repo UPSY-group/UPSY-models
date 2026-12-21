@@ -494,7 +494,7 @@ contains
         self%epsilon_sq_vav_a( vi) = self%calc_effective_strain_rate_squared( &
           self%du_dx_a( vi), self%du_dy_a( vi), 0._dp, &
           self%dv_dx_a( vi), self%dv_dy_a( vi), 0._dp, &
-          0._dp, 0._dp, epsilon_sq_0)
+          0._dp, 0._dp)
       end do
 
       call calc_effective_viscosity_Glen_vav_a( self%mesh, &

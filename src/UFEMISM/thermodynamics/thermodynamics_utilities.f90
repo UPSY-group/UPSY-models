@@ -58,7 +58,7 @@ CONTAINS
       D = sqrt( momentum_balance_solver%calc_effective_strain_rate_squared( &
         vel%du_dx_3D( vi,k), vel%du_dy_3D( vi,k), vel%du_dz_3D( vi,k), &
         vel%dv_dx_3D( vi,k), vel%dv_dy_3D( vi,k), vel%dv_dz_3D( vi,k), &
-        vel%dw_dx_3D( vi,k), vel%dw_dy_3D( vi,k), 0._dp))
+        vel%dw_dx_3D( vi,k), vel%dw_dy_3D( vi,k)))
 
       ! Calculate the strain heating rate Phi
       ice%internal_heating( vi,k) = 2._dp * ice%A_flow( vi,k)**(-1._dp / C%Glens_flow_law_exponent) * D**(1._dp / C%Glens_flow_law_exponent + 1._dp)

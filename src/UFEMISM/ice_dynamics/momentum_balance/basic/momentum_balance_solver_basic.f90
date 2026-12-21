@@ -308,14 +308,12 @@ contains
   pure function calc_effective_strain_rate_squared( &
     du_dx, du_dy, du_dz, &
     dv_dx, dv_dy, dv_dz, &
-    dw_dx, dw_dy, &
-    epsilon_sq_0) result( epsilon_sq)
+    dw_dx, dw_dy) result( epsilon_sq)
 
     ! In/output variables:
     real(dp), intent(in) :: du_dx, du_dy, du_dz
     real(dp), intent(in) :: dv_dx, dv_dy, dv_dz
     real(dp), intent(in) :: dw_dx, dw_dy
-    real(dp), intent(in) :: epsilon_sq_0
     real(dp)             :: epsilon_sq
 
     ! Local variables:
@@ -324,7 +322,7 @@ contains
     ! Incompressibility
     dw_dz = -(du_dx + dv_dy)
 
-    epsilon_sq = epsilon_sq_0 + 0.5_dp * ( &
+    epsilon_sq = 0.5_dp * ( &
       du_dx**2 + dv_dy**2 + dw_dz**2 + &
       0.5_dp * (du_dy + dv_dx)**2 + &
       0.5_dp * (du_dz + dw_dx)**2 + &

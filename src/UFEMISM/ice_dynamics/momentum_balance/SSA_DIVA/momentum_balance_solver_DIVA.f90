@@ -718,7 +718,7 @@ contains
           self%epsilon_sq_3D_a( vi,k) = self%calc_effective_strain_rate_squared( &
             self%du_dx_a( vi), self%du_dy_a( vi), self%du_dz_3D_a( vi,k), &
             self%dv_dx_a( vi), self%dv_dy_a( vi), self%dv_dz_3D_a( vi,k), &
-            0._dp, 0._dp, epsilon_sq_0)
+            0._dp, 0._dp)
         end do
       end do
 

@@ -1,6 +1,6 @@
  -= Checksum logfile =-
-  Git commit hash        : e309bc4ea642a5263698e3fac36dc0105959a31f
-  has uncommitted changes:  T
+  Git commit hash        : f3f77e83ff70499d83092183c46c92d000a72de6
+  has uncommitted changes:  F
   PETSc version          : 3.25.5
   NetCDF version         : 4.10.0
   OpenMPI version        : 5.0.10

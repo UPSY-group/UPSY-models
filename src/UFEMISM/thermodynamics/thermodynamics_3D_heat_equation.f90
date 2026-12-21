@@ -25,6 +25,7 @@ MODULE thermodynamics_3D_heat_equation
                                                                      replace_Ti_with_robin_solution
   use tridiagonal_solver, only: solve_tridiagonal_matrix_equation
   use netcdf_io_main
+  use momentum_balance_solver_basic, only: atype_momentum_balance_solver
 
   IMPLICIT NONE
 
@@ -33,7 +34,8 @@ CONTAINS
 ! ===== Main routines =====
 ! =========================
 
-  SUBROUTINE solve_3D_heat_equation( mesh, ice, geom, vel, climate, SMB, dt)
+  SUBROUTINE solve_3D_heat_equation( mesh, ice, geom, vel, &
+    momentum_balance_solver, climate, SMB, dt)
     ! Solve the three-dimensional heat equation
     !
     ! (See solve_1D_heat_equation for the derivation)
@@ -50,6 +52,7 @@ CONTAINS
     class(atype_ice_model_data),          INTENT(INOUT) :: ice
     class(atype_ice_geometry_model_data), intent(in   ) :: geom
     class(atype_ice_velocity_model_data), intent(in   ) :: vel
+    class(atype_momentum_balance_solver), intent(in   ) :: momentum_balance_solver
     TYPE(type_climate_model),             INTENT(IN)    :: climate
     class(atype_SMB_model),               intent(in   ) :: SMB
     REAL(dp),                             INTENT(IN)    :: dt
@@ -112,7 +115,7 @@ CONTAINS
     CALL calc_upwind_heat_flux_derivatives( mesh, ice, geom, vel, u_times_dTdxp_upwind, v_times_dTdyp_upwind)
 
     ! Calculate heating terms
-    CALL calc_strain_heating(     mesh, ice, geom, vel)
+    CALL calc_strain_heating(     mesh, ice, geom, vel, momentum_balance_solver)
     CALL calc_frictional_heating( mesh, ice, geom, vel)
 
     ! Calculate annual mean surface temperature

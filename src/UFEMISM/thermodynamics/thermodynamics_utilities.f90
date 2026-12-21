@@ -22,50 +22,23 @@ MODULE thermodynamics_utilities
   use mpi_distributed_memory, only: gather_to_all
   use mpi_distributed_shared_memory, only: gather_dist_shared_to_all
   use checksum_mod, only: checksum
+  use momentum_balance_solver_basic, only: atype_momentum_balance_solver
 
   IMPLICIT NONE
 
 CONTAINS
 
-  SUBROUTINE calc_strain_heating( mesh, ice, geom, vel)
-    ! Calculate internal heating due to strain rates
-    !
-    ! Bueler and Brown (2009), Eq. 8 (though they use Sigma instead of Phi):
-    !
-    !   Phi = 2 B(T*) D^(1/n + 1) = 2 A(T*)^(-1/n) D^(1/n + 1)
-    !
-    ! From the text just after their Eq. 6:
-    !
-    !   2D^2 = Dij Dij, so: D = SQRT( Dij Dij / 2)
-    !
-    ! Here, Dij is the strain rate tensor: Dij = 1/2 (dui/dxj + duj/dxi)
-    !
-    !         |          du/dx          1/2 (du/dy + dv/dx)     1/2 (du/dz + dw/dx) |
-    !         |                                                                     |
-    !   Dij = | 1/2 (du/dy + dv/dx)              dv/dy          1/2 (dv/dz + dw/dy) |
-    !         |                                                                     |
-    !         | 1/2 (du/dz + dw/dx)     1/2 (dv/dz + dw/dy)              dw/dz      |
-    !
-    ! So:
-    !
-    !   D = SQRT( 1/2 [ ...
-    !                   (du/dx)^2     + 1/4 (du/dy + dv/dx)^2 + 1/4 (du/dz + dw/dx)^2 + ...
-    !           1/4 (du/dy + dv/dx)^2 +         (dv/dy)^2     + 1/4 (dv/dz + dw/dy)^2 + ...
-    !           1/4 (du/dz + dw/dx)^2 + 1/4 (dv/dx + dw/dy)^2 +         (dw/dz)^2 ])
-    !
-    !     = SQRT( 1/2 [ (du/dx)^2 + (dv/dy)^2 + (dv/dz)^2 + ...
-    !                    1/2 (du/dy + dv/dx)^2 + 1/2 (du/dz + dw/dx)^2 + 1/2 (dv/dz + dw/dy)^2])
-
-    IMPLICIT NONE
+  SUBROUTINE calc_strain_heating( mesh, ice, geom, vel, momentum_balance_solver)
 
     ! In- and output variables
     TYPE(type_mesh),                      INTENT(IN)    :: mesh
     class(atype_ice_model_data),          INTENT(INOUT) :: ice
     class(atype_ice_geometry_model_data), intent(in   ) :: geom
     class(atype_ice_velocity_model_data), intent(in   ) :: vel
+    class(atype_momentum_balance_solver), intent(in   ) :: momentum_balance_solver
 
     ! Local variables:
-    CHARACTER(LEN=256), PARAMETER                      :: routine_name = 'calc_strain_heating'
+    CHARACTER(LEN=*), PARAMETER                        :: routine_name = 'calc_strain_heating'
     INTEGER                                            :: vi, k
     REAL(dp)                                           :: D
 
@@ -81,11 +54,11 @@ CONTAINS
         CYCLE
       END IF
 
-      ! Calculate the total strain rate D
-      D = SQRT( 0.5_dp * (vel%du_dx_3D( vi,k)**2 + vel%dv_dy_3D( vi,k)**2 + vel%dw_dz_3D( vi,k)**2 + &
-                0.5_dp * (vel%du_dy_3D( vi,k)    + vel%dv_dx_3D( vi,k))**2 + &
-                0.5_dp * (vel%du_dz_3D( vi,k)    + vel%dw_dx_3D( vi,k))**2 + &
-                0.5_dp * (vel%dv_dz_3D( vi,k)    + vel%dw_dy_3D( vi,k))**2 ))
+      ! Calculate the effective strain rate D
+      D = sqrt( momentum_balance_solver%calc_effective_strain_rate_squared( &
+        vel%du_dx_3D( vi,k), vel%du_dy_3D( vi,k), vel%du_dz_3D( vi,k), &
+        vel%dv_dx_3D( vi,k), vel%dv_dy_3D( vi,k), vel%dv_dz_3D( vi,k), &
+        vel%dw_dx_3D( vi,k), vel%dw_dy_3D( vi,k)))
 
       ! Calculate the strain heating rate Phi
       ice%internal_heating( vi,k) = 2._dp * ice%A_flow( vi,k)**(-1._dp / C%Glens_flow_law_exponent) * D**(1._dp / C%Glens_flow_law_exponent + 1._dp)

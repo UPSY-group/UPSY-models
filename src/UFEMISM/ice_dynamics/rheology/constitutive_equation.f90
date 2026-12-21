@@ -52,7 +52,8 @@ contains
     eta_max = 0.5_dp * A_flow_min**exponent_A * epsilon_sq_0**exponent_epsilon_sq
 
     do vi = mesh%vi1, mesh%vi2
-      eta_vav_a( vi) = 0.5_dp * A_flow_vav_a( vi)**exponent_A * epsilon_sq_vav_a( vi)**exponent_epsilon_sq
+      eta_vav_a( vi) = 0.5_dp * A_flow_vav_a( vi)**exponent_A * &
+        (epsilon_sq_vav_a( vi) + epsilon_sq_0)**exponent_epsilon_sq
       ! Apply limits for numerical stability
       eta_vav_a( vi) = min( max( eta_vav_a( vi), C%visc_eff_min), eta_max)
     end do
@@ -90,7 +91,8 @@ contains
 
     do vi = mesh%vi1, mesh%vi2
     do k = 1, mesh%nz
-      eta_ak( vi,k) = 0.5_dp * A_flow_ak( vi,k)**exponent_A * epsilon_sq_ak( vi,k)**exponent_epsilon_sq
+      eta_ak( vi,k) = 0.5_dp * A_flow_ak( vi,k)**exponent_A * &
+        (epsilon_sq_ak( vi,k) + epsilon_sq_0)**exponent_epsilon_sq
       ! Apply limits for numerical stability
       eta_ak( vi,k) = min( max( eta_ak( vi,k), C%visc_eff_min), eta_max)
     end do
@@ -129,7 +131,8 @@ contains
 
     do ti = mesh%ti1, mesh%ti2
     do ks = 1, mesh%nz-1
-      eta_bks( ti,ks) = 0.5_dp * A_flow_bks( ti,ks)**exponent_A * epsilon_sq_bks( ti,ks)**exponent_epsilon_sq
+      eta_bks( ti,ks) = 0.5_dp * A_flow_bks( ti,ks)**exponent_A * &
+        (epsilon_sq_bks( ti,ks) + epsilon_sq_0)**exponent_epsilon_sq
       ! Apply limits for numerical stability
       eta_bks( ti,ks) = min( max( eta_bks( ti,ks), C%visc_eff_min), eta_max)
     end do

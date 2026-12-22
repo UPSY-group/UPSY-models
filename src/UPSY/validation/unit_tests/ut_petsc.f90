@@ -9,6 +9,8 @@ module ut_petsc
   use petsc, only: PetscErrorF, tMat, MatDestroy
   use precisions, only: dp
   use mpi_basic, only: par
+  use mpi_f08, only: MPI_ALLREDUCE, MPI_INTEGER, MPI_MIN, MPI_MAX
+  use parallel_array_info_type, only: type_par_arr_info
   use call_stack_and_comp_time_tracking, only: warning, crash, happy, init_routine, finalise_routine
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use CSR_matrix_vector_multiplication, only: multiply_CSR_matrix_with_vector_1D
@@ -67,6 +69,7 @@ contains
     type(type_CSR_matrix_dp)                :: AA
     type(tMat)                              :: A
     real(dp), dimension(:    ), allocatable :: xx, yy, yy_correct
+    type(type_par_arr_info)                 :: pai
     integer                                 :: ierr
 
     ! Add routine to call stack
@@ -156,7 +159,8 @@ contains
     call mat_CSR2petsc( AA, A)
 
     ! Perform the multiplication
-    call multiply_PETSc_matrix_with_vector_1D( A, xx, yy)
+    call initialise_distributed_pai( AA%m, AA%i1, AA%i2, pai)
+    call multiply_PETSc_matrix_with_vector_1D( A, pai, xx, pai, yy)
 
     ! Check results
     call unit_test( test_eq( yy, yy_correct), test_name)
@@ -171,6 +175,45 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine test_multiply_PETSc_matrix_with_vector_1D
+
+  subroutine initialise_distributed_pai( n, i1, i2, pai)
+    !< Parallel array info for a purely distributed vector (no halos), of which
+    !< this process owns elements i1:i2
+
+    ! In/output variables:
+    integer,                 intent(in   ) :: n, i1, i2
+    type(type_par_arr_info), intent(  out) :: pai
+
+    ! Local variables:
+    integer :: ierr
+
+    pai%n     = n
+    pai%i1    = i1
+    pai%i2    = i2
+    pai%n_loc = i2 + 1 - i1
+
+    call MPI_ALLREDUCE( pai%i1, pai%i1_node, 1, MPI_INTEGER, MPI_MIN, par%mpi_comm_node, ierr)
+    call MPI_ALLREDUCE( pai%i2, pai%i2_node, 1, MPI_INTEGER, MPI_MAX, par%mpi_comm_node, ierr)
+    pai%n_node = pai%i2_node + 1 - pai%i1_node
+
+    pai%i1_nih = pai%i1_node
+    pai%i2_nih = pai%i2_node
+    pai%n_nih  = pai%n_node
+
+    pai%i1_hle = 0
+    pai%i2_hle = -1
+    pai%n_hle  = 0
+    pai%i1_hli = 0
+    pai%i2_hli = -1
+    pai%n_hli  = 0
+    pai%i1_hre = 0
+    pai%i2_hre = -1
+    pai%n_hre  = 0
+    pai%i1_hri = 0
+    pai%i2_hri = -1
+    pai%n_hri  = 0
+
+  end subroutine initialise_distributed_pai
 
   subroutine test_matrix_PETSc_CSR_conversion( test_name_parent)
     ! Test matrix conversion between PETSc and CSR formats

@@ -24,6 +24,7 @@ program UPSY_multinode_unit_test_program
   use ut_netcdf_CSR_matrix, only: test_netcdf_CSR_matrix
   use ut_mpi_petsc_matrix_vector_multiplication, only: test_petsc_matrix_vector_multiplication_main
   use ut_mpi_petsc_vectors, only: test_petsc_vectors_main
+  use ut_mpi_petsc_matrix_solving, only: test_petsc_matrix_solving_main
 
   implicit none
 
@@ -73,6 +74,7 @@ program UPSY_multinode_unit_test_program
   call test_netcdf_CSR_matrix( test_name)
   call test_petsc_vectors_main( test_name)
   call test_petsc_matrix_vector_multiplication_main( test_name)
+  call test_petsc_matrix_solving_main( test_name)
 
   ! Stop the clock
   tstop = MPI_WTIME()

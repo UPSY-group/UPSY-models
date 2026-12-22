@@ -10,25 +10,34 @@ module shape_functions
   use matrix_algebra, only: calc_determinant_2_by_2, calc_determinant_3_by_3, calc_determinant_5_by_5, &
     calc_matrix_inverse_2_by_2, calc_matrix_inverse_3_by_3, calc_matrix_inverse_5_by_5
 
+  implicit none
+
+  private
+
+  public :: &
+    calc_shape_functions_1D_reg_2nd_order, &
+    calc_shape_functions_2D_reg_1st_order, &
+    calc_shape_functions_2D_reg_2nd_order, &
+    calc_shape_functions_2D_stag_1st_order
+
   real(dp), parameter :: q = 1.5_dp  ! Distance weighting exponent (see Syrakos et al., 2017)
 
 contains
 
-subroutine calc_shape_functions_1D_reg_2nd_order( x, n_max, n_c, x_c, Nfx_i, Nfxx_i, Nfx_c, Nfxx_c)
+subroutine calc_shape_functions_1D_reg_2nd_order( x, n_c, x_c, Nfx_i, Nfxx_i, Nfx_c, Nfxx_c)
   !< Calculate shape functions...
   !< ...in one dimension...
   !< ...on the regular grid (i.e. f is known)...
   !< ...to 2nd-order accuracy.
 
   ! In/output variables:
-  real(dp),                   intent(in   ) :: x          ! The location where we want to know the gradients
-  integer,                    intent(in   ) :: n_max      ! The maximum number of surrounding points
-  integer,                    intent(in   ) :: n_c        ! The number  of     surrounding points where we know f
-  real(dp), dimension(n_max), intent(in   ) :: x_c        ! Coordinates of the surrounding points where we know f
-  real(dp),                   intent(  out) :: Nfx_i      ! d/dx   shape function for the point [x,y]
-  real(dp),                   intent(  out) :: Nfxx_i     ! d2/dx2 shape function for the point [x,y]
-  real(dp), dimension(n_max), intent(  out) :: Nfx_c      ! d/dx   shape functions for the surrounding points
-  real(dp), dimension(n_max), intent(  out) :: Nfxx_c     ! d2/dx2 shape functions for the surrounding points
+  real(dp),               intent(in   ) :: x          ! The location where we want to know the gradients
+  integer,                intent(in   ) :: n_c        ! The number  of     surrounding points where we know f
+  real(dp), dimension(:), intent(in   ) :: x_c        ! Coordinates of the surrounding points where we know f
+  real(dp),               intent(  out) :: Nfx_i      ! d/dx   shape function for the point [x,y]
+  real(dp),               intent(  out) :: Nfxx_i     ! d2/dx2 shape function for the point [x,y]
+  real(dp), dimension(:), intent(  out) :: Nfx_c      ! d/dx   shape functions for the surrounding points
+  real(dp), dimension(:), intent(  out) :: Nfxx_c     ! d2/dx2 shape functions for the surrounding points
 
   ! Local variables:
   integer                  :: ci
@@ -78,81 +87,21 @@ subroutine calc_shape_functions_1D_reg_2nd_order( x, n_max, n_c, x_c, Nfx_i, Nfx
 
 end subroutine calc_shape_functions_1D_reg_2nd_order
 
-subroutine calc_shape_functions_1D_stag_2nd_order( x, n_max, n_c, x_c, Nf_c, Nfx_c)
-  !< Calculate shape functions...
-  !< ...in one dimension...
-  !< ...on the staggered grid (i.e. f is not known)...
-  !< ...to 2nd-order accuracy.
-
-  ! In/output variables:
-  real(dp),                   intent(in   ) :: x          ! The location where we want to know the gradients
-  integer,                    intent(in   ) :: n_max      ! The maximum number of surrounding points
-  integer,                    intent(in   ) :: n_c        ! The number  of     surrounding points where we know f
-  real(dp), dimension(n_max), intent(in   ) :: x_c      ! Coordinates of the surrounding points where we know f
-  real(dp), dimension(n_max), intent(  out) :: Nf_c       ! map    shape functions for the surrounding points
-  real(dp), dimension(n_max), intent(  out) :: Nfx_c      ! d/dx   shape functions for the surrounding points
-
-  ! Local variables:
-  integer                  :: ci
-  real(dp), dimension(n_c) :: dx, w
-  real(dp), dimension(2,2) :: ATWTWA, M
-
-  ! Safety
-  if (n_c < 2) call crash('calc_shape_functions_1D_stag_2nd_order needs at least 2 neighbours!')
-
-  ! Calculate distances relative to x
-  do ci = 1, n_c
-    dx( ci) = x_c( ci) - x
-  end do
-
-  ! Calculate the weights w
-  do ci = 1, n_c
-    w( ci) = 1._dp / (abs( dx( ci))**q)
-  end do
-
-  ! The matrix ATWTWA that needs to be inverted
-  ATWTWA = 0._dp
-  do ci = 1, n_c
-    ATWTWA( 1,1) = ATWTWA( 1,1) + (w( ci)**2 * 1       * 1      )
-    ATWTWA( 1,2) = ATWTWA( 1,2) + (w( ci)**2 * 1       * dx( ci))
-
-    ATWTWA( 2,1) = ATWTWA( 2,1) + (w( ci)**2 * dx( ci) * 1      )
-    ATWTWA( 2,2) = ATWTWA( 2,2) + (w( ci)**2 * dx( ci) * dx( ci))
-  end do
-
-  ! Invert ATWTWA to find M
-  M = calc_matrix_inverse_2_by_2( ATWTWA)
-
-  ! Calculate shape functions
-  Nf_c   = 0._dp
-  Nfx_c  = 0._dp
-  do ci = 1, n_c
-    Nf_c(   ci) = w( ci)**2 * ( &
-      (M( 1,1) *        1         ) + &
-      (M( 1,2) *        dx( ci)**2))
-    Nfx_c(  ci) = w( ci)**2 * ( &
-      (M( 2,1) *        1         ) + &
-      (M( 2,2) *        dx( ci)**2))
-  end do
-
-end subroutine calc_shape_functions_1D_stag_2nd_order
-
-subroutine calc_shape_functions_2D_reg_1st_order( x, y, n_max, n_c, x_c, y_c, Nfx_i, Nfy_i, Nfx_c, Nfy_c, succeeded)
+subroutine calc_shape_functions_2D_reg_1st_order( x, y, n_c, x_c, y_c, Nfx_i, Nfy_i, Nfx_c, Nfy_c, succeeded)
   !< Calculate shape functions...
   !< ...in two dimensions...
   !< ...on the regular grid (i.e. f is known)...
   !< ...to 1st-order accuracy.
 
   ! In/output variables:
-  real(dp),                   intent(in   ) :: x, y       ! The location where we want to know the gradients
-  integer,                    intent(in   ) :: n_max      ! The maximum number of surrounding points
-  integer,                    intent(in   ) :: n_c        ! The number  of     surrounding points where we know f
-  real(dp), dimension(n_max), intent(in   ) :: x_c, y_c   ! Coordinates of the surrounding points where we know f
-  real(dp),                   intent(  out) :: Nfx_i      ! d/dx   shape function for the point [x,y]
-  real(dp),                   intent(  out) :: Nfy_i      ! d/dy   shape function for the point [x,y]
-  real(dp), dimension(n_max), intent(  out) :: Nfx_c      ! d/dx   shape functions for the surrounding points
-  real(dp), dimension(n_max), intent(  out) :: Nfy_c      ! d/dy   shape functions for the surrounding points
-  LOGICAL,                    intent(  out) :: succeeded  ! Whether or not we succeeded (if not, we need more neighbours)
+  real(dp),               intent(in   ) :: x, y       ! The location where we want to know the gradients
+  integer,                intent(in   ) :: n_c        ! The number  of     surrounding points where we know f
+  real(dp), dimension(:), intent(in   ) :: x_c, y_c   ! Coordinates of the surrounding points where we know f
+  real(dp),               intent(  out) :: Nfx_i      ! d/dx   shape function for the point [x,y]
+  real(dp),               intent(  out) :: Nfy_i      ! d/dy   shape function for the point [x,y]
+  real(dp), dimension(:), intent(  out) :: Nfx_c      ! d/dx   shape functions for the surrounding points
+  real(dp), dimension(:), intent(  out) :: Nfy_c      ! d/dy   shape functions for the surrounding points
+  logical,                intent(  out) :: succeeded  ! Whether or not we succeeded (if not, we need more neighbours)
 
   ! Local variables:
   integer                  :: ci
@@ -215,28 +164,27 @@ subroutine calc_shape_functions_2D_reg_1st_order( x, y, n_max, n_c, x_c, y_c, Nf
 
 end subroutine calc_shape_functions_2D_reg_1st_order
 
-subroutine calc_shape_functions_2D_reg_2nd_order( x, y, n_max, n_c, x_c, y_c, Nfx_i, Nfy_i, Nfxx_i, Nfxy_i, Nfyy_i, Nfx_c, Nfy_c, Nfxx_c, Nfxy_c, Nfyy_c, succeeded)
+subroutine calc_shape_functions_2D_reg_2nd_order( x, y, n_c, x_c, y_c, Nfx_i, Nfy_i, Nfxx_i, Nfxy_i, Nfyy_i, Nfx_c, Nfy_c, Nfxx_c, Nfxy_c, Nfyy_c, succeeded)
   !< Calculate shape functions...
   !< ...in two dimensions...
   !< ...on the regular grid (i.e. f is known)...
   !< ...to 2nd-order accuracy.
 
   ! In/output variables:
-  real(dp),                   intent(in   ) :: x, y       ! The location where we want to know the gradients
-  integer,                    intent(in   ) :: n_max      ! The maximum number of surrounding points
-  integer,                    intent(in   ) :: n_c        ! The number  of     surrounding points where we know f
-  real(dp), dimension(n_max), intent(in   ) :: x_c, y_c   ! Coordinates of the surrounding points where we know f
-  real(dp),                   intent(  out) :: Nfx_i      ! d/dx    shape function for the point [x,y]
-  real(dp),                   intent(  out) :: Nfy_i      ! d/dy    shape function for the point [x,y]
-  real(dp),                   intent(  out) :: Nfxx_i     ! d2/dx2  shape function for the point [x,y]
-  real(dp),                   intent(  out) :: Nfxy_i     ! d2/dxdy shape function for the point [x,y]
-  real(dp),                   intent(  out) :: Nfyy_i     ! d2/dxy2 shape function for the point [x,y]
-  real(dp), dimension(n_max), intent(  out) :: Nfx_c      ! d/dx    shape functions for the surrounding points
-  real(dp), dimension(n_max), intent(  out) :: Nfy_c      ! d/dy    shape functions for the surrounding points
-  real(dp), dimension(n_max), intent(  out) :: Nfxx_c     ! d2/dx2  shape functions for the surrounding points
-  real(dp), dimension(n_max), intent(  out) :: Nfxy_c     ! d2/dxdy shape functions for the surrounding points
-  real(dp), dimension(n_max), intent(  out) :: Nfyy_c     ! d2/dy2  shape functions for the surrounding points
-  LOGICAL,                    intent(  out) :: succeeded  ! Whether or not we succeeded (if not, we need more neighbours)
+  real(dp),               intent(in   ) :: x, y       ! The location where we want to know the gradients
+  integer,                intent(in   ) :: n_c        ! The number  of     surrounding points where we know f
+  real(dp), dimension(:), intent(in   ) :: x_c, y_c   ! Coordinates of the surrounding points where we know f
+  real(dp),               intent(  out) :: Nfx_i      ! d/dx    shape function for the point [x,y]
+  real(dp),               intent(  out) :: Nfy_i      ! d/dy    shape function for the point [x,y]
+  real(dp),               intent(  out) :: Nfxx_i     ! d2/dx2  shape function for the point [x,y]
+  real(dp),               intent(  out) :: Nfxy_i     ! d2/dxdy shape function for the point [x,y]
+  real(dp),               intent(  out) :: Nfyy_i     ! d2/dxy2 shape function for the point [x,y]
+  real(dp), dimension(:), intent(  out) :: Nfx_c      ! d/dx    shape functions for the surrounding points
+  real(dp), dimension(:), intent(  out) :: Nfy_c      ! d/dy    shape functions for the surrounding points
+  real(dp), dimension(:), intent(  out) :: Nfxx_c     ! d2/dx2  shape functions for the surrounding points
+  real(dp), dimension(:), intent(  out) :: Nfxy_c     ! d2/dxdy shape functions for the surrounding points
+  real(dp), dimension(:), intent(  out) :: Nfyy_c     ! d2/dy2  shape functions for the surrounding points
+  logical,                intent(  out) :: succeeded  ! Whether or not we succeeded (if not, we need more neighbours)
 
   ! Local variables:
   integer                  :: ci
@@ -363,21 +311,20 @@ subroutine calc_shape_functions_2D_reg_2nd_order( x, y, n_max, n_c, x_c, y_c, Nf
 
 end subroutine calc_shape_functions_2D_reg_2nd_order
 
-subroutine calc_shape_functions_2D_stag_1st_order( x, y, n_max, n_c, x_c, y_c, Nf_c, Nfx_c, Nfy_c, succeeded)
+subroutine calc_shape_functions_2D_stag_1st_order( x, y, n_c, x_c, y_c, Nf_c, Nfx_c, Nfy_c, succeeded)
   !< Calculate shape functions...
   !< ...in two dimensions...
   !< ...on the staggered grid (i.e. f is not known)...
   !< ...to 1st-order accuracy.
 
   ! In/output variables:
-  real(dp),                   intent(in   ) :: x, y       ! The location where we want to know the gradients
-  integer,                    intent(in   ) :: n_max      ! The maximum number of surrounding points
-  integer,                    intent(in   ) :: n_c        ! The number  of     surrounding points where we know f
-  real(dp), dimension(n_max), intent(in   ) :: x_c, y_c   ! Coordinates of the surrounding points where we know f
-  real(dp), dimension(n_max), intent(  out) :: Nf_c       ! map    shape functions for the surrounding points
-  real(dp), dimension(n_max), intent(  out) :: Nfx_c      ! d/dx   shape functions for the surrounding points
-  real(dp), dimension(n_max), intent(  out) :: Nfy_c      ! d/dy   shape functions for the surrounding points
-  LOGICAL,                    intent(  out) :: succeeded  ! Whether or not we succeeded (if not, we need more neighbours)
+  real(dp),               intent(in   ) :: x, y       ! The location where we want to know the gradients
+  integer,                intent(in   ) :: n_c        ! The number  of     surrounding points where we know f
+  real(dp), dimension(:), intent(in   ) :: x_c, y_c   ! Coordinates of the surrounding points where we know f
+  real(dp), dimension(:), intent(  out) :: Nf_c       ! map    shape functions for the surrounding points
+  real(dp), dimension(:), intent(  out) :: Nfx_c      ! d/dx   shape functions for the surrounding points
+  real(dp), dimension(:), intent(  out) :: Nfy_c      ! d/dy   shape functions for the surrounding points
+  logical,                intent(  out) :: succeeded  ! Whether or not we succeeded (if not, we need more neighbours)
 
   ! Local variables:
   integer                  :: ci

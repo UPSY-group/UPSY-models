@@ -160,7 +160,7 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
       end do
 
       ! Calculate shape functions
-      call calc_shape_functions_2D_reg_1st_order( x, y, n_neighbours_max, &
+      call calc_shape_functions_2D_reg_1st_order( x, y, &
         n_c, x_c, y_c, Nfx_i, Nfy_i, Nfx_c, Nfy_c, succeeded)
 
       ! if the shape functions couldnt be calculated, include more neighbours and try again
@@ -299,7 +299,8 @@ subroutine calc_matrix_operators_mesh_a_b( mesh)
       end do
 
       ! Calculate shape functions
-      call calc_shape_functions_2D_stag_1st_order( x, y, n_neighbours_max, n_c, x_c, y_c, Nf_c, Nfx_c, Nfy_c, succeeded)
+      call calc_shape_functions_2D_stag_1st_order( x, y, &
+        n_c, x_c, y_c, Nf_c, Nfx_c, Nfy_c, succeeded)
 
       ! if the shape functions couldnt be calculated, include more neighbours and try again
       if (.not. succeeded) call extend_group_single_iteration_a( mesh, map, stack, stackN)
@@ -435,7 +436,8 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
       end do
 
       ! Calculate shape functions
-      call calc_shape_functions_2D_stag_1st_order( x, y, n_neighbours_max, n_c, x_c, y_c, Nf_c, Nfx_c, Nfy_c, succeeded)
+      call calc_shape_functions_2D_stag_1st_order( x, y, &
+        n_c, x_c, y_c, Nf_c, Nfx_c, Nfy_c, succeeded)
 
       ! if the shape functions couldnt be calculated, include more neighbours and try again
       if (.not. succeeded) call extend_group_single_iteration_b( mesh, map, stack, stackN)
@@ -567,7 +569,8 @@ subroutine calc_matrix_operators_mesh_b_b( mesh)
       end do
 
       ! Calculate shape functions
-      call calc_shape_functions_2D_reg_1st_order( x, y, n_neighbours_max, n_c, x_c, y_c, Nfx_i, Nfy_i, Nfx_c, Nfy_c, succeeded)
+      call calc_shape_functions_2D_reg_1st_order( x, y, &
+        n_c, x_c, y_c, Nfx_i, Nfy_i, Nfx_c, Nfy_c, succeeded)
 
       ! if the shape functions couldnt be calculated, include more neighbours and try again
       if (.not. succeeded) call extend_group_single_iteration_b( mesh, map, stack, stackN)
@@ -707,7 +710,8 @@ subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
       end do
 
       ! Calculate shape functions
-      call calc_shape_functions_2D_reg_2nd_order( x, y, n_neighbours_max, n_c, x_c, y_c, Nfx_i, Nfy_i, Nfxx_i, Nfxy_i, Nfyy_i, Nfx_c, Nfy_c, Nfxx_c, Nfxy_c, Nfyy_c, succeeded)
+      call calc_shape_functions_2D_reg_2nd_order( x, y, &
+        n_c, x_c, y_c, Nfx_i, Nfy_i, Nfxx_i, Nfxy_i, Nfyy_i, Nfx_c, Nfy_c, Nfxx_c, Nfxy_c, Nfyy_c, succeeded)
 
       ! if the shape functions couldnt be calculated, include more neighbours and try again
       if (.not. succeeded) call extend_group_single_iteration_b( mesh, map, stack, stackN)

@@ -117,7 +117,7 @@ contains
         end do
 
         ! Calculate shape functions
-        call calc_shape_functions_2D_reg_2nd_order( x, y, n_neighbours_max, n_c, x_c, y_c, &
+        call calc_shape_functions_2D_reg_2nd_order( x, y, n_c, x_c, y_c, &
           Nfx_i, Nfy_i, Nfxx_i, Nfxy_i, Nfyy_i, &
           Nfx_c, Nfy_c, Nfxx_c, Nfxy_c, Nfyy_c, succeeded)
 
@@ -249,7 +249,7 @@ contains
         end do
 
         ! Calculate shape functions
-        call calc_shape_functions_2D_reg_1st_order( x, y, n_neighbours_max, n_c, x_c, y_c, &
+        call calc_shape_functions_2D_reg_1st_order( x, y, n_c, x_c, y_c, &
           Nfx_i, Nfy_i, &
           Nfx_c, Nfy_c, succeeded)
 
@@ -364,7 +364,7 @@ contains
       end do
 
       ! Calculate shape functions
-      call calc_shape_functions_2D_stag_1st_order( x, y, n_neighbours_max, n_c, x_c, y_c, &
+      call calc_shape_functions_2D_stag_1st_order( x, y, n_c, x_c, y_c, &
         Nf_c, Nfx_c, Nfy_c, succeeded)
 
       ! Fill them into the matrices
@@ -494,7 +494,7 @@ contains
         end do
 
         ! Calculate shape functions
-        call calc_shape_functions_2D_stag_1st_order( x, y, n_neighbours_max, n_c, x_c, y_c, &
+        call calc_shape_functions_2D_stag_1st_order( x, y, n_c, x_c, y_c, &
           Nf_c, Nfx_c, Nfy_c, succeeded)
 
       end do

@@ -356,7 +356,7 @@ CONTAINS
       END IF
 
       ! Calculate shape functions
-      CALL calc_shape_functions_1D_reg_2nd_order( z, n_c, n_c, z_c, Nfz_i, Nfzz_i, Nfz_c, Nfzz_c)
+      CALL calc_shape_functions_1D_reg_2nd_order( z, n_c, z_c, Nfz_i, Nfzz_i, Nfz_c, Nfzz_c)
 
       ! Diagonal element: shape function for the source point
       call mesh%M_ddzeta_k_k_1D%add_entry(   k, k, Nfz_i )

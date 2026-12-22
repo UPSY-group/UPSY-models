@@ -132,9 +132,10 @@ contains
 
   end subroutine multiply_in_place
 
-  subroutine get_owned_ranges( A, pai_x, nx, pai_y, ny, j1, j2, i1, i2)
+  module subroutine get_owned_ranges( A, pai_x, nx, pai_y, ny, j1, j2, i1, i2)
     !< Find the ranges xx(j1:j2), yy(i1:i2) owned by this process in arrays of
     !< size nx, ny, and check that the parallel layout of A matches pai_x, pai_y
+    !< (also used by solve_matrix_equation_PETSc)
 
     ! In- and output variables:
     type(tMat),              intent(in   ) :: A

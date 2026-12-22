@@ -29,8 +29,9 @@ contains
     ! Safety
     if (.not. AA%is_finalised) call crash('A is not finalised')
 
+    ! The CSR matrix carries the parallel array info of its rows (b) and columns (x)
     call mat_CSR2petsc( AA, A)
-    call solve_matrix_equation_PETSc( A, bb, xx, rtol, abstol, &
+    call solve_matrix_equation_PETSc( A, AA%pai_y, bb, AA%pai_x, xx, rtol, abstol, &
       n_Axb_its, PETSc_KSPtype, PETSc_PCtype)
     PetscCall( MatDestroy( A, ierr))
 
@@ -39,13 +40,21 @@ contains
 
   end subroutine solve_matrix_equation_CSR_PETSc
 
-  subroutine solve_matrix_equation_PETSc( A, bb, xx, rtol, abstol, &
+  subroutine solve_matrix_equation_PETSc( A, pai_b, bb, pai_x, xx, rtol, abstol, &
     n_Axb_its, PETSc_KSPtype, PETSc_PCtype)
-    !< Solve the matrix equation using a Krylov solver from PETSc
+    !< Solve the matrix equation A*x = b using a Krylov solver from PETSc
+    !<
+    !< bb and xx (initial guess on input, solution on output) can each be either
+    !< purely distributed (size n_loc) or hybrid distributed/shared (size n_nih);
+    !< the parallel array info (pai_b, pai_x) is used to tell which, and to locate
+    !< the range owned by this process. Only that range of xx is updated, so the
+    !< halos of a hybrid xx are not: do a halo exchange afterwards if they are needed.
 
     ! In/output variables:
     type(tMat),                 intent(in   ) :: A
+    type(type_par_arr_info),    intent(in   ) :: pai_b
     real(dp), dimension(:),     intent(in   ) :: bb
+    type(type_par_arr_info),    intent(in   ) :: pai_x
     real(dp), dimension(:),     intent(inout) :: xx
     real(dp),                   intent(in   ) :: rtol, abstol
     integer,                    intent(  out) :: n_Axb_its
@@ -55,7 +64,7 @@ contains
     ! Local variables:
     character(len=*), parameter   :: routine_name = 'solve_matrix_equation_PETSc'
     integer                       :: ierr
-    integer                       :: m, n, m_local, n_local
+    integer                       :: j1, j2, i1, i2
     type(tVec)                    :: b
     type(tVec)                    :: x
     real(dp), dimension(:), pointer :: v_loc
@@ -79,13 +88,9 @@ contains
       PETSc_PCtype_ = 'bjacobi'
     end if
 
-    ! Safety
-    PetscCall( MatGetSize( A, m, n, ierr))
-    PetscCall( MatGetLocalSize( A, m_local, n_local, ierr))
-
-    if (n_local /= size( xx,1) .or. m_local /= size( bb,1)) then
-      call crash('matrix and vector sub-sizes dont match')
-    end if
+    ! Find the ranges of xx and bb owned by this process, and check that the
+    ! parallel layout of A matches pai_x (columns) and pai_b (rows)
+    call get_owned_ranges( A, pai_x, size( xx,1), pai_b, size( bb,1), j1, j2, i1, i2)
 
     ! == Set up right-hand side and solution vectors as PETSc data structures
     ! =======================================================================
@@ -93,12 +98,16 @@ contains
     ! Create vectors with the same parallel layout as A (x: columns, b: rows)
     PetscCall( MatCreateVecs( A, x, b, ierr))
 
+    ! Make sure all processes on this node are done writing to the (shared) input
+    ! before anyone starts reading it
+    call sync_node
+
     PetscCall( VecGetArray( x, v_loc, ierr))
-    v_loc = xx
+    v_loc = xx( j1:j2)
     PetscCall( VecRestoreArray( x, v_loc, ierr))
 
     PetscCall( VecGetArray( b, v_loc, ierr))
-    v_loc = bb
+    v_loc = bb( i1:i2)
     PetscCall( VecRestoreArray( b, v_loc, ierr))
 
     ! Set up the solver
@@ -175,8 +184,12 @@ contains
 
     ! Get the solution back to the native UFEMISM storage structure
     PetscCall( VecGetArrayRead( x, v_loc, ierr))
-    xx = v_loc
+    xx( j1:j2) = v_loc
     PetscCall( VecRestoreArrayRead( x, v_loc, ierr))
+
+    ! Make sure all processes on this node are done writing to the (shared) output
+    ! before anyone reads it
+    call sync_node
 
     ! Clean up after yourself
     PetscCall( KSPDestroy( KSP_solver, ierr))

@@ -563,7 +563,8 @@ contains
       self%BC_prescr_mask_b_applied, self%BC_prescr_u_b_applied, self%BC_prescr_v_b_applied, &
       A, bb, uv_buv)
 
-    call solve_matrix_equation_PETSc( A, bb, uv_buv, self%PETSc_rtol, self%PETSc_abstol, n_Axb_its, &
+    call solve_matrix_equation_PETSc( A, self%pai_buv(), bb, self%pai_buv(), uv_buv, &
+      self%PETSc_rtol, self%PETSc_abstol, n_Axb_its, &
       PETSc_KSPtype = C%stress_balance_PETSc_KSPtype, PETSc_PCtype = C%stress_balance_PETSc_PCtype)
 
     do ti = self%mesh%ti1, self%mesh%ti2

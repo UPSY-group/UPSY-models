@@ -74,6 +74,17 @@ module petsc_basic
       real(dp), dimension(:,:), contiguous, target, intent(  out) :: yy
     end subroutine multiply_PETSc_matrix_with_vector_2D
 
+    module subroutine get_owned_ranges( A, pai_x, nx, pai_y, ny, j1, j2, i1, i2)
+      !< (Not public) Find the ranges xx(j1:j2), yy(i1:i2) owned by this process in
+      !< arrays of size nx, ny, and check that the parallel layout of A matches pai_x, pai_y
+      type(tMat),              intent(in   ) :: A
+      type(type_par_arr_info), intent(in   ) :: pai_x
+      integer,                 intent(in   ) :: nx
+      type(type_par_arr_info), intent(in   ) :: pai_y
+      integer,                 intent(in   ) :: ny
+      integer,                 intent(  out) :: j1, j2, i1, i2
+    end subroutine get_owned_ranges
+
     module subroutine solve_matrix_equation_CSR_PETSc( AA, bb, xx, rtol, abstol, &
       n_Axb_its,  PETSc_KSPtype, PETSc_PCtype)
       type(type_CSR_matrix_dp),            intent(in   ) :: AA
@@ -85,10 +96,12 @@ module petsc_basic
       character(len=*), optional,          intent(in   ) :: PETSc_PCtype
     end subroutine solve_matrix_equation_CSR_PETSc
 
-    module subroutine solve_matrix_equation_PETSc( A, bb, xx, rtol, abstol, &
+    module subroutine solve_matrix_equation_PETSc( A, pai_b, bb, pai_x, xx, rtol, abstol, &
       n_Axb_its,  PETSc_KSPtype, PETSc_PCtype)
       type(tMat),                          intent(in   ) :: A
+      type(type_par_arr_info),             intent(in   ) :: pai_b
       real(dp), dimension(:),              intent(in   ) :: bb
+      type(type_par_arr_info),             intent(in   ) :: pai_x
       real(dp), dimension(:),              intent(inout) :: xx
       real(dp),                            intent(in   ) :: rtol, abstol
       integer,                             intent(out)   :: n_Axb_its

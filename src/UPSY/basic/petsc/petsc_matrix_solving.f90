@@ -58,6 +58,7 @@ contains
     integer                       :: m, n, m_local, n_local
     type(tVec)                    :: b
     type(tVec)                    :: x
+    real(dp), dimension(:), pointer :: v_loc
     type(tKSP)                    :: KSP_solver
     type(tPC)                     :: precond
     character(len=:), allocatable :: PETSc_KSPtype_, PETSc_PCtype_
@@ -89,8 +90,16 @@ contains
     ! == Set up right-hand side and solution vectors as PETSc data structures
     ! =======================================================================
 
-    call vec_double2petsc( xx, x)
-    call vec_double2petsc( bb, b)
+    ! Create vectors with the same parallel layout as A (x: columns, b: rows)
+    PetscCall( MatCreateVecs( A, x, b, ierr))
+
+    PetscCall( VecGetArray( x, v_loc, ierr))
+    v_loc = xx
+    PetscCall( VecRestoreArray( x, v_loc, ierr))
+
+    PetscCall( VecGetArray( b, v_loc, ierr))
+    v_loc = bb
+    PetscCall( VecRestoreArray( b, v_loc, ierr))
 
     ! Set up the solver
     ! =================
@@ -165,7 +174,9 @@ contains
     PetscCall( KSPGetIterationNumber( KSP_solver, n_Axb_its, ierr))
 
     ! Get the solution back to the native UFEMISM storage structure
-    call vec_petsc2double( x, xx)
+    PetscCall( VecGetArrayRead( x, v_loc, ierr))
+    xx = v_loc
+    PetscCall( VecRestoreArrayRead( x, v_loc, ierr))
 
     ! Clean up after yourself
     PetscCall( KSPDestroy( KSP_solver, ierr))

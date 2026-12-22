@@ -312,7 +312,7 @@ contains
     call self%update_SSA_coefficients_from_velocity( ice, geom, bed_roughness)
     call build_SSA_FD_SNES_jacobian_petsc( self, ice, geom, self%A_petsc, uv_buv)
     uv_buv = uv_buv / velocity_scale
-    call vec_double2petsc( uv_buv, self%sol)
+    call vec_double2petsc( self%pai_buv(), uv_buv, self%sol)
     call VecDuplicate( self%sol, self%res_vec, ierr)
 
     ! Build and configure the SNES
@@ -359,7 +359,7 @@ contains
 
     ! Disentangle the u and v components of the velocity solution (sol holds u_hat;
     ! uv_buv is indexed with tiuv2n)
-    call vec_petsc2double( self%sol, uv_buv)
+    call vec_petsc2double( self%sol, self%pai_buv(), uv_buv)
     do ti = self%mesh%ti1, self%mesh%ti2
       self%u_vav_b( ti) = velocity_scale * uv_buv( self%tiuv2n( ti,1))
       self%v_vav_b( ti) = velocity_scale * uv_buv( self%tiuv2n( ti,2))
@@ -403,11 +403,12 @@ contains
     sp => SSA_FD_SNES_active_solver
     x_p%v = x
     f_p%v = f
+    pai_buv = sp%pai_buv()
 
     ! Current iterate (u_hat) -> physical self%u_vav_b / self%v_vav_b (x is indexed
     ! with tiuv2n)
     allocate( uv_hat( sp%tiuv2n( sp%mesh%ti1,1) : sp%tiuv2n( sp%mesh%ti2,2)))
-    call vec_petsc2double( x_p, uv_hat)
+    call vec_petsc2double( x_p, pai_buv, uv_hat)
     do ti = sp%mesh%ti1, sp%mesh%ti2
       sp%u_vav_b( ti) = velocity_scale * uv_hat( sp%tiuv2n( ti,1))
       sp%v_vav_b( ti) = velocity_scale * uv_hat( sp%tiuv2n( ti,2))
@@ -421,10 +422,9 @@ contains
 
     ! f_hat = (A(u) u - b(u)) / stress_scale;  u = velocity_scale * u_hat
     allocate( Au( sp%tiuv2n( sp%mesh%ti1,1) : sp%tiuv2n( sp%mesh%ti2,2)))
-    pai_buv = sp%pai_buv()
     call multiply_PETSc_matrix_with_vector_1D( A_p, pai_buv, uv_hat, pai_buv, Au)
     f_loc = (velocity_scale * Au - bb) / stress_scale
-    call vec_double2petsc( f_loc, f_tmp)
+    call vec_double2petsc( pai_buv, f_loc, f_tmp)
     call VecCopy( f_tmp, f_p, ierr)
 
     call VecDestroy( f_tmp, ierr)
@@ -457,7 +457,7 @@ contains
     ! Current iterate (u_hat) -> physical self%u_vav_b / self%v_vav_b (x is indexed
     ! with tiuv2n)
     allocate( uv_loc( sp%tiuv2n( sp%mesh%ti1,1) : sp%tiuv2n( sp%mesh%ti2,2)))
-    call vec_petsc2double( x_p, uv_loc)
+    call vec_petsc2double( x_p, sp%pai_buv(), uv_loc)
     do ti = sp%mesh%ti1, sp%mesh%ti2
       sp%u_vav_b( ti) = velocity_scale * uv_loc( sp%tiuv2n( ti,1))
       sp%v_vav_b( ti) = velocity_scale * uv_loc( sp%tiuv2n( ti,2))
@@ -624,9 +624,9 @@ contains
       gsh_o( va) = cfac * 0.5_dp * (uy + vx)
       gyy_o( va) = cfac * (2._dp*vy + ux)
     end do
-    call vec_double2petsc( gxx_o, gxx_vec)
-    call vec_double2petsc( gsh_o, gsh_vec)
-    call vec_double2petsc( gyy_o, gyy_vec)
+    call vec_double2petsc( self%mesh%pai_V, gxx_o, gxx_vec)
+    call vec_double2petsc( self%mesh%pai_V, gsh_o, gsh_vec)
+    call vec_double2petsc( self%mesh%pai_V, gyy_o, gyy_vec)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -716,8 +716,8 @@ contains
 
     allocate( coef_map_u( self%mesh%ti1:self%mesh%ti2)); coef_map_u = 4._dp*uxx + uyy + 3._dp*vxy
     allocate( coef_map_v( self%mesh%ti1:self%mesh%ti2)); coef_map_v = 4._dp*vyy + vxx + 3._dp*uxy
-    call vec_double2petsc( coef_map_u, coef_map_u_vec)
-    call vec_double2petsc( coef_map_v, coef_map_v_vec)
+    call vec_double2petsc( self%mesh%pai_Tri, coef_map_u, coef_map_u_vec)
+    call vec_double2petsc( self%mesh%pai_Tri, coef_map_v, coef_map_v_vec)
 
     call calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
 
@@ -796,10 +796,10 @@ contains
     allocate( coef_ddy_u( self%mesh%ti1:self%mesh%ti2)); coef_ddy_u = uy1 + vx1
     allocate( coef_ddx_v( self%mesh%ti1:self%mesh%ti2)); coef_ddx_v = vx1 + uy1
     allocate( coef_ddy_v( self%mesh%ti1:self%mesh%ti2)); coef_ddy_v = 4._dp*vy1 + 2._dp*ux1
-    call vec_double2petsc( coef_ddx_u, coef_ddx_u_vec)
-    call vec_double2petsc( coef_ddy_u, coef_ddy_u_vec)
-    call vec_double2petsc( coef_ddx_v, coef_ddx_v_vec)
-    call vec_double2petsc( coef_ddy_v, coef_ddy_v_vec)
+    call vec_double2petsc( self%mesh%pai_Tri, coef_ddx_u, coef_ddx_u_vec)
+    call vec_double2petsc( self%mesh%pai_Tri, coef_ddy_u, coef_ddy_u_vec)
+    call vec_double2petsc( self%mesh%pai_Tri, coef_ddx_v, coef_ddx_v_vec)
+    call vec_double2petsc( self%mesh%pai_Tri, coef_ddy_v, coef_ddy_v_vec)
 
     call calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
 
@@ -884,8 +884,8 @@ contains
     spre_u = -self%u_vav_b( self%mesh%ti1:self%mesh%ti2) * fr
     spre_v = -self%v_vav_b( self%mesh%ti1:self%mesh%ti2) * fr
 
-    call vec_double2petsc( spre_u, spre_u_vec)
-    call vec_double2petsc( spre_v, spre_v_vec)
+    call vec_double2petsc( self%mesh%pai_Tri, spre_u, spre_u_vec)
+    call vec_double2petsc( self%mesh%pai_Tri, spre_v, spre_v_vec)
 
     call combine_diag_scaled( dbeta_b_du_b, spre_u_vec, 1._dp, Auu)
     call combine_diag_scaled( dbeta_b_dv_b, spre_u_vec, 1._dp, Auv)

@@ -3,9 +3,9 @@ module petsc_basic
 #include <petsc/finclude/petscsys.h>
   use precisions, only: dp
   use CSR_matrix_mod, only: type_CSR_matrix_dp
-  use petsc, only: PetscErrorF, tVec, VecCreate, VecSetSizes, VecSetFromOptions, VecSetValues, &
-    VecAssemblyBegin, VecAssemblyEnd, VecGetLocalSize, VecGetSize, VecGetOwnershipRange, &
-    VecGetValues, INSERT_VALUES, PETSC_COMM_WORLD, &
+  use petsc, only: PetscErrorF, tVec, VecCreate, VecSetSizes, VecSetFromOptions, PETSC_DETERMINE, &
+    VecGetOwnershipRange, VecGetArray, VecRestoreArray, VecGetArrayRead, VecRestoreArrayRead, &
+    PETSC_COMM_WORLD, &
     tMat, MatGetSize, MatGetLocalSize, MatGetOwnershipRange, &
     MatGetRow, MatRestoreRow, MatCreateMPIAIJWithArrays, &
     MatAssemblyBegin, MatAssemblyEnd, MAT_FINAL_ASSEMBLY, MatMult, VecDestroy, &
@@ -17,12 +17,10 @@ module petsc_basic
     MatDuplicate, MAT_COPY_VALUES, MatDiagonalScale, PETSC_NULL_VEC, MatAXPY, &
     DIFFERENT_NONZERO_PATTERN, MatDiagonalSet, ADD_VALUES, MatScale, &
     MatCreateVecs, VecPlaceArray, VecResetArray, MatGetOwnershipRangeColumn
-  use assertions_basic, only: assert
   use mpi_basic, only: par, sync_node
   use parallel_array_info_type, only: type_par_arr_info
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use crash_mod, only: crash
-  use mpi_f08, only: MPI_ALLGATHER, MPI_INTEGER, MPI_COMM_WORLD
   use string_module, only: colour_string
 
   implicit none
@@ -38,14 +36,16 @@ module petsc_basic
   ! Interfaces for procedures defined in submodules
   interface
 
-    module subroutine vec_double2petsc( xx, x)
-      real(dp), dimension(:), intent(in)  :: xx
-      type(tVec),             intent(out) :: x
+    module subroutine vec_double2petsc( pai, xx, x)
+      type(type_par_arr_info), intent(in   ) :: pai
+      real(dp), dimension(:),  intent(in   ) :: xx
+      type(tVec),              intent(  out) :: x
     end subroutine vec_double2petsc
 
-    module subroutine vec_petsc2double( x, xx)
-      type(tVec),             intent(in)  :: x
-      real(dp), dimension(:), intent(out) :: xx
+    module subroutine vec_petsc2double( x, pai, xx)
+      type(tVec),              intent(in   ) :: x
+      type(type_par_arr_info), intent(in   ) :: pai
+      real(dp), dimension(:),  intent(  out) :: xx
     end subroutine vec_petsc2double
 
     module subroutine mat_petsc2CSR( A, AA)

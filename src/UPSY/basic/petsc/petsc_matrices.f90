@@ -207,17 +207,26 @@ contains
     real(dp), dimension(:), intent(in   ) :: vec
 
     ! Local variables:
-    character(len=*), parameter      :: routine_name = 'add_to_diagonal'
-    real(dp), dimension(size(vec,1)) :: vec_scaled
-    type(tVec)                       :: dvec
-    integer                          :: ierr
+    character(len=*), parameter     :: routine_name = 'add_to_diagonal'
+    type(tVec)                      :: x_dummy, dvec
+    real(dp), dimension(:), pointer :: dvec_loc
+    integer                         :: ierr
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    vec_scaled = scalar * vec
-    call vec_double2petsc( vec_scaled, dvec)
+    ! Create a vector with the same parallel layout as the rows of A
+    PetscCall( MatCreateVecs( A, x_dummy, dvec, ierr))
+    PetscCall( VecGetArray( dvec, dvec_loc, ierr))
+    if (size( dvec_loc,1) /= size( vec,1)) then
+      call crash('matrix and vector sub-sizes dont match')
+    end if
+    dvec_loc = scalar * vec
+    PetscCall( VecRestoreArray( dvec, dvec_loc, ierr))
+
     PetscCall( MatDiagonalSet( A, dvec, ADD_VALUES, ierr))
+
+    PetscCall( VecDestroy( x_dummy, ierr))
     PetscCall( VecDestroy( dvec, ierr))
 
     ! Finalise routine path

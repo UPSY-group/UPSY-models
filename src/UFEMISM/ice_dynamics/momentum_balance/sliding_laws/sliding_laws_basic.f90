@@ -137,8 +137,8 @@ contains
 
     call self%calc_dbeta_a_duv_base_a( ice, u_base_b, v_base_b, dbeta_du_a, dbeta_dv_a)
 
-    call vec_double2petsc( dbeta_du_a, dbeta_du_a_vec)
-    call vec_double2petsc( dbeta_dv_a, dbeta_dv_a_vec)
+    call vec_double2petsc( self%mesh%pai_V, dbeta_du_a, dbeta_du_a_vec)
+    call vec_double2petsc( self%mesh%pai_V, dbeta_dv_a, dbeta_dv_a_vec)
 
     call mat_CSR2petsc( self%mesh%M_map_b_a, M_map_b_a)
 

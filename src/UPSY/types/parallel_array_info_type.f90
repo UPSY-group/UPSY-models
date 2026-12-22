@@ -47,6 +47,8 @@ module parallel_array_info_type
     procedure, private :: is_hybrid_dp_2D
     procedure, private :: is_hybrid_dp_3D
 
+    procedure, public  :: get_owned_range
+
   end type type_par_arr_info
 
 contains
@@ -253,5 +255,22 @@ contains
       call crash('array doesnt meet expected size for either distributed or hybrid distributed/shared memory')
     end if
   end function is_hybrid_dp_3D
+
+  subroutine get_owned_range( self, n, i1, i2)
+    !< Find the range d(i1:i2) (1-based) of the elements owned by this process in
+    !< an array d of size n, which is either purely distributed (n = n_loc) or
+    !< hybrid distributed/shared (n = n_nih)
+    class(type_par_arr_info), intent(in   ) :: self
+    integer,                  intent(in   ) :: n
+    integer,                  intent(  out) :: i1, i2
+    if (n == self%n_loc) then
+      i1 = 1
+    elseif (n == self%n_nih) then
+      i1 = self%i1 - self%i1_nih + 1
+    else
+      call crash('array doesnt meet expected size for either distributed or hybrid distributed/shared memory')
+    end if
+    i2 = i1 + self%n_loc - 1
+  end subroutine get_owned_range
 
 end module parallel_array_info_type

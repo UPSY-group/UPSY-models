@@ -256,9 +256,9 @@ contains
     call mat_CSR2petsc( self%mesh%M2_d2dxdy_b_b, M2_d2dxdy_b_b)
     call mat_CSR2petsc( self%mesh%M2_d2dy2_b_b, M2_d2dy2_b_b)
 
-    call vec_double2petsc( self%N_b,     N_b)
-    call vec_double2petsc( self%dN_dx_b, dN_dx_b)
-    call vec_double2petsc( self%dN_dy_b, dN_dy_b)
+    call vec_double2petsc( self%mesh%pai_Tri, self%N_b,     N_b)
+    call vec_double2petsc( self%mesh%pai_Tri, self%dN_dx_b, dN_dx_b)
+    call vec_double2petsc( self%mesh%pai_Tri, self%dN_dy_b, dN_dy_b)
 
     ! 4 N d2u/dx2 + 4 dN/dx du/dx + N d2u/dy2 + dN/dy du/dy - beta_b u ...
     call combine_diag_scaled(  M2_d2dx2_b_b , N_b    , 4._dp, Auu)

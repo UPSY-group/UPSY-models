@@ -157,29 +157,9 @@ contains
       call crash('parallel layout of matrix doesnt match that of the vectors!')
     end if
 
-    call get_owned_range( pai_x, nx, j1, j2)
-    call get_owned_range( pai_y, ny, i1, i2)
+    call pai_x%get_owned_range( nx, j1, j2)
+    call pai_y%get_owned_range( ny, i1, i2)
 
   end subroutine get_owned_ranges
-
-  subroutine get_owned_range( pai, n, i1, i2)
-    !< Find the range d(i1:i2) owned by this process in an array d of size n,
-    !< which is either purely distributed (n = n_loc) or hybrid (n = n_nih)
-
-    ! In- and output variables:
-    type(type_par_arr_info), intent(in   ) :: pai
-    integer,                 intent(in   ) :: n
-    integer,                 intent(  out) :: i1, i2
-
-    if (n == pai%n_loc) then
-      i1 = 1
-    elseif (n == pai%n_nih) then
-      i1 = pai%i1 - pai%i1_nih + 1
-    else
-      call crash('array doesnt meet expected size for either distributed or hybrid distributed/shared memory')
-    end if
-    i2 = i1 + pai%n_loc - 1
-
-  end subroutine get_owned_range
 
 end submodule petsc_matrix_vector_multiplication

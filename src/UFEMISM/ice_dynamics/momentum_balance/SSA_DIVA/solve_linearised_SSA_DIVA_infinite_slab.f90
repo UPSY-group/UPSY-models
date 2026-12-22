@@ -38,10 +38,7 @@ contains
       BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, A, bb, uv_buv)
 
     ! Checksums
-    pai_buv%n      = self%mesh%pai_Tri%n      * 2
-    pai_buv%n_loc  = self%mesh%pai_Tri%n_loc  * 2
-    pai_buv%i1     = self%tiuv2n( self%mesh%pai_Tri%i1, 1)
-    pai_buv%i2     = self%tiuv2n( self%mesh%pai_Tri%i2, 2)
+    pai_buv = self%pai_buv()
     call checksum(          A     , 'A_CSR')
     call checksum( pai_buv, bb    , 'bb')
     call checksum( pai_buv, uv_buv, 'uv_buv')

@@ -15,9 +15,11 @@ module petsc_basic
     KSPSolve, KSPGMRES, KSPLGMRES, KSPFGMRES, KSPPGMRES, KSPBICG, KSPBCGS, KSPIBCGS, &
     PCBJACOBI, PCASM, PCGASM, PCGAMG, PCNONE, KSPSetType, PCSetType, KSPGetPC, MatDestroy, &
     MatDuplicate, MAT_COPY_VALUES, MatDiagonalScale, PETSC_NULL_VEC, MatAXPY, &
-    DIFFERENT_NONZERO_PATTERN, MatDiagonalSet, ADD_VALUES, MatScale
+    DIFFERENT_NONZERO_PATTERN, MatDiagonalSet, ADD_VALUES, MatScale, &
+    MatCreateVecs, VecPlaceArray, VecResetArray, MatGetOwnershipRangeColumn
   use assertions_basic, only: assert
-  use mpi_basic, only: par
+  use mpi_basic, only: par, sync_node
+  use parallel_array_info_type, only: type_par_arr_info
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use crash_mod, only: crash
   use mpi_f08, only: MPI_ALLGATHER, MPI_INTEGER, MPI_COMM_WORLD
@@ -56,16 +58,20 @@ module petsc_basic
       type(tMat),               intent(  out) :: A
     end subroutine mat_CSR2petsc
 
-    module subroutine multiply_PETSc_matrix_with_vector_1D( A, xx, yy)
-      type(tMat),                     intent(in   ) :: A
-      real(dp), dimension(:), target, intent(in   ) :: xx
-      real(dp), dimension(:), target, intent(  out) :: yy
+    module subroutine multiply_PETSc_matrix_with_vector_1D( A, pai_x, xx, pai_y, yy)
+      type(tMat),                                 intent(in   ) :: A
+      type(type_par_arr_info),                    intent(in   ) :: pai_x
+      real(dp), dimension(:), contiguous, target, intent(in   ) :: xx
+      type(type_par_arr_info),                    intent(in   ) :: pai_y
+      real(dp), dimension(:), contiguous, target, intent(  out) :: yy
     end subroutine multiply_PETSc_matrix_with_vector_1D
 
-    module subroutine multiply_PETSc_matrix_with_vector_2D( A, xx, yy)
-      type(tMat),               intent(in   ) :: A
-      real(dp), dimension(:,:), intent(in   ) :: xx
-      real(dp), dimension(:,:), intent(  out) :: yy
+    module subroutine multiply_PETSc_matrix_with_vector_2D( A, pai_x, xx, pai_y, yy)
+      type(tMat),                                   intent(in   ) :: A
+      type(type_par_arr_info),                      intent(in   ) :: pai_x
+      real(dp), dimension(:,:), contiguous, target, intent(in   ) :: xx
+      type(type_par_arr_info),                      intent(in   ) :: pai_y
+      real(dp), dimension(:,:), contiguous, target, intent(  out) :: yy
     end subroutine multiply_PETSc_matrix_with_vector_2D
 
     module subroutine solve_matrix_equation_CSR_PETSc( AA, bb, xx, rtol, abstol, &

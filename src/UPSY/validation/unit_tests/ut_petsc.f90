@@ -7,8 +7,9 @@ module ut_petsc
 #include <petsc/finclude/petscsys.h>
 
   use petsc, only: PetscErrorF, tMat, MatDestroy, tVec, VecDestroy, VecGetSize, VecGetOwnershipRange, &
-    VecGetValues
+    VecGetValues, MatAssembled
   use precisions, only: dp
+  use iso_c_binding, only: c_bool
   use mpi_basic, only: par
   use mpi_f08, only: MPI_ALLREDUCE, MPI_INTEGER, MPI_MIN, MPI_MAX
   use parallel_array_info_type, only: type_par_arr_info
@@ -299,6 +300,7 @@ contains
     character(len=1024)             :: test_name
     type(type_CSR_matrix_dp)        :: AA, AA2
     type(tMat)                      :: A
+    PetscBool                       :: is_assembled
     logical                         :: found_errors
     integer                         :: ierr
 
@@ -378,6 +380,10 @@ contains
 
     ! Check results
     call unit_test( test_tol ( AA, AA2, 1e-12_dp), test_name)
+
+    ! The PETSc matrix must be ready to use (i.e. assembled)
+    PetscCall( MatAssembled( A, is_assembled, ierr))
+    call unit_test( logical( is_assembled), trim( test_name) // '/assembled')
 
     ! Clean up after yourself
     PetscCall( MatDestroy( A, ierr))

@@ -8,7 +8,7 @@ module petsc_basic
     PETSC_COMM_WORLD, &
     tMat, MatGetSize, MatGetLocalSize, MatGetOwnershipRange, &
     MatGetRow, MatRestoreRow, MatCreateMPIAIJWithArrays, &
-    MatAssemblyBegin, MatAssemblyEnd, MAT_FINAL_ASSEMBLY, MatMult, VecDestroy, &
+    MatMult, VecDestroy, &
     tKSP, tPC, KSPcreate, KSPSetOperators, KSPSetInitialGuessNonzero, &
     PETSC_TRUE, KSPSetTolerances, PETSC_DEFAULT_REAL, KSPSetFromOptions, &
     KSPGetIterationNumber, KSPDestroy, KSPGetType, PCGetType, &
@@ -16,7 +16,8 @@ module petsc_basic
     PCBJACOBI, PCASM, PCGASM, PCGAMG, PCNONE, KSPSetType, PCSetType, KSPGetPC, MatDestroy, &
     MatDuplicate, MAT_COPY_VALUES, MatDiagonalScale, PETSC_NULL_VEC, MatAXPY, &
     DIFFERENT_NONZERO_PATTERN, MatDiagonalSet, ADD_VALUES, MatScale, &
-    MatCreateVecs, VecPlaceArray, VecResetArray, MatGetOwnershipRangeColumn
+    MatCreateVecs, VecPlaceArray, VecResetArray, MatGetOwnershipRangeColumn, &
+    MatGetInfo, MAT_LOCAL, sMatInfo
   use mpi_basic, only: par, sync_node
   use parallel_array_info_type, only: type_par_arr_info
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine

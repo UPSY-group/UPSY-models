@@ -1,122 +1,95 @@
 submodule(petsc_basic) petsc_vectors
+  !< Conversion between Fortran arrays and PETSc parallel vectors
+  !<
+  !< The Fortran array can be either purely distributed (size n_loc) or hybrid
+  !< distributed/shared (size n_nih, i.e. the node's shared array including
+  !< halos); the parallel array info (pai) is used to tell which, and to locate the
+  !< range owned by this process. Only that range is copied to/from the vector's
+  !< local storage (VecGetArray), so no communication is needed beyond PETSc's own
+  !< setup of the parallel layout when a vector is created. The halos of a hybrid
+  !< array are not updated by vec_petsc2double: do a halo exchange afterwards if
+  !< they are needed.
 
 #include <petsc/finclude/petscsys.h>
 
 contains
 
-  subroutine vec_double2petsc( xx, x)
-    ! Convert a regular 1-D Fortran double-precision array to a PETSc parallel vector
+  subroutine vec_double2petsc( pai, xx, x)
+    !< Convert a Fortran double-precision array to a (new) PETSc parallel vector
 
     ! In- and output variables:
-    real(dp), dimension(:), intent(in)  :: xx
-    type(tVec),             intent(out) :: x
+    type(type_par_arr_info), intent(in   ) :: pai
+    real(dp), dimension(:),  intent(in   ) :: xx
+    type(tVec),              intent(  out) :: x
 
     ! Local variables:
-    character(len=*), parameter  :: routine_name = 'vec_double2petsc'
-    integer                      :: ierr
-    integer                      :: nF_loc
-    integer, dimension(1:par%n)  :: nF_loc_all
-    integer                      :: nF_glob, i1F_glob, i2F_glob, iF_loc
-    integer, dimension(size(xx)) :: iP_glob
+    character(len=*), parameter     :: routine_name = 'vec_double2petsc'
+    integer                         :: ierr
+    integer                         :: i1, i2
+    real(dp), dimension(:), pointer :: x_loc
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! == Determine local and global size and local ownership range of Fortran vector
+    call pai%get_owned_range( size( xx,1), i1, i2)
 
-    ! Local size
-    nF_loc = size( xx,1)
-
-    ! Global size
-    call MPI_ALLGATHER( nF_loc, 1, MPI_INTEGER, nF_loc_all, 1, MPI_INTEGER, MPI_COMM_WORLD, ierr)
-    nF_glob = sum( nF_loc_all)
-
-    ! Local ownership ranges
-    i1F_glob = sum( nF_loc_all( 1:par%i)) + 1
-    i2F_glob = i1F_glob + nF_loc - 1
-
-    ! Create parallel vector
+    ! Create parallel vector with the same layout as the Fortran array
     PetscCall( VecCreate( PETSC_COMM_WORLD, x, ierr))
-    PetscCall( VecSetSizes( x, nF_loc, nF_glob, ierr))
+    PetscCall( VecSetSizes( x, pai%n_loc, pai%n, ierr))
     PetscCall( VecSetFromOptions( x, ierr))
 
-    ! Determine global PETSc indices
-    do iF_loc = 1, nF_loc
-      iP_glob( iF_loc) = i1F_glob - 2 + iF_loc
-    end do
+    ! Make sure all processes on this node are done writing to the (shared) input
+    ! before anyone starts reading it
+    call sync_node
 
-    ! Set PETSc vector values
-    PetscCall( VecSetValues( x, nF_loc, iP_glob, xx, INSERT_VALUES, ierr))
-
-    ! Assemble vectors, using the 2-step process:
-    !   VecAssemblyBegin(), VecAssemblyEnd()
-    ! Computations can be done while messages are in transition
-    ! by placing code between these two statements.
-
-    PetscCall( VecAssemblyBegin( x, ierr))
-    PetscCall( VecAssemblyEnd(   x, ierr))
+    ! Copy data into the vector's local storage
+    PetscCall( VecGetArray( x, x_loc, ierr))
+    x_loc = xx( i1:i2)
+    PetscCall( VecRestoreArray( x, x_loc, ierr))
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine vec_double2petsc
 
-  subroutine vec_petsc2double( x, xx)
-    ! Convert a PETSc parallel vector to a regular 1-D Fortran double-precision array
+  subroutine vec_petsc2double( x, pai, xx)
+    !< Convert a PETSc parallel vector to a Fortran double-precision array
 
     ! In- and output variables:
-    type(tVec),             intent(in)  :: x
-    real(dp), dimension(:), intent(out) :: xx
+    type(tVec),              intent(in   ) :: x
+    type(type_par_arr_info), intent(in   ) :: pai
+    real(dp), dimension(:),  intent(  out) :: xx
 
     ! Local variables:
-    character(len=*), parameter  :: routine_name = 'vec_petsc2double'
-    integer                      :: ierr
-    integer                      :: nF_loc
-    integer, dimension(1:par%n)  :: nF_loc_all
-    integer                      :: nF_glob, i1F_glob, i2F_glob, iF_loc
-    integer, dimension(size(xx)) :: iP_glob
-    integer                      :: nP_loc, nP_glob, i1P_glob, i2P_glob
+    character(len=*), parameter     :: routine_name = 'vec_petsc2double'
+    integer                         :: ierr
+    integer                         :: i1, i2, row1, row2
+    real(dp), dimension(:), pointer :: x_loc
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! == Determine local and global size and local ownership range of Fortran vector
+    call pai%get_owned_range( size( xx,1), i1, i2)
 
-    ! Local size
-    nF_loc = size( xx,1)
+    ! Safety: the vector must be distributed like the Fortran array
+    ! (PETSc ranges are 0-based and exclusive at the end)
+    PetscCall( VecGetOwnershipRange( x, row1, row2, ierr))
+    if (row1 /= pai%i1 - 1 .or. row2 /= pai%i2) then
+      call crash('parallel layout of PETSc vector doesnt match that of Fortran array!')
+    end if
 
-    ! Global size
-    call MPI_ALLGATHER( nF_loc, 1, MPI_INTEGER, nF_loc_all, 1, MPI_INTEGER, MPI_COMM_WORLD, ierr)
-    nF_glob = sum( nF_loc_all)
+    ! Make sure all processes on this node are done reading the (shared) output
+    ! before anyone starts writing to it
+    call sync_node
 
-    ! Local ownership ranges
-    i1F_glob = sum( nF_loc_all( 1:par%i)) + 1
-    i2F_glob = i1F_glob + nF_loc - 1
+    ! Copy data from the vector's local storage
+    PetscCall( VecGetArrayRead( x, x_loc, ierr))
+    xx( i1:i2) = x_loc
+    PetscCall( VecRestoreArrayRead( x, x_loc, ierr))
 
-    ! == Determine local and global size and local ownership range of PETSc vector
-
-    ! Local size
-    PetscCall( VecGetLocalSize( x, nP_loc, ierr))
-
-    ! Global size
-    PetscCall( VecGetSize( x, nP_glob, ierr))
-
-    ! Safety
-    PetscCall( VecGetOwnershipRange( x, i1P_glob, i2P_glob, ierr))
-
-    ! Safety
-    call assert( nF_loc == nP_loc, 'nF_loc /= nP_loc')
-    call assert( nF_glob == nP_glob, 'nF_glob /= nP_glob')
-    call assert( i1F_glob == i1P_glob+1, 'i1F_glob /= i1P_glob+1')
-    call assert( i2F_glob == i2P_glob, 'i2F_glob /= i2P_glob')
-
-    ! Determine global PETSc indices
-    do iF_loc = 1, nF_loc
-      iP_glob( iF_loc) = i1F_glob - 2 + iF_loc
-    end do
-
-    ! Get PETSc vector values
-    PetscCall( VecGetValues( x, nF_loc, iP_glob, xx, ierr))
+    ! Make sure all processes on this node are done writing to the (shared) output
+    ! before anyone reads it
+    call sync_node
 
     ! Finalise routine path
     call finalise_routine( routine_name)

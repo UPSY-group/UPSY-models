@@ -84,6 +84,7 @@ module momentum_balance_solver_SSADIVA
       procedure, public, nopass :: tiuv2n
       procedure, public, nopass :: n2ti
       procedure, public, nopass :: n2uv
+      procedure, public         :: pai_buv
 
       ! Linearised SSA/DIVA: PETSc block-matrix assembly and solve. The stiffness
       ! matrix and the load/solution vectors use the interleaved row/column
@@ -188,6 +189,50 @@ contains
     integer             :: uv
     uv = 2 - mod( n, 2)
   end function n2uv
+
+  function pai_buv( self) result( pai)
+    !< Parallel array info for the vectors of the linearised SSA/DIVA (indexed with
+    !< tiuv2n): each process owns the u and v of its own triangles. These vectors
+    !< are purely distributed, so there are no halos, and the "node-including-halos"
+    !< range is just the node's range.
+    class(atype_momentum_balance_solver_SSADIVA), intent(in) :: self
+    type(type_par_arr_info)                                  :: pai
+
+    associate( pai_Tri => self%mesh%pai_Tri)
+
+      pai%n       = 2 * pai_Tri%n
+
+      pai%i1      = tiuv2n( pai_Tri%i1, 1)
+      pai%i2      = tiuv2n( pai_Tri%i2, 2)
+      pai%n_loc   = 2 * pai_Tri%n_loc
+
+      pai%i1_node = tiuv2n( pai_Tri%i1_node, 1)
+      pai%i2_node = tiuv2n( pai_Tri%i2_node, 2)
+      pai%n_node  = 2 * pai_Tri%n_node
+
+    end associate
+
+    pai%i1_nih = pai%i1_node
+    pai%i2_nih = pai%i2_node
+    pai%n_nih  = pai%n_node
+
+    pai%i1_hle = 0
+    pai%i2_hle = -1
+    pai%n_hle  = 0
+
+    pai%i1_hli = 0
+    pai%i2_hli = -1
+    pai%n_hli  = 0
+
+    pai%i1_hre = 0
+    pai%i2_hre = -1
+    pai%n_hre  = 0
+
+    pai%i1_hri = 0
+    pai%i2_hri = -1
+    pai%n_hri  = 0
+
+  end function pai_buv
 
   subroutine allocate_shared_SSA_DIVA_variables( self)
 

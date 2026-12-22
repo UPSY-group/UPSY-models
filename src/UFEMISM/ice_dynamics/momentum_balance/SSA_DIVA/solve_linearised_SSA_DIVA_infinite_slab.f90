@@ -38,16 +38,14 @@ contains
       BC_prescr_mask_b, BC_prescr_u_b, BC_prescr_v_b, A, bb, uv_buv)
 
     ! Checksums
-    pai_buv%n      = self%mesh%pai_Tri%n      * 2
-    pai_buv%n_loc  = self%mesh%pai_Tri%n_loc  * 2
-    pai_buv%i1     = self%tiuv2n( self%mesh%pai_Tri%i1, 1)
-    pai_buv%i2     = self%tiuv2n( self%mesh%pai_Tri%i2, 2)
+    pai_buv = self%pai_buv()
     call checksum(          A     , 'A_CSR')
     call checksum( pai_buv, bb    , 'bb')
     call checksum( pai_buv, uv_buv, 'uv_buv')
 
     ! Use PETSc to solve the matrix equation
-    call solve_matrix_equation_PETSc( A, bb, uv_buv, self%PETSc_rtol, self%PETSc_abstol, n_Axb_its, &
+    call solve_matrix_equation_PETSc( A, pai_buv, bb, pai_buv, uv_buv, &
+      self%PETSc_rtol, self%PETSc_abstol, n_Axb_its, &
       PETSc_KSPtype = C%stress_balance_PETSc_KSPtype, PETSc_PCtype = C%stress_balance_PETSc_PCtype)
 
     ! Disentangle the u and v components of the velocity solution
@@ -259,9 +257,9 @@ contains
     call mat_CSR2petsc( self%mesh%M2_d2dxdy_b_b, M2_d2dxdy_b_b)
     call mat_CSR2petsc( self%mesh%M2_d2dy2_b_b, M2_d2dy2_b_b)
 
-    call vec_double2petsc( self%N_b,     N_b)
-    call vec_double2petsc( self%dN_dx_b, dN_dx_b)
-    call vec_double2petsc( self%dN_dy_b, dN_dy_b)
+    call vec_double2petsc( self%mesh%pai_Tri, self%N_b,     N_b)
+    call vec_double2petsc( self%mesh%pai_Tri, self%dN_dx_b, dN_dx_b)
+    call vec_double2petsc( self%mesh%pai_Tri, self%dN_dy_b, dN_dy_b)
 
     ! 4 N d2u/dx2 + 4 dN/dx du/dx + N d2u/dy2 + dN/dy du/dy - beta_b u ...
     call combine_diag_scaled(  M2_d2dx2_b_b , N_b    , 4._dp, Auu)

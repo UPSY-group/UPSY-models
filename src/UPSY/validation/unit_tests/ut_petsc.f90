@@ -6,13 +6,18 @@ module ut_petsc
 
 #include <petsc/finclude/petscsys.h>
 
-  use petsc, only: PetscErrorF, tMat, MatDestroy
+  use petsc, only: PetscErrorF, tMat, MatDestroy, tVec, VecDestroy, VecGetSize, VecGetOwnershipRange, &
+    VecGetValues, MatAssembled
   use precisions, only: dp
+  use iso_c_binding, only: c_bool
   use mpi_basic, only: par
+  use mpi_f08, only: MPI_ALLREDUCE, MPI_INTEGER, MPI_MIN, MPI_MAX
+  use parallel_array_info_type, only: type_par_arr_info
   use call_stack_and_comp_time_tracking, only: warning, crash, happy, init_routine, finalise_routine
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use CSR_matrix_vector_multiplication, only: multiply_CSR_matrix_with_vector_1D
-  use petsc_basic, only: mat_CSR2petsc, mat_petsc2CSR, multiply_petsc_matrix_with_vector_1D
+  use petsc_basic, only: mat_CSR2petsc, mat_petsc2CSR, multiply_petsc_matrix_with_vector_1D, &
+    vec_double2petsc, vec_petsc2double
   use tests_main
   use assertions_basic
   use ut_basic
@@ -46,6 +51,7 @@ contains
     test_name = trim( test_name_parent) // '/' // trim( test_name_local)
 
     ! Run all unit tests for the PETSc subroutines
+    call test_vec_double_petsc_conversion( test_name)
     call test_multiply_PETSc_matrix_with_vector_1D( test_name)
     call test_matrix_PETSc_CSR_conversion( test_name)
 
@@ -53,6 +59,75 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine unit_tests_petsc_main
+
+  subroutine test_vec_double_petsc_conversion( test_name_parent)
+    !< Test vec_double2petsc and vec_petsc2double
+
+    ! In/output variables:
+    character(len=*), intent(in) :: test_name_parent
+
+    ! Local variables:
+    character(len=1024), parameter      :: routine_name = 'test_vec_double_petsc_conversion'
+    character(len=1024), parameter      :: test_name_local = 'vec_double_petsc_conversion'
+    character(len=1024)                 :: test_name
+    real(dp), dimension(:), allocatable :: xx, xx2, xx_get
+    integer,  dimension(:), allocatable :: ii
+    type(tVec)                          :: x
+    type(type_par_arr_info)             :: pai
+    integer                             :: n_glob, i1, i2, i, ierr
+
+    ! Add routine to call stack
+    call init_routine( routine_name)
+
+    ! Safety - should be run on two cores
+    call assert( test_eq( par%n, 2), 'should be run on two cores')
+
+    ! Add test name to list
+    test_name = trim( test_name_parent) // '/' // trim( test_name_local)
+
+    ! Global vector [1, 2, 3, 4, 5, 6]; process 0 owns 1-2, process 1 owns 3-6
+    if (par%i == 0) then
+      xx = [1._dp, 2._dp]
+    else
+      xx = [3._dp, 4._dp, 5._dp, 6._dp]
+    end if
+
+    if (par%i == 0) then
+      call initialise_distributed_pai( 6, 1, 2, pai)
+    else
+      call initialise_distributed_pai( 6, 3, 6, pai)
+    end if
+
+    call vec_double2petsc( pai, xx, x)
+
+    ! Global size and ownership range (0-based, exclusive at the end)
+    PetscCall( VecGetSize( x, n_glob, ierr))
+    PetscCall( VecGetOwnershipRange( x, i1, i2, ierr))
+    call unit_test( test_eq( n_glob, 6), trim( test_name) // '/global_size')
+    if (par%i == 0) then
+      call unit_test( test_eq( i1, 0) .and. test_eq( i2, 2), trim( test_name) // '/ownership_range')
+    else
+      call unit_test( test_eq( i1, 2) .and. test_eq( i2, 6), trim( test_name) // '/ownership_range')
+    end if
+
+    ! Values, retrieved by global index
+    ii = [(i, i = i1, i2-1)]
+    allocate( xx_get( size( xx)))
+    PetscCall( VecGetValues( x, size( ii), ii, xx_get, ierr))
+    call unit_test( test_eq( xx_get, real( ii+1, dp)), trim( test_name) // '/values')
+
+    ! Round trip
+    allocate( xx2( size( xx)), source = 0._dp)
+    call vec_petsc2double( x, pai, xx2)
+    call unit_test( test_eq( xx2, xx), trim( test_name) // '/round_trip')
+
+    ! Clean up after yourself
+    PetscCall( VecDestroy( x, ierr))
+
+    ! Remove routine from call stack
+    call finalise_routine( routine_name)
+
+  end subroutine test_vec_double_petsc_conversion
 
   subroutine test_multiply_PETSc_matrix_with_vector_1D( test_name_parent)
     ! Test mmultiply_PETSc_matrix_with_vector_1D
@@ -67,6 +142,7 @@ contains
     type(type_CSR_matrix_dp)                :: AA
     type(tMat)                              :: A
     real(dp), dimension(:    ), allocatable :: xx, yy, yy_correct
+    type(type_par_arr_info)                 :: pai
     integer                                 :: ierr
 
     ! Add routine to call stack
@@ -156,7 +232,8 @@ contains
     call mat_CSR2petsc( AA, A)
 
     ! Perform the multiplication
-    call multiply_PETSc_matrix_with_vector_1D( A, xx, yy)
+    call initialise_distributed_pai( AA%m, AA%i1, AA%i2, pai)
+    call multiply_PETSc_matrix_with_vector_1D( A, pai, xx, pai, yy)
 
     ! Check results
     call unit_test( test_eq( yy, yy_correct), test_name)
@@ -172,6 +249,45 @@ contains
 
   end subroutine test_multiply_PETSc_matrix_with_vector_1D
 
+  subroutine initialise_distributed_pai( n, i1, i2, pai)
+    !< Parallel array info for a purely distributed vector (no halos), of which
+    !< this process owns elements i1:i2
+
+    ! In/output variables:
+    integer,                 intent(in   ) :: n, i1, i2
+    type(type_par_arr_info), intent(  out) :: pai
+
+    ! Local variables:
+    integer :: ierr
+
+    pai%n     = n
+    pai%i1    = i1
+    pai%i2    = i2
+    pai%n_loc = i2 + 1 - i1
+
+    call MPI_ALLREDUCE( pai%i1, pai%i1_node, 1, MPI_INTEGER, MPI_MIN, par%mpi_comm_node, ierr)
+    call MPI_ALLREDUCE( pai%i2, pai%i2_node, 1, MPI_INTEGER, MPI_MAX, par%mpi_comm_node, ierr)
+    pai%n_node = pai%i2_node + 1 - pai%i1_node
+
+    pai%i1_nih = pai%i1_node
+    pai%i2_nih = pai%i2_node
+    pai%n_nih  = pai%n_node
+
+    pai%i1_hle = 0
+    pai%i2_hle = -1
+    pai%n_hle  = 0
+    pai%i1_hli = 0
+    pai%i2_hli = -1
+    pai%n_hli  = 0
+    pai%i1_hre = 0
+    pai%i2_hre = -1
+    pai%n_hre  = 0
+    pai%i1_hri = 0
+    pai%i2_hri = -1
+    pai%n_hri  = 0
+
+  end subroutine initialise_distributed_pai
+
   subroutine test_matrix_PETSc_CSR_conversion( test_name_parent)
     ! Test matrix conversion between PETSc and CSR formats
 
@@ -184,6 +300,7 @@ contains
     character(len=1024)             :: test_name
     type(type_CSR_matrix_dp)        :: AA, AA2
     type(tMat)                      :: A
+    PetscBool                       :: is_assembled
     logical                         :: found_errors
     integer                         :: ierr
 
@@ -263,6 +380,10 @@ contains
 
     ! Check results
     call unit_test( test_tol ( AA, AA2, 1e-12_dp), test_name)
+
+    ! The PETSc matrix must be ready to use (i.e. assembled)
+    PetscCall( MatAssembled( A, is_assembled, ierr))
+    call unit_test( logical( is_assembled), trim( test_name) // '/assembled')
 
     ! Clean up after yourself
     PetscCall( MatDestroy( A, ierr))

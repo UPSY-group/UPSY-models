@@ -30,9 +30,14 @@ module petsc_basic
 
   public :: vec_double2petsc, vec_petsc2double
   public :: mat_petsc2CSR, mat_CSR2petsc
-  public :: multiply_PETSc_matrix_with_vector_1D, multiply_PETSc_matrix_with_vector_2D
+  public :: multiply_PETSc_matrix_with_vector
   public :: solve_matrix_equation_CSR_PETSc, solve_matrix_equation_PETSc
   public :: combine_diag_scaled, add_diag_scaled, add_to_diagonal
+
+  interface multiply_PETSc_matrix_with_vector
+    procedure :: multiply_PETSc_matrix_with_vector_1D
+    procedure :: multiply_PETSc_matrix_with_vector_2D
+  end interface multiply_PETSc_matrix_with_vector
 
   ! Interfaces for procedures defined in submodules
   interface

@@ -12,8 +12,7 @@ module ut_mpi_petsc_matrix_vector_multiplication
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use petsc, only: PetscErrorF, tMat, MatDestroy
-  use petsc_basic, only: mat_CSR2petsc, multiply_PETSc_matrix_with_vector_1D, &
-    multiply_PETSc_matrix_with_vector_2D
+  use petsc_basic, only: mat_CSR2petsc, multiply_PETSc_matrix_with_vector
   use parallel_array_info_type, only: type_par_arr_info
   use mpi_distributed_shared_memory, only: allocate_dist_shared, deallocate_dist_shared, &
     dist_to_hybrid, hybrid_to_dist
@@ -113,38 +112,38 @@ contains
     ! == 1-D ==
 
     y = 0._dp
-    call multiply_PETSc_matrix_with_vector_1D( A, pai, x, pai, y)
+    call multiply_PETSc_matrix_with_vector( A, pai, x, pai, y)
     call check( test_tol( y, y_correct, 1e-10_dp), trim( test_name) // '_1D_dist_dist')
 
-    call multiply_PETSc_matrix_with_vector_1D( A, pai, x, pai, y_nih)
+    call multiply_PETSc_matrix_with_vector( A, pai, x, pai, y_nih)
     call hybrid_to_dist( pai, y_nih, y)
     call check( test_tol( y, y_correct, 1e-10_dp), trim( test_name) // '_1D_dist_hybrid')
 
     y = 0._dp
-    call multiply_PETSc_matrix_with_vector_1D( A, pai, x_nih, pai, y)
+    call multiply_PETSc_matrix_with_vector( A, pai, x_nih, pai, y)
     call check( test_tol( y, y_correct, 1e-10_dp), trim( test_name) // '_1D_hybrid_dist')
 
     y_nih( pai%i1-pai%i1_nih+1) = 0._dp
-    call multiply_PETSc_matrix_with_vector_1D( A, pai, x_nih, pai, y_nih)
+    call multiply_PETSc_matrix_with_vector( A, pai, x_nih, pai, y_nih)
     call hybrid_to_dist( pai, y_nih, y)
     call check( test_tol( y, y_correct, 1e-10_dp), trim( test_name) // '_1D_hybrid_hybrid')
 
     ! == 2-D ==
 
     y2 = 0._dp
-    call multiply_PETSc_matrix_with_vector_2D( A, pai, x2, pai, y2)
+    call multiply_PETSc_matrix_with_vector( A, pai, x2, pai, y2)
     call check( test_tol( y2, y2_correct, 1e-10_dp), trim( test_name) // '_2D_dist_dist')
 
-    call multiply_PETSc_matrix_with_vector_2D( A, pai, x2, pai, y2_nih)
+    call multiply_PETSc_matrix_with_vector( A, pai, x2, pai, y2_nih)
     call hybrid_to_dist( pai, nz, y2_nih, y2)
     call check( test_tol( y2, y2_correct, 1e-10_dp), trim( test_name) // '_2D_dist_hybrid')
 
     y2 = 0._dp
-    call multiply_PETSc_matrix_with_vector_2D( A, pai, x2_nih, pai, y2)
+    call multiply_PETSc_matrix_with_vector( A, pai, x2_nih, pai, y2)
     call check( test_tol( y2, y2_correct, 1e-10_dp), trim( test_name) // '_2D_hybrid_dist')
 
     y2_nih( pai%i1-pai%i1_nih+1,:) = 0._dp
-    call multiply_PETSc_matrix_with_vector_2D( A, pai, x2_nih, pai, y2_nih)
+    call multiply_PETSc_matrix_with_vector( A, pai, x2_nih, pai, y2_nih)
     call hybrid_to_dist( pai, nz, y2_nih, y2)
     call check( test_tol( y2, y2_correct, 1e-10_dp), trim( test_name) // '_2D_hybrid_hybrid')
 

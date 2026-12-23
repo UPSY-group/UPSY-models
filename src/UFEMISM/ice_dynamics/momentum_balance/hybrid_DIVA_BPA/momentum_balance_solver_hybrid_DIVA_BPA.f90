@@ -326,7 +326,7 @@ contains
       call self%BPA%calc_strain_rates( Glens_flow_law_epsilon_sq_0_applied)
 
       ! Calculate the effective viscosity for the current velocity solution
-      call self%BPA%calc_effective_viscosity( ice, geom, Glens_flow_law_epsilon_sq_0_applied)
+      call self%BPA%calc_effective_viscosity( ice, geom, flow_law, Glens_flow_law_epsilon_sq_0_applied)
 
       ! Calculate the basal friction coefficient betab for the current velocity solution
       call self%BPA%calc_applied_basal_friction_coefficient( ice, geom, bed_roughness)

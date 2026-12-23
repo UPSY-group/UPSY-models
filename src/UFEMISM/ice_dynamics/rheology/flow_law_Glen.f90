@@ -269,7 +269,14 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    call map_ak_bks( self%mesh, self%mesh%M_map_ak_bks, self%A_flow_ak, self%A_flow_bks)
+    if (allocated( self%mesh%M_map_ak_bks%ptr)) then
+      ! NOTE - the 3D mesh operators are constructed only when using
+      ! the BPA. Since that's also the only reason we'd need A_flow_bks,
+      ! it is not a problem in practice
+      call map_ak_bks( self%mesh, self%mesh%M_map_ak_bks, self%A_flow_ak, self%A_flow_bks)
+    else
+      self%A_flow_bks( self%mesh%ti1:self%mesh%ti2,:) = NaN
+    end if
 
     ! Finalise routine path
     call finalise_routine( routine_name)

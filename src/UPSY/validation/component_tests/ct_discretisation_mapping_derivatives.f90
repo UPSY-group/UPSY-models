@@ -16,8 +16,8 @@ module ct_discretisation_mapping_derivatives
   use petsc_basic, only: multiply_PETSc_matrix_with_vector
   use mesh_disc_apply_operators, only: ddx_a_a_2D, ddy_a_a_2D, &
     map_a_b_2D, ddx_a_b_2D, ddy_a_b_2D, &
-    map_b_a_2D, ddx_b_a_2D, ddy_b_a_2D!, &
-    ! ddx_b_b_2D, ddy_b_b_2D
+    map_b_a_2D, ddx_b_a_2D, ddy_b_a_2D, &
+    ddx_b_b_2D, ddy_b_b_2D
 
   implicit none
 
@@ -307,19 +307,13 @@ contains
     call ddx_a_b_2D( mesh, d_a_ex, ddx_a_b)
 
     call ddx_b_a_2D( mesh, d_b_ex, ddx_b_a)
-    ! call ddx_b_b_2D( mesh, d_b_ex, ddx_b_b)
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_ddx_b_b, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, ddx_b_b, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
+    call ddx_b_b_2D( mesh, d_b_ex, ddx_b_b)
 
     call ddy_a_a_2D( mesh, d_a_ex, ddy_a_a)
     call ddy_a_b_2D( mesh, d_a_ex, ddy_a_b)
 
     call ddy_b_a_2D( mesh, d_b_ex, ddy_b_a)
-    ! call ddy_b_b_2D( mesh, d_b_ex, ddy_b_b)
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_ddy_b_b, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, ddy_b_b, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
+    call ddy_b_b_2D( mesh, d_b_ex, ddy_b_b)
 
 
 

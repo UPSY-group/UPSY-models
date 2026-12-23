@@ -236,8 +236,8 @@ module mesh_basic
     type(tMat)                       :: M_ddx_b_a
     type(tMat)                       :: M_ddy_b_a
     ! b-grid (triangles) to b-grid (triangles)
-    type(type_CSR_matrix_dp)         :: M_ddx_b_b
-    type(type_CSR_matrix_dp)         :: M_ddy_b_b
+    type(tMat)                       :: M_ddx_b_b
+    type(tMat)                       :: M_ddy_b_b
 
     ! b-grid (triangles) to b-grid (triangles), 2nd-order accurate
     type(type_CSR_matrix_dp)         :: M2_ddx_b_b
@@ -457,6 +457,9 @@ contains
     PetscCall( MatDestroy( mesh%M_map_b_a, ierr))
     PetscCall( MatDestroy( mesh%M_ddx_b_a, ierr))
     PetscCall( MatDestroy( mesh%M_ddy_b_a, ierr))
+
+    PetscCall( MatDestroy( mesh%M_ddx_b_b, ierr))
+    PetscCall( MatDestroy( mesh%M_ddy_b_b, ierr))
 
   end subroutine finalise
 

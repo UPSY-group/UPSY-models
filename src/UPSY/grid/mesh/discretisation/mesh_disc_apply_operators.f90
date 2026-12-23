@@ -192,49 +192,49 @@ contains
     call finalise_routine( routine_name)
   end subroutine ddy_b_a_3D
 
-  ! subroutine ddx_b_b_2D( mesh, d_b, ddx_b)
-  !   type(type_mesh),        intent(in   ) :: mesh
-  !   real(dp), dimension(:), intent(in   ) :: d_b
-  !   real(dp), dimension(:), intent(  out) :: ddx_b
-  !   character(len=*), parameter :: routine_name = 'ddx_b_b_2D'
-  !   call init_routine( routine_name)
-  !   call multiply_PETSc_matrix_with_vector( mesh%M_ddx_b_b, &
-  !     mesh%pai_Tri, d_b, mesh%pai_Tri, ddx_b)
-  !   call finalise_routine( routine_name)
-  ! end subroutine ddx_b_b_2D
+  subroutine ddx_b_b_2D( mesh, d_b, ddx_b)
+    type(type_mesh),        intent(in   ) :: mesh
+    real(dp), dimension(:), intent(in   ) :: d_b
+    real(dp), dimension(:), intent(  out) :: ddx_b
+    character(len=*), parameter :: routine_name = 'ddx_b_b_2D'
+    call init_routine( routine_name)
+    call multiply_PETSc_matrix_with_vector( mesh%M_ddx_b_b, &
+      mesh%pai_Tri, d_b, mesh%pai_Tri, ddx_b)
+    call finalise_routine( routine_name)
+  end subroutine ddx_b_b_2D
 
-  ! subroutine ddx_b_b_3D( mesh, d_b, ddx_b)
-  !   type(type_mesh),          intent(in   ) :: mesh
-  !   real(dp), dimension(:,:), intent(in   ) :: d_b
-  !   real(dp), dimension(:,:), intent(  out) :: ddx_b
-  !   character(len=*), parameter :: routine_name = 'ddx_b_b_3D'
-  !   call init_routine( routine_name)
-  !   call multiply_PETSc_matrix_with_vector( mesh%M_ddx_b_b, &
-  !     mesh%pai_Tri, d_b, mesh%pai_Tri, ddx_b)
-  !   call finalise_routine( routine_name)
-  ! end subroutine ddx_b_b_3D
+  subroutine ddx_b_b_3D( mesh, d_b, ddx_b)
+    type(type_mesh),          intent(in   ) :: mesh
+    real(dp), dimension(:,:), intent(in   ) :: d_b
+    real(dp), dimension(:,:), intent(  out) :: ddx_b
+    character(len=*), parameter :: routine_name = 'ddx_b_b_3D'
+    call init_routine( routine_name)
+    call multiply_PETSc_matrix_with_vector( mesh%M_ddx_b_b, &
+      mesh%pai_Tri, d_b, mesh%pai_Tri, ddx_b)
+    call finalise_routine( routine_name)
+  end subroutine ddx_b_b_3D
 
-  ! subroutine ddy_b_b_2D( mesh, d_b, ddy_b)
-  !   type(type_mesh),        intent(in   ) :: mesh
-  !   real(dp), dimension(:), intent(in   ) :: d_b
-  !   real(dp), dimension(:), intent(  out) :: ddy_b
-  !   character(len=*), parameter :: routine_name = 'ddy_b_b_2D'
-  !   call init_routine( routine_name)
-  !   call multiply_PETSc_matrix_with_vector( mesh%M_ddy_b_b, &
-  !     mesh%pai_Tri, d_b, mesh%pai_Tri, ddy_b)
-  !   call finalise_routine( routine_name)
-  ! end subroutine ddy_b_b_2D
+  subroutine ddy_b_b_2D( mesh, d_b, ddy_b)
+    type(type_mesh),        intent(in   ) :: mesh
+    real(dp), dimension(:), intent(in   ) :: d_b
+    real(dp), dimension(:), intent(  out) :: ddy_b
+    character(len=*), parameter :: routine_name = 'ddy_b_b_2D'
+    call init_routine( routine_name)
+    call multiply_PETSc_matrix_with_vector( mesh%M_ddy_b_b, &
+      mesh%pai_Tri, d_b, mesh%pai_Tri, ddy_b)
+    call finalise_routine( routine_name)
+  end subroutine ddy_b_b_2D
 
-  ! subroutine ddy_b_b_3D( mesh, d_b, ddy_b)
-  !   type(type_mesh),          intent(in   ) :: mesh
-  !   real(dp), dimension(:,:), intent(in   ) :: d_b
-  !   real(dp), dimension(:,:), intent(  out) :: ddy_b
-  !   character(len=*), parameter :: routine_name = 'ddy_b_b_3D'
-  !   call init_routine( routine_name)
-  !   call multiply_PETSc_matrix_with_vector( mesh%M_ddy_b_b, &
-  !     mesh%pai_Tri, d_b, mesh%pai_Tri, ddy_b)
-  !   call finalise_routine( routine_name)
-  ! end subroutine ddy_b_b_3D
+  subroutine ddy_b_b_3D( mesh, d_b, ddy_b)
+    type(type_mesh),          intent(in   ) :: mesh
+    real(dp), dimension(:,:), intent(in   ) :: d_b
+    real(dp), dimension(:,:), intent(  out) :: ddy_b
+    character(len=*), parameter :: routine_name = 'ddy_b_b_3D'
+    call init_routine( routine_name)
+    call multiply_PETSc_matrix_with_vector( mesh%M_ddy_b_b, &
+      mesh%pai_Tri, d_b, mesh%pai_Tri, ddy_b)
+    call finalise_routine( routine_name)
+  end subroutine ddy_b_b_3D
 
   subroutine calc_3D_gradient_bk_ak( mesh, AA, d_bk, grad_d_ak)
     ! Apply a 3-D gradient operator to a 3-D data field

@@ -109,8 +109,8 @@ contains
             i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &
             self%ct%projection%name(), self%ct%xmin, self%ct%xmax, self%ct%ymin, self%ct%ymax)
           call M0_CSR%identity( g%nTri, g%nTri_loc, g%pai_Tri, g%pai_Tri)
-          M_ddx_CSR = g%M_ddx_b_b
-          M_ddy_CSR = g%M_ddy_b_b
+          call mat_petsc2CSR( g%M_ddx_b_b, M_ddx_CSR)
+          call mat_petsc2CSR( g%M_ddy_b_b, M_ddy_CSR)
         elseif (self%ct%Arakawa_grid_src == Arakawa_grid%c()) then
           call crash('remapping from mesh edges not (yet) supported')
         else

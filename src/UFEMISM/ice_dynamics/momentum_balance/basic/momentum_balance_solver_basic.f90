@@ -223,7 +223,7 @@ contains
     class(atype_momentum_balance_solver),             intent(inout) :: self
     class(atype_ice_model_data),                      intent(inout) :: ice
     class(atype_ice_geometry_model_data),             intent(in   ) :: geom
-    class(atype_flow_law),                            intent(in   ) :: flow_law
+    class(atype_flow_law),                            intent(inout) :: flow_law
     type(type_bed_roughness_model),                   intent(in   ) :: bed_roughness
     class(atype_ice_velocity_model),                  intent(inout) :: vel
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: BMB
@@ -246,6 +246,7 @@ contains
     ! Run stuff that is common to all basic momentum balance solvers
     call self%sliding_law%run_model()
     call calc_ice_rheology_Glen( self%mesh, ice, geom)
+    call flow_law%calc_flow_law_prefactors( ice, geom)
 
     ! Run stuff that is specific to each individual basic momentum balance solver
     call self%run_momentum_balance_solver( ice, geom, flow_law, bed_roughness, &

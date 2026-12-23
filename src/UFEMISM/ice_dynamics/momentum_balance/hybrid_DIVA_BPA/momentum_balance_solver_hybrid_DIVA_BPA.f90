@@ -311,7 +311,7 @@ contains
       call self%DIVA%calc_vertical_shear_strain_rates()
 
       ! Calculate the effective viscosity for the current velocity solution
-      call self%DIVA%calc_effective_viscosity( ice, geom, Glens_flow_law_epsilon_sq_0_applied)
+      call self%DIVA%calc_effective_viscosity( ice, geom, flow_law, Glens_flow_law_epsilon_sq_0_applied)
 
       ! Calculate the F-integrals
       call self%DIVA%calc_F_integrals( geom)

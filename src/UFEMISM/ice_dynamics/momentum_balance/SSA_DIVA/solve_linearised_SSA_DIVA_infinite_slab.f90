@@ -242,55 +242,42 @@ contains
     type(tMat),                                       intent(  out) :: Auu, Auv, Avu, Avv
 
     ! Local variables:
-    character(len=*), parameter         :: routine_name = 'build_SSA_DIVA_stiffness_blocks_petsc'
-    type(tMat)                          :: M2_ddx_b_b, M2_ddy_b_b, M2_d2dx2_b_b, M2_d2dxdy_b_b, M2_d2dy2_b_b
-    type(tVec)                          :: N_b, dN_dx_b, dN_dy_b
-    integer                             :: ierr
+    character(len=*), parameter :: routine_name = 'build_SSA_DIVA_stiffness_blocks_petsc'
+    type(tVec)                  :: N_b, dN_dx_b, dN_dy_b
+    integer                     :: ierr
 
     ! Add routine to path
     call init_routine( routine_name)
-
-    ! Convert operator matrices from UPSY CSR-format to PETSc matrices
-    call mat_CSR2petsc( self%mesh%M2_ddx_b_b, M2_ddx_b_b)
-    call mat_CSR2petsc( self%mesh%M2_ddy_b_b, M2_ddy_b_b)
-    call mat_CSR2petsc( self%mesh%M2_d2dx2_b_b, M2_d2dx2_b_b)
-    call mat_CSR2petsc( self%mesh%M2_d2dxdy_b_b, M2_d2dxdy_b_b)
-    call mat_CSR2petsc( self%mesh%M2_d2dy2_b_b, M2_d2dy2_b_b)
 
     call vec_double2petsc( self%mesh%pai_Tri, self%N_b,     N_b)
     call vec_double2petsc( self%mesh%pai_Tri, self%dN_dx_b, dN_dx_b)
     call vec_double2petsc( self%mesh%pai_Tri, self%dN_dy_b, dN_dy_b)
 
     ! 4 N d2u/dx2 + 4 dN/dx du/dx + N d2u/dy2 + dN/dy du/dy - beta_b u ...
-    call combine_diag_scaled(  M2_d2dx2_b_b , N_b    , 4._dp, Auu)
-    call add_diag_scaled( Auu, M2_ddx_b_b   , dN_dx_b, 4._dp)
-    call add_diag_scaled( Auu, M2_d2dy2_b_b , N_b    , 1._dp)
-    call add_diag_scaled( Auu, M2_ddy_b_b   , dN_dy_b, 1._dp)
+    call combine_diag_scaled(  self%mesh%M2_d2dx2_b_b , N_b    , 4._dp, Auu)
+    call add_diag_scaled( Auu, self%mesh%M2_ddx_b_b   , dN_dx_b, 4._dp)
+    call add_diag_scaled( Auu, self%mesh%M2_d2dy2_b_b , N_b    , 1._dp)
+    call add_diag_scaled( Auu, self%mesh%M2_ddy_b_b   , dN_dy_b, 1._dp)
     call add_to_diagonal( Auu, -1._dp, u_ii_term)
 
     ! ... + 3 N d2v/dxdy + 2 dN/dx dv/dy + dN/dy dv/dx = -tau_dx
-    call combine_diag_scaled(  M2_d2dxdy_b_b, N_b    , 3._dp, Auv)
-    call add_diag_scaled( Auv, M2_ddy_b_b   , dN_dx_b, 2._dp)
-    call add_diag_scaled( Auv, M2_ddx_b_b   , dN_dy_b, 1._dp)
+    call combine_diag_scaled(  self%mesh%M2_d2dxdy_b_b, N_b    , 3._dp, Auv)
+    call add_diag_scaled( Auv, self%mesh%M2_ddy_b_b   , dN_dx_b, 2._dp)
+    call add_diag_scaled( Auv, self%mesh%M2_ddx_b_b   , dN_dy_b, 1._dp)
 
     ! 4 N d2v/dy2  + 4 dN/dy dv/dy + N d2v/dx2 + dN/dx dv/dx - beta_b v ...
-    call combine_diag_scaled(  M2_d2dy2_b_b , N_b    , 4._dp, Avv)
-    call add_diag_scaled( Avv, M2_ddy_b_b   , dN_dy_b, 4._dp)
-    call add_diag_scaled( Avv, M2_d2dx2_b_b , N_b    , 1._dp)
-    call add_diag_scaled( Avv, M2_ddx_b_b   , dN_dx_b, 1._dp)
+    call combine_diag_scaled(  self%mesh%M2_d2dy2_b_b , N_b    , 4._dp, Avv)
+    call add_diag_scaled( Avv, self%mesh%M2_ddy_b_b   , dN_dy_b, 4._dp)
+    call add_diag_scaled( Avv, self%mesh%M2_d2dx2_b_b , N_b    , 1._dp)
+    call add_diag_scaled( Avv, self%mesh%M2_ddx_b_b   , dN_dx_b, 1._dp)
     call add_to_diagonal( Avv, -1._dp, u_ii_term)
 
     ! ... + 3 N d2u/dxdy + 2 dN/dy du/dx + dN/dx du/dy = -tau_dy
-    call combine_diag_scaled(  M2_d2dxdy_b_b, N_b    , 3._dp, Avu)
-    call add_diag_scaled( Avu, M2_ddx_b_b   , dN_dy_b, 2._dp)
-    call add_diag_scaled( Avu, M2_ddy_b_b   , dN_dx_b, 1._dp)
+    call combine_diag_scaled(  self%mesh%M2_d2dxdy_b_b, N_b    , 3._dp, Avu)
+    call add_diag_scaled( Avu, self%mesh%M2_ddx_b_b   , dN_dy_b, 2._dp)
+    call add_diag_scaled( Avu, self%mesh%M2_ddy_b_b   , dN_dx_b, 1._dp)
 
     ! Clean up after yourself
-    PetscCall( MatDestroy( M2_ddx_b_b   , ierr))
-    PetscCall( MatDestroy( M2_ddy_b_b   , ierr))
-    PetscCall( MatDestroy( M2_d2dx2_b_b , ierr))
-    PetscCall( MatDestroy( M2_d2dxdy_b_b, ierr))
-    PetscCall( MatDestroy( M2_d2dy2_b_b , ierr))
     PetscCall( VecDestroy( N_b    , ierr))
     PetscCall( VecDestroy( dN_dx_b, ierr))
     PetscCall( VecDestroy( dN_dy_b, ierr))

@@ -12,7 +12,7 @@ module ct_discretisation_solve_Laplace_eq
   use mpi_f08, only: MPI_COMM_WORLD, MPI_BCAST, MPI_CHAR, MPI_WIN
   use mpi_distributed_shared_memory, only: allocate_dist_shared, deallocate_dist_shared
   use CSR_matrix_mod, only: type_CSR_matrix_dp
-  use petsc_basic, only: solve_matrix_equation_csr_petsc
+  use petsc_basic, only: mat_petsc2CSR, solve_matrix_equation_csr_petsc
   use netcdf_io_main
 
   implicit none
@@ -62,6 +62,8 @@ contains
 
     ! Local variables:
     character(len=1024), parameter      :: routine_name = 'run_Laplace_eq_solving_test_on_mesh'
+    type(type_CSR_matrix_dp)            :: M2_d2dx2_b_b
+    type(type_CSR_matrix_dp)            :: M2_d2dy2_b_b
     type(type_mesh)                     :: mesh
     integer                             :: ncid
     real(dp), dimension(:), allocatable :: f_ex, f_disc
@@ -98,6 +100,9 @@ contains
     !       Solution: f = -c/4 r0^2 + c/4 (x^2 + y^2)
     ! =========================================================
 
+    call mat_petsc2CSR( mesh%M2_d2dx2_b_b, M2_d2dx2_b_b)
+    call mat_petsc2CSR( mesh%M2_d2dy2_b_b, M2_d2dy2_b_b)
+
     allocate( f_disc( mesh%ti1: mesh%ti2), source = 0._dp)
     allocate( f_ex  ( mesh%ti1: mesh%ti2), source = 0._dp)
     allocate( bb    ( mesh%ti1: mesh%ti2), source = 0._dp)
@@ -117,7 +122,7 @@ contains
     ncols_loc       = mesh%nTri_loc
     nrows           = mesh%nTri          ! to
     nrows_loc       = mesh%nTri_loc
-    nnz_est_proc    = mesh%M2_ddx_b_b%nnz
+    nnz_est_proc    = M2_d2dx2_b_b%nnz
 
     call AA%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc)
 
@@ -141,8 +146,8 @@ contains
         ! d2f/dx2 + d2f/dy2 = c
 
         ! Read coefficients of the operator matrices
-        call mesh%M2_d2dx2_b_b%read_single_row( ti, single_row_ind, single_row_d2dx2_val, single_row_nnz)
-        call mesh%M2_d2dy2_b_b%read_single_row( ti, single_row_ind, single_row_d2dy2_val, single_row_nnz)
+        call M2_d2dx2_b_b%read_single_row( ti, single_row_ind, single_row_d2dx2_val, single_row_nnz)
+        call M2_d2dy2_b_b%read_single_row( ti, single_row_ind, single_row_d2dy2_val, single_row_nnz)
 
         do k = 1, single_row_nnz
           tj = single_row_ind( k)

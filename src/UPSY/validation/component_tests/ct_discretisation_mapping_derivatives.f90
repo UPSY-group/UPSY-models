@@ -315,23 +315,16 @@ contains
     call ddy_b_a_2D( mesh, d_b_ex, ddy_b_a)
     call ddy_b_b_2D( mesh, d_b_ex, ddy_b_b)
 
-
-
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M2_ddx_b_b, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, ddx_b_b_2nd, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M2_ddy_b_b, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, ddy_b_b_2nd, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M2_d2dx2_b_b, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, d2dx2_b_b_2nd, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M2_d2dxdy_b_b, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, d2dxdy_b_b_2nd, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M2_d2dy2_b_b, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, d2dy2_b_b_2nd, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
+    call multiply_PETSc_matrix_with_vector( mesh%M2_ddx_b_b, &
+      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, ddx_b_b_2nd)
+    call multiply_PETSc_matrix_with_vector( mesh%M2_ddy_b_b, &
+      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, ddy_b_b_2nd)
+    call multiply_PETSc_matrix_with_vector( mesh%M2_d2dx2_b_b, &
+      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, d2dx2_b_b_2nd)
+    call multiply_PETSc_matrix_with_vector( mesh%M2_d2dxdy_b_b, &
+      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, d2dxdy_b_b_2nd)
+    call multiply_PETSc_matrix_with_vector( mesh%M2_d2dy2_b_b, &
+      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, d2dy2_b_b_2nd)
 
     ! Remove routine from call stack
     call finalise_routine( routine_name)

@@ -691,7 +691,6 @@ contains
 
     ! Local variables:
     character(len=*), parameter         :: routine_name = 'calc_Jacobian_contribution_N'
-    type(tMat) :: D2x, D2y, D2xy
     type(tMat) :: G_u, G_v, Row_u, Row_v, Auu, Auv, Avu, Avv
     type(tVec) :: gxx_vec, gsh_vec, gyy_vec, coef_map_u_vec, coef_map_v_vec
     real(dp), dimension(:), allocatable :: uxx, uyy, uxy, vxx, vyy, vxy
@@ -701,19 +700,26 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    call mat_CSR2petsc( self%mesh%M2_d2dx2_b_b,  D2x)
-    call mat_CSR2petsc( self%mesh%M2_d2dy2_b_b,  D2y)
-    call mat_CSR2petsc( self%mesh%M2_d2dxdy_b_b, D2xy)
+    allocate( uxx( self%mesh%ti1:self%mesh%ti2))
+    allocate( vxx( self%mesh%ti1:self%mesh%ti2))
+    allocate( uyy( self%mesh%ti1:self%mesh%ti2))
+    allocate( vyy( self%mesh%ti1:self%mesh%ti2))
+    allocate( uxy( self%mesh%ti1:self%mesh%ti2))
+    allocate( vxy( self%mesh%ti1:self%mesh%ti2))
 
-    allocate( uxx( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector( D2x, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uxx)
-    allocate( vxx( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector( D2x, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vxx)
-    allocate( uyy( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector( D2y, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uyy)
-    allocate( vyy( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector( D2y, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vyy)
-    allocate( uxy( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector( D2xy, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uxy)
-    allocate( vxy( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector( D2xy, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vxy)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dx2_b_b , self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uxx)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dx2_b_b , self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vxx)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dy2_b_b , self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uyy)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dy2_b_b , self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vyy)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dxdy_b_b, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uxy)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dxdy_b_b, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vxy)
 
-    allocate( coef_map_u( self%mesh%ti1:self%mesh%ti2)); coef_map_u = 4._dp*uxx + uyy + 3._dp*vxy
-    allocate( coef_map_v( self%mesh%ti1:self%mesh%ti2)); coef_map_v = 4._dp*vyy + vxx + 3._dp*uxy
+    allocate( coef_map_u( self%mesh%ti1:self%mesh%ti2))
+    allocate( coef_map_v( self%mesh%ti1:self%mesh%ti2))
+
+    coef_map_u = 4._dp*uxx + uyy + 3._dp*vxy
+    coef_map_v = 4._dp*vyy + vxx + 3._dp*uxy
+
     call vec_double2petsc( self%mesh%pai_Tri, coef_map_u, coef_map_u_vec)
     call vec_double2petsc( self%mesh%pai_Tri, coef_map_v, coef_map_v_vec)
 
@@ -735,7 +741,6 @@ contains
     call self%combine_uv_blocks_interleaved( Auu, Auv, Avu, Avv, J_N)
     call zero_BC_rows_in_jacobian_term( self, J_N)
 
-    call MatDestroy( D2x, ierr); call MatDestroy( D2y, ierr); call MatDestroy( D2xy, ierr)
     call MatDestroy( G_u, ierr); call MatDestroy( G_v, ierr)
     call MatDestroy( Row_u, ierr); call MatDestroy( Row_v, ierr)
     call MatDestroy( Auu, ierr); call MatDestroy( Auv, ierr); call MatDestroy( Avu, ierr); call MatDestroy( Avv, ierr)
@@ -766,7 +771,6 @@ contains
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'calc_Jacobian_contribution_N_gradients'
-    type(tMat) :: Dx, Dy
     type(tMat) :: G_u, G_v, Row_u, Row_v, Auu, Auv, Avu, Avv
     type(tVec) :: gxx_vec, gsh_vec, gyy_vec
     type(tVec) :: coef_ddx_u_vec, coef_ddy_u_vec, coef_ddx_v_vec, coef_ddy_v_vec
@@ -777,18 +781,26 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    call mat_CSR2petsc( self%mesh%M2_ddx_b_b, Dx)
-    call mat_CSR2petsc( self%mesh%M2_ddy_b_b, Dy)
+    allocate( ux1( self%mesh%ti1:self%mesh%ti2))
+    allocate( vx1( self%mesh%ti1:self%mesh%ti2))
+    allocate( uy1( self%mesh%ti1:self%mesh%ti2))
+    allocate( vy1( self%mesh%ti1:self%mesh%ti2))
 
-    allocate( ux1( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector( Dx, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, ux1)
-    allocate( vx1( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector( Dx, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vx1)
-    allocate( uy1( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector( Dy, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uy1)
-    allocate( vy1( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector( Dy, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vy1)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_ddx_b_b, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, ux1)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_ddx_b_b, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vx1)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_ddy_b_b, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uy1)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_ddy_b_b, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vy1)
 
-    allocate( coef_ddx_u( self%mesh%ti1:self%mesh%ti2)); coef_ddx_u = 4._dp*ux1 + 2._dp*vy1
-    allocate( coef_ddy_u( self%mesh%ti1:self%mesh%ti2)); coef_ddy_u = uy1 + vx1
-    allocate( coef_ddx_v( self%mesh%ti1:self%mesh%ti2)); coef_ddx_v = vx1 + uy1
-    allocate( coef_ddy_v( self%mesh%ti1:self%mesh%ti2)); coef_ddy_v = 4._dp*vy1 + 2._dp*ux1
+    allocate( coef_ddx_u( self%mesh%ti1:self%mesh%ti2))
+    allocate( coef_ddy_u( self%mesh%ti1:self%mesh%ti2))
+    allocate( coef_ddx_v( self%mesh%ti1:self%mesh%ti2))
+    allocate( coef_ddy_v( self%mesh%ti1:self%mesh%ti2))
+
+    coef_ddx_u = 4._dp*ux1 + 2._dp*vy1
+    coef_ddy_u = uy1 + vx1
+    coef_ddx_v = vx1 + uy1
+    coef_ddy_v = 4._dp*vy1 + 2._dp*ux1
+
     call vec_double2petsc( self%mesh%pai_Tri, coef_ddx_u, coef_ddx_u_vec)
     call vec_double2petsc( self%mesh%pai_Tri, coef_ddy_u, coef_ddy_u_vec)
     call vec_double2petsc( self%mesh%pai_Tri, coef_ddx_v, coef_ddx_v_vec)
@@ -814,7 +826,6 @@ contains
     call self%combine_uv_blocks_interleaved( Auu, Auv, Avu, Avv, J_N_gradients)
     call zero_BC_rows_in_jacobian_term( self, J_N_gradients)
 
-    call MatDestroy( Dx, ierr); call MatDestroy( Dy, ierr)
     call MatDestroy( G_u, ierr); call MatDestroy( G_v, ierr)
     call MatDestroy( Row_u, ierr); call MatDestroy( Row_v, ierr)
     call MatDestroy( Auu, ierr); call MatDestroy( Auv, ierr); call MatDestroy( Avu, ierr); call MatDestroy( Avv, ierr)

@@ -240,11 +240,11 @@ module mesh_basic
     type(tMat)                       :: M_ddy_b_b
 
     ! b-grid (triangles) to b-grid (triangles), 2nd-order accurate
-    type(type_CSR_matrix_dp)         :: M2_ddx_b_b
-    type(type_CSR_matrix_dp)         :: M2_ddy_b_b
-    type(type_CSR_matrix_dp)         :: M2_d2dx2_b_b
-    type(type_CSR_matrix_dp)         :: M2_d2dxdy_b_b
-    type(type_CSR_matrix_dp)         :: M2_d2dy2_b_b
+    type(tMat)                       :: M2_ddx_b_b
+    type(tMat)                       :: M2_ddy_b_b
+    type(tMat)                       :: M2_d2dx2_b_b
+    type(tMat)                       :: M2_d2dxdy_b_b
+    type(tMat)                       :: M2_d2dy2_b_b
 
     ! Operators on the zeta grids
     type(type_CSR_matrix_dp)         :: M_ddzeta_k_k_1D
@@ -460,6 +460,12 @@ contains
 
     PetscCall( MatDestroy( mesh%M_ddx_b_b, ierr))
     PetscCall( MatDestroy( mesh%M_ddy_b_b, ierr))
+
+    PetscCall( MatDestroy( mesh%M2_ddx_b_b   , ierr))
+    PetscCall( MatDestroy( mesh%M2_ddy_b_b   , ierr))
+    PetscCall( MatDestroy( mesh%M2_d2dx2_b_b , ierr))
+    PetscCall( MatDestroy( mesh%M2_d2dxdy_b_b, ierr))
+    PetscCall( MatDestroy( mesh%M2_d2dy2_b_b , ierr))
 
   end subroutine finalise
 

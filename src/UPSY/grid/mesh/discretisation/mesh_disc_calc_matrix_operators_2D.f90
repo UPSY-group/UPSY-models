@@ -594,6 +594,11 @@ subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
   real(dp)                            :: Nfx_i, Nfy_i, Nfxx_i, Nfxy_i, Nfyy_i
   real(dp), dimension(mesh%nC_mem**2) :: Nfx_c, Nfy_c, Nfxx_c, Nfxy_c, Nfyy_c
   logical                             :: succeeded
+  type(type_CSR_matrix_dp)            :: M2_ddx_b_b
+  type(type_CSR_matrix_dp)            :: M2_ddy_b_b
+  type(type_CSR_matrix_dp)            :: M2_d2dx2_b_b
+  type(type_CSR_matrix_dp)            :: M2_d2dxdy_b_b
+  type(type_CSR_matrix_dp)            :: M2_d2dy2_b_b
 
   ! Add routine to path
   call init_routine( routine_name)
@@ -609,11 +614,11 @@ subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
   nnz_per_row_est = mesh%nC_mem+1
   nnz_est_proc    = nrows_loc * nnz_per_row_est
 
-  call mesh%M2_ddx_b_b%allocate   ( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
-  call mesh%M2_ddy_b_b%allocate   ( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
-  call mesh%M2_d2dx2_b_b%allocate ( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
-  call mesh%M2_d2dxdy_b_b%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
-  call mesh%M2_d2dy2_b_b%allocate ( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
+  call M2_ddx_b_b%allocate   ( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
+  call M2_ddy_b_b%allocate   ( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
+  call M2_d2dx2_b_b%allocate ( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
+  call M2_d2dxdy_b_b%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
+  call M2_d2dy2_b_b%allocate ( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
 
   ! Calculate shape functions and fill them into the matrices
   ! =========================================================
@@ -673,30 +678,37 @@ subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
     ! Fill them into the matrices
 
     ! Diagonal elements: shape functions for the home element
-    call mesh%M2_ddx_b_b%add_entry(    ti, ti, Nfx_i )
-    call mesh%M2_ddy_b_b%add_entry(    ti, ti, Nfy_i )
-    call mesh%M2_d2dx2_b_b%add_entry(  ti, ti, Nfxx_i)
-    call mesh%M2_d2dxdy_b_b%add_entry( ti, ti, Nfxy_i)
-    call mesh%M2_d2dy2_b_b%add_entry(  ti, ti, Nfyy_i)
+    call M2_ddx_b_b%add_entry(    ti, ti, Nfx_i )
+    call M2_ddy_b_b%add_entry(    ti, ti, Nfy_i )
+    call M2_d2dx2_b_b%add_entry(  ti, ti, Nfxx_i)
+    call M2_d2dxdy_b_b%add_entry( ti, ti, Nfxy_i)
+    call M2_d2dy2_b_b%add_entry(  ti, ti, Nfyy_i)
 
     ! Off-diagonal elements: shape functions for the neighbours
     do i = 1, n_c
       tj = i_c( i)
-      call mesh%M2_ddx_b_b%add_entry(    ti, tj, Nfx_c(  i))
-      call mesh%M2_ddy_b_b%add_entry(    ti, tj, Nfy_c(  i))
-      call mesh%M2_d2dx2_b_b%add_entry(  ti, tj, Nfxx_c( i))
-      call mesh%M2_d2dxdy_b_b%add_entry( ti, tj, Nfxy_c( i))
-      call mesh%M2_d2dy2_b_b%add_entry(  ti, tj, Nfyy_c( i))
+      call M2_ddx_b_b%add_entry(    ti, tj, Nfx_c(  i))
+      call M2_ddy_b_b%add_entry(    ti, tj, Nfy_c(  i))
+      call M2_d2dx2_b_b%add_entry(  ti, tj, Nfxx_c( i))
+      call M2_d2dxdy_b_b%add_entry( ti, tj, Nfxy_c( i))
+      call M2_d2dy2_b_b%add_entry(  ti, tj, Nfyy_c( i))
     end do
 
   end do
 
   ! Crop matrix memory
-  call mesh%M2_ddx_b_b%finalise()
-  call mesh%M2_ddy_b_b%finalise()
-  call mesh%M2_d2dx2_b_b%finalise()
-  call mesh%M2_d2dxdy_b_b%finalise()
-  call mesh%M2_d2dy2_b_b%finalise()
+  call M2_ddx_b_b%finalise()
+  call M2_ddy_b_b%finalise()
+  call M2_d2dx2_b_b%finalise()
+  call M2_d2dxdy_b_b%finalise()
+  call M2_d2dy2_b_b%finalise()
+
+  ! Convert to PETSc matrices
+  call mat_CSR2petsc( M2_ddx_b_b   , mesh%M2_ddx_b_b   )
+  call mat_CSR2petsc( M2_ddy_b_b   , mesh%M2_ddy_b_b   )
+  call mat_CSR2petsc( M2_d2dx2_b_b , mesh%M2_d2dx2_b_b )
+  call mat_CSR2petsc( M2_d2dxdy_b_b, mesh%M2_d2dxdy_b_b)
+  call mat_CSR2petsc( M2_d2dy2_b_b , mesh%M2_d2dy2_b_b )
 
   ! Finalise routine path
   call finalise_routine( routine_name)

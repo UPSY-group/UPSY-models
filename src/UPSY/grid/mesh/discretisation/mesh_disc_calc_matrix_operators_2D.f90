@@ -67,7 +67,6 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
   ! Local variables:
   character(len=*), parameter         :: routine_name = 'calc_matrix_operators_mesh_a_a'
   integer                             :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
-  integer                             :: row
   integer                             :: vi
   real(dp)                            :: x, y
   integer                             :: vj
@@ -81,7 +80,6 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
   real(dp)                            :: Nfx_i, Nfy_i
   real(dp), dimension(mesh%nC_mem**2) :: Nfx_c, Nfy_c
   logical                             :: succeeded
-  integer                             :: col
 
   ! Add routine to path
   call init_routine( routine_name)
@@ -109,12 +107,10 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
   stack  = 0
   stackN = 0
 
-  do row = mesh%M_ddx_a_a%i1, mesh%M_ddx_a_a%i2
+  do vi = mesh%vi1, mesh%vi2
 
-    ! The vertex represented by this matrix row
-    vi = mesh%n2vi( row)
-    x  = mesh%V( vi,1)
-    y  = mesh%V( vi,2)
+    x = mesh%V( vi,1)
+    y = mesh%V( vi,2)
 
     ! Clean up previous map
     do i = 1, stackN
@@ -162,22 +158,21 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
     ! Fill them into the matrices
 
     ! Diagonal elements: shape functions for the home element
-    call mesh%M_ddx_a_a%add_entry( row, row, Nfx_i)
-    call mesh%M_ddy_a_a%add_entry( row, row, Nfy_i)
+    call mesh%M_ddx_a_a%add_entry( vi, vi, Nfx_i)
+    call mesh%M_ddy_a_a%add_entry( vi, vi, Nfy_i)
 
     ! Off-diagonal elements: shape functions for the neighbours
     do i = 1, n_c
       vj = i_c( i)
-      col = mesh%vi2n( vj)
-      call mesh%M_ddx_a_a%add_entry( row, col, Nfx_c( i))
-      call mesh%M_ddy_a_a%add_entry( row, col, Nfy_c( i))
+      call mesh%M_ddx_a_a%add_entry( vi, vj, Nfx_c( i))
+      call mesh%M_ddy_a_a%add_entry( vi, vj, Nfy_c( i))
     end do
 
-  end do ! do row = row1, row2
+  end do
 
   ! Crop matrix memory
-  call mesh%M_ddx_a_a%finalise
-  call mesh%M_ddy_a_a%finalise
+  call mesh%M_ddx_a_a%finalise()
+  call mesh%M_ddy_a_a%finalise()
 
   ! Finalise routine path
   call finalise_routine( routine_name)
@@ -194,7 +189,6 @@ subroutine calc_matrix_operators_mesh_a_b( mesh)
   ! Local variables:
   character(len=*), parameter         :: routine_name = 'calc_matrix_operators_mesh_a_b'
   integer                             :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
-  integer                             :: row
   integer                             :: ti
   real(dp)                            :: x, y
   integer                             :: n, vi
@@ -207,7 +201,6 @@ subroutine calc_matrix_operators_mesh_a_b( mesh)
   real(dp), dimension(mesh%nC_mem**2) :: x_c, y_c
   real(dp), dimension(mesh%nC_mem**2) :: Nf_c, Nfx_c, Nfy_c
   logical                             :: succeeded
-  integer                             :: col
 
   ! Add routine to path
   call init_routine( routine_name)
@@ -234,12 +227,10 @@ subroutine calc_matrix_operators_mesh_a_b( mesh)
   stack  = 0
   stackN = 0
 
-  do row = mesh%M_map_a_b%i1, mesh%M_map_a_b%i2
+  do ti = mesh%ti1, mesh%ti2
 
-    ! The vertex represented by this matrix row
-    ti = mesh%n2ti( row)
-    x  = mesh%TriGC( ti,1)
-    y  = mesh%TriGC( ti,2)
+    x = mesh%TriGC( ti,1)
+    y = mesh%TriGC( ti,2)
 
     ! Clean up previous map
     do i = 1, stackN
@@ -292,18 +283,17 @@ subroutine calc_matrix_operators_mesh_a_b( mesh)
     ! Off-diagonal elements: shape functions for the neighbours
     do i = 1, n_c
       vi = i_c( i)
-      col = mesh%vi2n( vi)
-      call mesh%M_map_a_b%add_entry( row, col, Nf_c(  i))
-      call mesh%M_ddx_a_b%add_entry( row, col, Nfx_c( i))
-      call mesh%M_ddy_a_b%add_entry( row, col, Nfy_c( i))
+      call mesh%M_map_a_b%add_entry( ti, vi, Nf_c(  i))
+      call mesh%M_ddx_a_b%add_entry( ti, vi, Nfx_c( i))
+      call mesh%M_ddy_a_b%add_entry( ti, vi, Nfy_c( i))
     end do
 
-  end do ! do row = row1, row2
+  end do
 
   ! Crop matrix memory
-  call mesh%M_map_a_b%finalise
-  call mesh%M_ddx_a_b%finalise
-  call mesh%M_ddy_a_b%finalise
+  call mesh%M_map_a_b%finalise()
+  call mesh%M_ddx_a_b%finalise()
+  call mesh%M_ddy_a_b%finalise()
 
   ! Finalise routine path
   call finalise_routine( routine_name)
@@ -320,7 +310,6 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
   ! Local variables:
   character(len=*), parameter         :: routine_name = 'calc_matrix_operators_mesh_b_a'
   integer                             :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
-  integer                             :: row
   integer                             :: vi
   real(dp)                            :: x, y
   integer                             :: iti, ti
@@ -333,7 +322,6 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
   real(dp), dimension(mesh%nC_mem**2) :: x_c, y_c
   real(dp), dimension(mesh%nC_mem**2) :: Nf_c, Nfx_c, Nfy_c
   logical                             :: succeeded
-  integer                             :: col
 
   ! Add routine to path
   call init_routine( routine_name)
@@ -360,12 +348,10 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
   stack  = 0
   stackN = 0
 
-  do row = mesh%M_map_b_a%i1, mesh%M_map_b_a%i2
+  do vi = mesh%vi1, mesh%vi2
 
-    ! The vertex represented by this matrix row
-    vi = mesh%n2vi( row)
-    x  = mesh%V( vi,1)
-    y  = mesh%V( vi,2)
+    x = mesh%V( vi,1)
+    y = mesh%V( vi,2)
 
     ! Clean up previous map
     do i = 1, stackN
@@ -418,18 +404,17 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
     ! Off-diagonal elements: shape functions for the neighbours
     do i = 1, n_c
       ti = i_c( i)
-      col = mesh%ti2n( ti)
-      call mesh%M_map_b_a%add_entry( row, col, Nf_c(  i))
-      call mesh%M_ddx_b_a%add_entry( row, col, Nfx_c( i))
-      call mesh%M_ddy_b_a%add_entry( row, col, Nfy_c( i))
+      call mesh%M_map_b_a%add_entry( vi, ti, Nf_c(  i))
+      call mesh%M_ddx_b_a%add_entry( vi, ti, Nfx_c( i))
+      call mesh%M_ddy_b_a%add_entry( vi, ti, Nfy_c( i))
     end do
 
-  end do ! do row = row1, row2
+  end do
 
   ! Crop matrix memory
-  call mesh%M_map_b_a%finalise
-  call mesh%M_ddx_b_a%finalise
-  call mesh%M_ddy_b_a%finalise
+  call mesh%M_map_b_a%finalise()
+  call mesh%M_ddx_b_a%finalise()
+  call mesh%M_ddy_b_a%finalise()
 
   ! Finalise routine path
   call finalise_routine( routine_name)
@@ -446,7 +431,6 @@ subroutine calc_matrix_operators_mesh_b_b( mesh)
   ! Local variables:
   character(len=*), parameter         :: routine_name = 'calc_matrix_operators_mesh_b_b'
   integer                             :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
-  integer                             :: row
   integer                             :: ti
   real(dp)                            :: x, y
   integer                             :: tj
@@ -460,7 +444,6 @@ subroutine calc_matrix_operators_mesh_b_b( mesh)
   real(dp)                            :: Nfx_i, Nfy_i
   real(dp), dimension(mesh%nC_mem**2) :: Nfx_c, Nfy_c
   logical                             :: succeeded
-  integer                             :: col
 
   ! Add routine to path
   call init_routine( routine_name)
@@ -486,12 +469,10 @@ subroutine calc_matrix_operators_mesh_b_b( mesh)
   stack  = 0
   stackN = 0
 
-  do row = mesh%M_ddx_b_b%i1, mesh%M_ddx_b_b%i2
+  do ti = mesh%ti1, mesh%ti2
 
-    ! The triangle represented by this matrix row
-    ti = mesh%n2ti( row)
-    x  = mesh%TriGC( ti,1)
-    y  = mesh%TriGC( ti,2)
+    x = mesh%TriGC( ti,1)
+    y = mesh%TriGC( ti,2)
 
     ! Clean up previous map
     do i = 1, stackN
@@ -539,22 +520,21 @@ subroutine calc_matrix_operators_mesh_b_b( mesh)
     ! Fill them into the matrices
 
     ! Diagonal elements: shape functions for the home element
-    call mesh%M_ddx_b_b%add_entry( row, row, Nfx_i)
-    call mesh%M_ddy_b_b%add_entry( row, row, Nfy_i)
+    call mesh%M_ddx_b_b%add_entry( ti, ti, Nfx_i)
+    call mesh%M_ddy_b_b%add_entry( ti, ti, Nfy_i)
 
     ! Off-diagonal elements: shape functions for the neighbours
     do i = 1, n_c
       tj = i_c( i)
-      col = mesh%ti2n( tj)
-      call mesh%M_ddx_b_b%add_entry( row, col, Nfx_c( i))
-      call mesh%M_ddy_b_b%add_entry( row, col, Nfy_c( i))
+      call mesh%M_ddx_b_b%add_entry( ti, tj, Nfx_c( i))
+      call mesh%M_ddy_b_b%add_entry( ti, tj, Nfy_c( i))
     end do
 
-  end do ! do row = row1, row2
+  end do
 
   ! Crop matrix memory
-  call mesh%M_ddx_b_b%finalise
-  call mesh%M_ddy_b_b%finalise
+  call mesh%M_ddx_b_b%finalise()
+  call mesh%M_ddy_b_b%finalise()
 
   ! Finalise routine path
   call finalise_routine( routine_name)
@@ -571,7 +551,6 @@ subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
   ! Local variables:
   character(len=*), parameter         :: routine_name = 'calc_matrix_operators_mesh_b_b_2nd_order'
   integer                             :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
-  integer                             :: row
   integer                             :: ti
   real(dp)                            :: x, y
   integer                             :: tj
@@ -585,7 +564,6 @@ subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
   real(dp)                            :: Nfx_i, Nfy_i, Nfxx_i, Nfxy_i, Nfyy_i
   real(dp), dimension(mesh%nC_mem**2) :: Nfx_c, Nfy_c, Nfxx_c, Nfxy_c, Nfyy_c
   logical                             :: succeeded
-  integer                             :: col
 
   ! Add routine to path
   call init_routine( routine_name)
@@ -614,12 +592,10 @@ subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
   stack  = 0
   stackN = 0
 
-  do row = mesh%M2_ddx_b_b%i1, mesh%M2_ddx_b_b%i2
+  do ti = mesh%ti1, mesh%ti2
 
-    ! The triangle represented by this matrix row
-    ti = mesh%n2ti( row)
-    x  = mesh%TriGC( ti,1)
-    y  = mesh%TriGC( ti,2)
+    x = mesh%TriGC( ti,1)
+    y = mesh%TriGC( ti,2)
 
     ! Clean up previous map
     do i = 1, stackN
@@ -667,31 +643,30 @@ subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
     ! Fill them into the matrices
 
     ! Diagonal elements: shape functions for the home element
-    call mesh%M2_ddx_b_b%add_entry(    row, row, Nfx_i )
-    call mesh%M2_ddy_b_b%add_entry(    row, row, Nfy_i )
-    call mesh%M2_d2dx2_b_b%add_entry(  row, row, Nfxx_i)
-    call mesh%M2_d2dxdy_b_b%add_entry( row, row, Nfxy_i)
-    call mesh%M2_d2dy2_b_b%add_entry(  row, row, Nfyy_i)
+    call mesh%M2_ddx_b_b%add_entry(    ti, ti, Nfx_i )
+    call mesh%M2_ddy_b_b%add_entry(    ti, ti, Nfy_i )
+    call mesh%M2_d2dx2_b_b%add_entry(  ti, ti, Nfxx_i)
+    call mesh%M2_d2dxdy_b_b%add_entry( ti, ti, Nfxy_i)
+    call mesh%M2_d2dy2_b_b%add_entry(  ti, ti, Nfyy_i)
 
     ! Off-diagonal elements: shape functions for the neighbours
     do i = 1, n_c
       tj = i_c( i)
-      col = mesh%ti2n( tj)
-      call mesh%M2_ddx_b_b%add_entry(    row, col, Nfx_c(  i))
-      call mesh%M2_ddy_b_b%add_entry(    row, col, Nfy_c(  i))
-      call mesh%M2_d2dx2_b_b%add_entry(  row, col, Nfxx_c( i))
-      call mesh%M2_d2dxdy_b_b%add_entry( row, col, Nfxy_c( i))
-      call mesh%M2_d2dy2_b_b%add_entry(  row, col, Nfyy_c( i))
+      call mesh%M2_ddx_b_b%add_entry(    ti, tj, Nfx_c(  i))
+      call mesh%M2_ddy_b_b%add_entry(    ti, tj, Nfy_c(  i))
+      call mesh%M2_d2dx2_b_b%add_entry(  ti, tj, Nfxx_c( i))
+      call mesh%M2_d2dxdy_b_b%add_entry( ti, tj, Nfxy_c( i))
+      call mesh%M2_d2dy2_b_b%add_entry(  ti, tj, Nfyy_c( i))
     end do
 
-  end do ! do row = row1, row2
+  end do
 
   ! Crop matrix memory
-  call mesh%M2_ddx_b_b%finalise
-  call mesh%M2_ddy_b_b%finalise
-  call mesh%M2_d2dx2_b_b%finalise
-  call mesh%M2_d2dxdy_b_b%finalise
-  call mesh%M2_d2dy2_b_b%finalise
+  call mesh%M2_ddx_b_b%finalise()
+  call mesh%M2_ddy_b_b%finalise()
+  call mesh%M2_d2dx2_b_b%finalise()
+  call mesh%M2_d2dxdy_b_b%finalise()
+  call mesh%M2_d2dy2_b_b%finalise()
 
   ! Finalise routine path
   call finalise_routine( routine_name)

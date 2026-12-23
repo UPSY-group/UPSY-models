@@ -22,13 +22,14 @@ module mesh_disc_calc_matrix_operators_2D
 contains
 
 subroutine calc_all_matrix_operators_mesh( mesh)
-  ! Calculate mapping, d/dx, and d/dy matrix operators between all the grids (a,b,c) on the mesh
+  !< Calculate mapping, d/dx, and d/dy matrix operators
+  !< between the a- and b-grids on the mesh
 
   ! In/output variables:
   type(type_mesh), intent(inout) :: mesh
 
   ! Local variables:
-  character(len=256), parameter :: routine_name = 'calc_all_matrix_operators_mesh'
+  character(len=*), parameter :: routine_name = 'calc_all_matrix_operators_mesh'
 
   ! Add routine to path
   call init_routine( routine_name)
@@ -57,35 +58,33 @@ subroutine calc_all_matrix_operators_mesh( mesh)
 end subroutine calc_all_matrix_operators_mesh
 
 subroutine calc_matrix_operators_mesh_a_a( mesh)
-  ! Calculate d/dx, and d/dy matrix operators between the a-grid (vertices) and the a-grid (vertices)
+  !< Calculate d/dx, and d/dy matrix operators between
+  !< the a-grid (vertices) and the a-grid (vertices)
 
   ! In/output variables:
   type(type_mesh), intent(inout) :: mesh
 
   ! Local variables:
-  character(len=256), parameter           :: routine_name = 'calc_matrix_operators_mesh_a_a'
-  integer                                 :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
-  integer                                 :: row
-  integer                                 :: vi
-  real(dp)                                :: x, y
-  integer                                 :: vj
-  integer                                 :: n_neighbours_min
-  integer                                 :: n_neighbours_max
-  integer,  dimension(mesh%nV)            :: map, stack
-  integer                                 :: stackN
-  integer                                 :: i
-  integer                                 :: n_c
-  integer,  dimension(:    ), allocatable :: i_c
-  real(dp), dimension(:    ), allocatable :: x_c, y_c
-  real(dp)                                :: Nfx_i, Nfy_i
-  real(dp), dimension(:    ), allocatable :: Nfx_c, Nfy_c
-  LOGICAL                                 :: succeeded
-  integer                                 :: col
+  character(len=*), parameter         :: routine_name = 'calc_matrix_operators_mesh_a_a'
+  integer                             :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
+  integer                             :: row
+  integer                             :: vi
+  real(dp)                            :: x, y
+  integer                             :: vj
+  integer, parameter                  :: n_neighbours_min = 2
+  integer,  dimension(mesh%nV)        :: map, stack
+  integer                             :: stackN
+  integer                             :: i
+  integer                             :: n_c
+  integer,  dimension(mesh%nC_mem**2) :: i_c
+  real(dp), dimension(mesh%nC_mem**2) :: x_c, y_c
+  real(dp)                            :: Nfx_i, Nfy_i
+  real(dp), dimension(mesh%nC_mem**2) :: Nfx_c, Nfy_c
+  logical                             :: succeeded
+  integer                             :: col
 
   ! Add routine to path
   call init_routine( routine_name)
-
-  n_neighbours_min = 2
 
   ! == Initialise the matrices using the native UFEMISM CSR-matrix format
   ! =====================================================================
@@ -105,14 +104,6 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
 
   ! Calculate shape functions and fill them into the matrices
   ! =========================================================
-
-  ! allocate memory for map, stack, and shape functions
-  n_neighbours_max = mesh%nC_mem**2
-  allocate( i_c(    n_neighbours_max))
-  allocate( x_c(    n_neighbours_max))
-  allocate( y_c(    n_neighbours_max))
-  allocate( Nfx_c(  n_neighbours_max))
-  allocate( Nfy_c(  n_neighbours_max))
 
   map    = 0
   stack  = 0
@@ -140,7 +131,7 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
     do while (stackN - 1 < n_neighbours_min)
       call extend_group_single_iteration_a( mesh, map, stack, stackN)
       ! Safety
-      if (stackN - 1 > n_neighbours_max) call crash('expanded local neighbourhood too far!')
+      if (stackN - 1 > size( i_c)) call crash('expanded local neighbourhood too far!')
     end do
 
     ! Calculate shape functions; if this fails, add more neighbours until it succeeds
@@ -150,7 +141,7 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
       ! Get the coordinates of the neighbours
       n_c = 0
       do i = 1, stackN
-        if (n_c == n_neighbours_max) exit
+        if (n_c == size( i_c)) exit
         vj = stack( i)
         if (vj == vi) cycle
         n_c = n_c + 1
@@ -194,34 +185,32 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
 end subroutine calc_matrix_operators_mesh_a_a
 
 subroutine calc_matrix_operators_mesh_a_b( mesh)
-  ! Calculate mapping, d/dx, and d/dy matrix operators between the a-grid (vertices) and the b-grid (triangles)
+  !< Calculate mapping, d/dx, and d/dy matrix operators
+  !< between the a-grid (vertices) and the b-grid (triangles)
 
   ! In/output variables:
   type(type_mesh), intent(inout) :: mesh
 
   ! Local variables:
-  character(len=256), parameter           :: routine_name = 'calc_matrix_operators_mesh_a_b'
-  integer                                 :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
-  integer                                 :: row
-  integer                                 :: ti
-  real(dp)                                :: x, y
-  integer                                 :: n, vi
-  integer                                 :: n_neighbours_min
-  integer                                 :: n_neighbours_max
-  integer,  dimension(mesh%nV)            :: map, stack
-  integer                                 :: stackN
-  integer                                 :: i
-  integer                                 :: n_c
-  integer,  dimension(:    ), allocatable :: i_c
-  real(dp), dimension(:    ), allocatable :: x_c, y_c
-  real(dp), dimension(:    ), allocatable :: Nf_c, Nfx_c, Nfy_c
-  LOGICAL                                 :: succeeded
-  integer                                 :: col
+  character(len=*), parameter         :: routine_name = 'calc_matrix_operators_mesh_a_b'
+  integer                             :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
+  integer                             :: row
+  integer                             :: ti
+  real(dp)                            :: x, y
+  integer                             :: n, vi
+  integer, parameter                  :: n_neighbours_min = 3
+  integer,  dimension(mesh%nV)        :: map, stack
+  integer                             :: stackN
+  integer                             :: i
+  integer                             :: n_c
+  integer,  dimension(mesh%nC_mem**2) :: i_c
+  real(dp), dimension(mesh%nC_mem**2) :: x_c, y_c
+  real(dp), dimension(mesh%nC_mem**2) :: Nf_c, Nfx_c, Nfy_c
+  logical                             :: succeeded
+  integer                             :: col
 
   ! Add routine to path
   call init_routine( routine_name)
-
-  n_neighbours_min = 3
 
   ! == Initialise the matrices using the native UFEMISM CSR-matrix format
   ! =====================================================================
@@ -240,15 +229,6 @@ subroutine calc_matrix_operators_mesh_a_b( mesh)
 
   ! Calculate shape functions and fill them into the matrices
   ! =========================================================
-
-  ! allocate memory for map, stack, and shape functions
-  n_neighbours_max = mesh%nC_mem**2
-  allocate( i_c(    n_neighbours_max))
-  allocate( x_c(    n_neighbours_max))
-  allocate( y_c(    n_neighbours_max))
-  allocate( Nf_c(   n_neighbours_max))
-  allocate( Nfx_c(  n_neighbours_max))
-  allocate( Nfy_c(  n_neighbours_max))
 
   map    = 0
   stack  = 0
@@ -280,7 +260,7 @@ subroutine calc_matrix_operators_mesh_a_b( mesh)
     do while (stackN < n_neighbours_min)
       call extend_group_single_iteration_a( mesh, map, stack, stackN)
       ! Safety
-      if (stackN - 1 > n_neighbours_max) call crash('expanded local neighbourhood too far!')
+      if (stackN - 1 > size( i_c)) call crash('expanded local neighbourhood too far!')
     end do
 
     ! Calculate shape functions; if this fails, add more neighbours until it succeeds
@@ -290,7 +270,7 @@ subroutine calc_matrix_operators_mesh_a_b( mesh)
       ! Get the coordinates of the neighbours
       n_c = 0
       do i = 1, stackN
-        if (n_c == n_neighbours_max) exit
+        if (n_c == size( i_c)) exit
         vi = stack( i)
         n_c = n_c + 1
         i_c( n_c) = vi
@@ -331,34 +311,32 @@ subroutine calc_matrix_operators_mesh_a_b( mesh)
 end subroutine calc_matrix_operators_mesh_a_b
 
 subroutine calc_matrix_operators_mesh_b_a( mesh)
-  ! Calculate mapping, d/dx, and d/dy matrix operators between the b-grid (triangles) and the a-grid (vertices)
+  !< Calculate mapping, d/dx, and d/dy matrix operators
+  !< between the b-grid (triangles) and the a-grid (vertices)
 
   ! In/output variables:
   type(type_mesh), intent(inout) :: mesh
 
   ! Local variables:
-  character(len=256), parameter           :: routine_name = 'calc_matrix_operators_mesh_b_a'
-  integer                                 :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
-  integer                                 :: row
-  integer                                 :: vi
-  real(dp)                                :: x, y
-  integer                                 :: iti, ti
-  integer                                 :: n_neighbours_min
-  integer                                 :: n_neighbours_max
-  integer,  dimension(mesh%nTri)          :: map, stack
-  integer                                 :: stackN
-  integer                                 :: i
-  integer                                 :: n_c
-  integer,  dimension(:    ), allocatable :: i_c
-  real(dp), dimension(:    ), allocatable :: x_c, y_c
-  real(dp), dimension(:    ), allocatable :: Nf_c, Nfx_c, Nfy_c
-  LOGICAL                                 :: succeeded
-  integer                                 :: col
+  character(len=*), parameter         :: routine_name = 'calc_matrix_operators_mesh_b_a'
+  integer                             :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
+  integer                             :: row
+  integer                             :: vi
+  real(dp)                            :: x, y
+  integer                             :: iti, ti
+  integer, parameter                  :: n_neighbours_min = 3
+  integer,  dimension(mesh%nTri)      :: map, stack
+  integer                             :: stackN
+  integer                             :: i
+  integer                             :: n_c
+  integer,  dimension(mesh%nC_mem**2) :: i_c
+  real(dp), dimension(mesh%nC_mem**2) :: x_c, y_c
+  real(dp), dimension(mesh%nC_mem**2) :: Nf_c, Nfx_c, Nfy_c
+  logical                             :: succeeded
+  integer                             :: col
 
   ! Add routine to path
   call init_routine( routine_name)
-
-  n_neighbours_min = 3
 
   ! == Initialise the matrices using the native UFEMISM CSR-matrix format
   ! =====================================================================
@@ -377,15 +355,6 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
 
   ! Calculate shape functions and fill them into the matrices
   ! =========================================================
-
-  ! allocate memory for map, stack, and shape functions
-  n_neighbours_max = mesh%nC_mem**2
-  allocate( i_c(    n_neighbours_max))
-  allocate( x_c(    n_neighbours_max))
-  allocate( y_c(    n_neighbours_max))
-  allocate( Nf_c(   n_neighbours_max))
-  allocate( Nfx_c(  n_neighbours_max))
-  allocate( Nfy_c(  n_neighbours_max))
 
   map    = 0
   stack  = 0
@@ -417,7 +386,7 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
     do while (stackN < n_neighbours_min)
       call extend_group_single_iteration_b( mesh, map, stack, stackN)
       ! Safety
-      if (stackN - 1 > n_neighbours_max) call crash('expanded local neighbourhood too far!')
+      if (stackN - 1 > size( i_c)) call crash('expanded local neighbourhood too far!')
     end do
 
     ! Calculate shape functions; if this fails, add more neighbours until it succeeds
@@ -427,7 +396,7 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
       ! Get the coordinates of the neighbours
       n_c = 0
       do i = 1, stackN
-        if (n_c == n_neighbours_max) exit
+        if (n_c == size( i_c)) exit
         ti = stack( i)
         n_c = n_c + 1
         i_c( n_c) = ti
@@ -468,35 +437,33 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
 end subroutine calc_matrix_operators_mesh_b_a
 
 subroutine calc_matrix_operators_mesh_b_b( mesh)
-  ! Calculate d/dx, and d/dy matrix operators between the b-grid (triangles) and the b-grid (triangles)
+  !< Calculate d/dx, and d/dy matrix operators between
+  !< the b-grid (triangles) and the b-grid (triangles)
 
   ! In/output variables:
   type(type_mesh), intent(inout) :: mesh
 
   ! Local variables:
-  character(len=256), parameter           :: routine_name = 'calc_matrix_operators_mesh_b_b'
-  integer                                 :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
-  integer                                 :: row
-  integer                                 :: ti
-  real(dp)                                :: x, y
-  integer                                 :: tj
-  integer                                 :: n_neighbours_min
-  integer                                 :: n_neighbours_max
-  integer,  dimension(mesh%nTri)          :: map, stack
-  integer                                 :: stackN
-  integer                                 :: i
-  integer                                 :: n_c
-  integer,  dimension(:    ), allocatable :: i_c
-  real(dp), dimension(:    ), allocatable :: x_c, y_c
-  real(dp)                                :: Nfx_i, Nfy_i
-  real(dp), dimension(:    ), allocatable :: Nfx_c, Nfy_c
-  LOGICAL                                 :: succeeded
-  integer                                 :: col
+  character(len=*), parameter         :: routine_name = 'calc_matrix_operators_mesh_b_b'
+  integer                             :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
+  integer                             :: row
+  integer                             :: ti
+  real(dp)                            :: x, y
+  integer                             :: tj
+  integer, parameter                  :: n_neighbours_min = 2
+  integer,  dimension(mesh%nTri)      :: map, stack
+  integer                             :: stackN
+  integer                             :: i
+  integer                             :: n_c
+  integer,  dimension(mesh%nC_mem**2) :: i_c
+  real(dp), dimension(mesh%nC_mem**2) :: x_c, y_c
+  real(dp)                            :: Nfx_i, Nfy_i
+  real(dp), dimension(mesh%nC_mem**2) :: Nfx_c, Nfy_c
+  logical                             :: succeeded
+  integer                             :: col
 
   ! Add routine to path
   call init_routine( routine_name)
-
-  n_neighbours_min = 2
 
   ! == Initialise the matrices using the native UFEMISM CSR-matrix format
   ! =====================================================================
@@ -514,14 +481,6 @@ subroutine calc_matrix_operators_mesh_b_b( mesh)
 
   ! Calculate shape functions and fill them into the matrices
   ! =========================================================
-
-  ! allocate memory for map, stack, and shape functions
-  n_neighbours_max = mesh%nC_mem**2
-  allocate( i_c(    n_neighbours_max))
-  allocate( x_c(    n_neighbours_max))
-  allocate( y_c(    n_neighbours_max))
-  allocate( Nfx_c(  n_neighbours_max))
-  allocate( Nfy_c(  n_neighbours_max))
 
   map    = 0
   stack  = 0
@@ -549,7 +508,7 @@ subroutine calc_matrix_operators_mesh_b_b( mesh)
     do while (stackN - 1 < n_neighbours_min)
       call extend_group_single_iteration_b( mesh, map, stack, stackN)
       ! Safety
-      if (stackN - 1 > n_neighbours_max) call crash('expanded local neighbourhood too far!')
+      if (stackN - 1 > size( i_c)) call crash('expanded local neighbourhood too far!')
     end do
 
     ! Calculate shape functions; if this fails, add more neighbours until it succeeds
@@ -559,7 +518,7 @@ subroutine calc_matrix_operators_mesh_b_b( mesh)
       ! Get the coordinates of the neighbours
       n_c = 0
       do i = 1, stackN
-        if (n_c == n_neighbours_max) exit
+        if (n_c == size( i_c)) exit
         tj = stack( i)
         if (tj == ti) cycle
         n_c = n_c + 1
@@ -603,35 +562,33 @@ subroutine calc_matrix_operators_mesh_b_b( mesh)
 end subroutine calc_matrix_operators_mesh_b_b
 
 subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
-  ! Calculate 2nd-order accurate d/dx, d/dy, d2/dx2, d2/dxdy, and d2/dy2 matrix operators between the b-grid (triangles) and the b-grid (triangles)
+  !< Calculate 2nd-order accurate d/dx, d/dy, d2/dx2, d2/dxdy, and d2/dy2
+  !< matrix operators between the b-grid (triangles) and the b-grid (triangles)
 
   ! In/output variables:
-  type(type_mesh),                     intent(inout) :: mesh
+  type(type_mesh), intent(inout) :: mesh
 
   ! Local variables:
-  character(len=256), parameter                      :: routine_name = 'calc_matrix_operators_mesh_b_b_2nd_order'
-  integer                                            :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
-  integer                                            :: row
-  integer                                            :: ti
-  real(dp)                                           :: x, y
-  integer                                            :: tj
-  integer                                            :: n_neighbours_min
-  integer                                            :: n_neighbours_max
-  integer,  dimension(mesh%nTri)                     :: map, stack
-  integer                                            :: stackN
-  integer                                            :: i
-  integer                                            :: n_c
-  integer,  dimension(:    ), allocatable            :: i_c
-  real(dp), dimension(:    ), allocatable            :: x_c, y_c
-  real(dp)                                           :: Nfx_i, Nfy_i, Nfxx_i, Nfxy_i, Nfyy_i
-  real(dp), dimension(:    ), allocatable            :: Nfx_c, Nfy_c, Nfxx_c, Nfxy_c, Nfyy_c
-  LOGICAL                                            :: succeeded
-  integer                                            :: col
+  character(len=*), parameter         :: routine_name = 'calc_matrix_operators_mesh_b_b_2nd_order'
+  integer                             :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
+  integer                             :: row
+  integer                             :: ti
+  real(dp)                            :: x, y
+  integer                             :: tj
+  integer, parameter                  :: n_neighbours_min = 5
+  integer,  dimension(mesh%nTri)      :: map, stack
+  integer                             :: stackN
+  integer                             :: i
+  integer                             :: n_c
+  integer,  dimension(mesh%nC_mem**2) :: i_c
+  real(dp), dimension(mesh%nC_mem**2) :: x_c, y_c
+  real(dp)                            :: Nfx_i, Nfy_i, Nfxx_i, Nfxy_i, Nfyy_i
+  real(dp), dimension(mesh%nC_mem**2) :: Nfx_c, Nfy_c, Nfxx_c, Nfxy_c, Nfyy_c
+  logical                             :: succeeded
+  integer                             :: col
 
   ! Add routine to path
   call init_routine( routine_name)
-
-  n_neighbours_min = 5
 
   ! == Initialise the matrices using the native UFEMISM CSR-matrix format
   ! =====================================================================
@@ -652,17 +609,6 @@ subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
 
   ! Calculate shape functions and fill them into the matrices
   ! =========================================================
-
-  ! allocate memory for map, stack, and shape functions
-  n_neighbours_max = mesh%nC_mem**2
-  allocate( i_c(    n_neighbours_max))
-  allocate( x_c(    n_neighbours_max))
-  allocate( y_c(    n_neighbours_max))
-  allocate( Nfx_c(  n_neighbours_max))
-  allocate( Nfy_c(  n_neighbours_max))
-  allocate( Nfxx_c( n_neighbours_max))
-  allocate( Nfxy_c( n_neighbours_max))
-  allocate( Nfyy_c( n_neighbours_max))
 
   map    = 0
   stack  = 0
@@ -690,7 +636,7 @@ subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
     do while (stackN - 1 < n_neighbours_min)
       call extend_group_single_iteration_b( mesh, map, stack, stackN)
       ! Safety
-      if (stackN - 1 > n_neighbours_max) call crash('expanded local neighbourhood too far!')
+      if (stackN - 1 > size( i_c)) call crash('expanded local neighbourhood too far!')
     end do
 
     ! Calculate shape functions; if this fails, add more neighbours until it succeeds
@@ -700,7 +646,7 @@ subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
       ! Get the coordinates of the neighbours
       n_c = 0
       do i = 1, stackN
-        if (n_c == n_neighbours_max) exit
+        if (n_c == size( i_c)) exit
         tj = stack( i)
         if (tj == ti) cycle
         n_c = n_c + 1

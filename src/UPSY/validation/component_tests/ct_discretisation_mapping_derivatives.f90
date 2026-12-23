@@ -13,6 +13,7 @@ module ct_discretisation_mapping_derivatives
   use CSR_matrix_vector_multiplication, only: multiply_CSR_matrix_with_vector_1D_wrapper
   use assertions_basic
   use tests_main
+  use petsc_basic, only: multiply_PETSc_matrix_with_vector
 
   implicit none
 
@@ -305,9 +306,8 @@ contains
 
 
 
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_ddx_a_a, &
-      mesh%pai_V, d_a_ex, mesh%pai_V, ddx_a_a, &
-      buffer_xx_nih = mesh%buffer1_d_a_nih, buffer_yy_nih = mesh%buffer2_d_a_nih)
+    call multiply_PETSc_matrix_with_vector( mesh%M_ddx_a_a, &
+      mesh%pai_V, d_a_ex, mesh%pai_V, ddx_a_a)
     call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_ddx_a_b, &
       mesh%pai_V, d_a_ex, mesh%pai_Tri, ddx_a_b, &
       buffer_xx_nih = mesh%buffer1_d_a_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
@@ -321,9 +321,8 @@ contains
 
 
 
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_ddy_a_a, &
-      mesh%pai_V, d_a_ex, mesh%pai_V, ddy_a_a, &
-      buffer_xx_nih = mesh%buffer1_d_a_nih, buffer_yy_nih = mesh%buffer2_d_a_nih)
+    call multiply_PETSc_matrix_with_vector( mesh%M_ddy_a_a, &
+      mesh%pai_V, d_a_ex, mesh%pai_V, ddy_a_a)
     call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_ddy_a_b, &
       mesh%pai_V, d_a_ex, mesh%pai_Tri, ddy_a_b, &
       buffer_xx_nih = mesh%buffer1_d_a_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)

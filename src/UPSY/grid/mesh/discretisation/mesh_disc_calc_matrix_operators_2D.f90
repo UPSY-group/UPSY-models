@@ -12,6 +12,8 @@ module mesh_disc_calc_matrix_operators_2D
   use mesh_translation_tables, only: calc_field_to_vector_form_translation_tables
   use mesh_zeta, only: calc_vertical_operators_reg_1D, calc_vertical_operators_stag_1D, &
     calc_zeta_operators_tridiagonal
+  use CSR_matrix_mod, only: type_CSR_matrix_dp
+  use petsc_basic, only: mat_CSR2petsc
 
   implicit none
 
@@ -80,6 +82,7 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
   real(dp)                            :: Nfx_i, Nfy_i
   real(dp), dimension(mesh%nC_mem**2) :: Nfx_c, Nfy_c
   logical                             :: succeeded
+  type(type_CSR_matrix_dp)            :: M_ddx_a_a, M_ddy_a_a
 
   ! Add routine to path
   call init_routine( routine_name)
@@ -95,9 +98,9 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
   nnz_per_row_est = mesh%nC_mem+1
   nnz_est_proc    = nrows_loc * nnz_per_row_est
 
-  call mesh%M_ddx_a_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, &
+  call M_ddx_a_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, &
     pai_x = mesh%pai_V, pai_y = mesh%pai_V)
-  call mesh%M_ddy_a_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, &
+  call M_ddy_a_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, &
     pai_x = mesh%pai_V, pai_y = mesh%pai_V)
 
   ! Calculate shape functions and fill them into the matrices
@@ -158,21 +161,24 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
     ! Fill them into the matrices
 
     ! Diagonal elements: shape functions for the home element
-    call mesh%M_ddx_a_a%add_entry( vi, vi, Nfx_i)
-    call mesh%M_ddy_a_a%add_entry( vi, vi, Nfy_i)
+    call M_ddx_a_a%add_entry( vi, vi, Nfx_i)
+    call M_ddy_a_a%add_entry( vi, vi, Nfy_i)
 
     ! Off-diagonal elements: shape functions for the neighbours
     do i = 1, n_c
       vj = i_c( i)
-      call mesh%M_ddx_a_a%add_entry( vi, vj, Nfx_c( i))
-      call mesh%M_ddy_a_a%add_entry( vi, vj, Nfy_c( i))
+      call M_ddx_a_a%add_entry( vi, vj, Nfx_c( i))
+      call M_ddy_a_a%add_entry( vi, vj, Nfy_c( i))
     end do
 
   end do
 
   ! Crop matrix memory
-  call mesh%M_ddx_a_a%finalise()
-  call mesh%M_ddy_a_a%finalise()
+  call M_ddx_a_a%finalise()
+  call M_ddy_a_a%finalise()
+
+  call mat_CSR2petsc( M_ddx_a_a, mesh%M_ddx_a_a)
+  call mat_CSR2petsc( M_ddy_a_a, mesh%M_ddy_a_a)
 
   ! Finalise routine path
   call finalise_routine( routine_name)

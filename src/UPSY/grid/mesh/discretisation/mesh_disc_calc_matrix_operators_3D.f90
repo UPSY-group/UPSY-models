@@ -5,8 +5,14 @@ module mesh_disc_calc_matrix_operators_3D
   use precisions, only: dp
   use call_stack_and_comp_time_tracking, only: init_routine, finalise_routine
   use mesh_basic, only: type_mesh
+  use CSR_matrix_mod, only: type_CSR_matrix_dp
+  use petsc_basic, only: mat_petsc2CSR
 
   implicit none
+
+  private
+
+  public :: calc_3D_matrix_operators_mesh
 
 contains
 
@@ -242,6 +248,9 @@ subroutine calc_3D_matrix_operators_mesh_ak_bk( mesh, dzeta_dx_bk, dzeta_dy_bk)
 
   ! Local variables:
   character(len=256), parameter           :: routine_name = 'calc_3D_matrix_operators_mesh_ak_bk'
+  type(type_CSR_matrix_dp)                :: M_map_a_b
+  type(type_CSR_matrix_dp)                :: M_ddx_a_b
+  type(type_CSR_matrix_dp)                :: M_ddy_a_b
   integer                                 :: ncols, nrows, ncols_loc, nrows_loc, nnz_est_proc
   integer                                 :: ti
   integer,  dimension(:    ), allocatable :: single_row_ti_ind
@@ -262,6 +271,10 @@ subroutine calc_3D_matrix_operators_mesh_ak_bk( mesh, dzeta_dx_bk, dzeta_dy_bk)
   ! Add routine to path
   call init_routine( routine_name)
 
+  call mat_petsc2CSR( mesh%M_map_a_b, M_map_a_b)
+  call mat_petsc2CSR( mesh%M_ddx_a_b, M_ddx_a_b)
+  call mat_petsc2CSR( mesh%M_ddy_a_b, M_ddy_a_b)
+
   ! == Initialise the matrices using the native UFEMISM CSR-matrix format
   ! =====================================================================
 
@@ -274,7 +287,7 @@ subroutine calc_3D_matrix_operators_mesh_ak_bk( mesh, dzeta_dx_bk, dzeta_dy_bk)
   ncols_loc       = mesh%nV_loc   * mesh%nz
   nrows           = mesh%nTri     * mesh%nz ! to
   nrows_loc       = mesh%nTri_loc * mesh%nz
-  nnz_est_proc    = mesh%M_map_a_b%nnz * mesh%nz * 3
+  nnz_est_proc    = M_map_a_b%nnz * mesh%nz * 3
 
   call mesh%M_ddx_ak_bk%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc)
   call mesh%M_ddy_ak_bk%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc)
@@ -295,9 +308,9 @@ subroutine calc_3D_matrix_operators_mesh_ak_bk( mesh, dzeta_dx_bk, dzeta_dy_bk)
   do ti = mesh%ti1, mesh%ti2
 
     ! Read coefficients from the 2-D gradient operators for this triangle
-    call mesh%M_map_a_b%read_single_row( ti, single_row_ti_ind, single_row_map_val , single_row_ti_nnz)
-    call mesh%M_ddx_a_b%read_single_row( ti, single_row_ti_ind, single_row_ddxh_val, single_row_ti_nnz)
-    call mesh%M_ddy_a_b%read_single_row( ti, single_row_ti_ind, single_row_ddyh_val, single_row_ti_nnz)
+    call M_map_a_b%read_single_row( ti, single_row_ti_ind, single_row_map_val , single_row_ti_nnz)
+    call M_ddx_a_b%read_single_row( ti, single_row_ti_ind, single_row_ddxh_val, single_row_ti_nnz)
+    call M_ddy_a_b%read_single_row( ti, single_row_ti_ind, single_row_ddyh_val, single_row_ti_nnz)
 
     ! Loop over all layers
     do k = 1, mesh%nz
@@ -360,8 +373,8 @@ subroutine calc_3D_matrix_operators_mesh_ak_bk( mesh, dzeta_dx_bk, dzeta_dy_bk)
   end do ! do ti = mesh%ti1, mesh%ti2
 
   ! Crop matrix memory
-  call mesh%M_ddx_ak_bk%finalise
-  call mesh%M_ddy_ak_bk%finalise
+  call mesh%M_ddx_ak_bk%finalise()
+  call mesh%M_ddy_ak_bk%finalise()
 
   ! Finalise routine path
   call finalise_routine( routine_name)
@@ -729,6 +742,7 @@ subroutine calc_3D_mapping_operator_mesh_ak_bks( mesh)
 
   ! Local variables:
   character(len=256), parameter           :: routine_name = 'calc_3D_mapping_operator_mesh_ak_bks'
+  type(type_CSR_matrix_dp)                :: M_map_a_b
   integer                                 :: ncols, nrows, ncols_loc, nrows_loc, nnz_est_proc
   integer                                 :: ti
   integer,  dimension(:    ), allocatable :: single_row_ti_ind
@@ -746,6 +760,8 @@ subroutine calc_3D_mapping_operator_mesh_ak_bks( mesh)
   ! Add routine to path
   call init_routine( routine_name)
 
+  call mat_petsc2CSR( mesh%M_map_a_b, M_map_a_b)
+
   ! == Initialise the matrices using the native UFEMISM CSR-matrix format
   ! =====================================================================
 
@@ -757,7 +773,7 @@ subroutine calc_3D_mapping_operator_mesh_ak_bks( mesh)
   ncols_loc       = mesh%nV_loc   *  mesh%nz
   nrows           = mesh%nTri     * (mesh%nz-1) ! to
   nrows_loc       = mesh%nTri_loc * (mesh%nz-1)
-  nnz_est_proc    = mesh%M_map_a_b%nnz * (mesh%nz-1) * 2
+  nnz_est_proc    = M_map_a_b%nnz * (mesh%nz-1) * 2
 
   call mesh%M_map_ak_bks%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc)
 
@@ -775,7 +791,7 @@ subroutine calc_3D_mapping_operator_mesh_ak_bks( mesh)
   do ti = mesh%ti1, mesh%ti2
 
     ! Read coefficients from the 2-D gradient operators for this triangle
-    call mesh%M_map_a_b%read_single_row( ti, single_row_ti_ind, single_row_map_a_b_val, single_row_ti_nnz)
+    call M_map_a_b%read_single_row( ti, single_row_ti_ind, single_row_map_a_b_val, single_row_ti_nnz)
 
     ! Loop over all staggered layers
     do ks = 1, mesh%nz-1

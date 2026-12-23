@@ -101,9 +101,9 @@ contains
           call ugrid_src%build_from_grid( self%ct%grid_src, Arakawa_grid%b(), &
             i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &
             self%ct%projection%name(), self%ct%xmin, self%ct%xmax, self%ct%ymin, self%ct%ymax)
-          M0_CSR    = g%M_map_a_b
-          M_ddx_CSR = g%M_ddx_a_b
-          M_ddy_CSR = g%M_ddy_a_b
+          call mat_petsc2CSR( g%M_map_a_b, M0_CSR   )
+          call mat_petsc2CSR( g%M_ddx_a_b, M_ddx_CSR)
+          call mat_petsc2CSR( g%M_ddy_a_b, M_ddy_CSR)
         elseif (self%ct%Arakawa_grid_src == Arakawa_grid%b()) then
           call ugrid_src%build_from_grid( self%ct%grid_src, Arakawa_grid%b(), &
             i_ugrid_to_i_grid_src, i_grid_to_i_ugrid_src, &

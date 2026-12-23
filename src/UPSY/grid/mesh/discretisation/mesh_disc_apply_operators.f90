@@ -20,78 +20,66 @@ contains
     type(type_mesh),        intent(in   ) :: mesh
     real(dp), dimension(:), intent(in   ) :: d_a
     real(dp), dimension(:), intent(  out) :: ddx_a
+    character(len=*), parameter :: routine_name = 'ddx_a_a_2D'
+    call init_routine( routine_name)
     call multiply_PETSc_matrix_with_vector( mesh%M_ddx_a_a, &
       mesh%pai_V, d_a, mesh%pai_V, ddx_a)
+    call finalise_routine( routine_name)
   end subroutine ddx_a_a_2D
 
   subroutine ddx_a_a_3D( mesh, d_a, ddx_a)
     type(type_mesh),          intent(in   ) :: mesh
     real(dp), dimension(:,:), intent(in   ) :: d_a
     real(dp), dimension(:,:), intent(  out) :: ddx_a
+    character(len=*), parameter :: routine_name = 'ddx_a_a_3D'
+    call init_routine( routine_name)
     call multiply_PETSc_matrix_with_vector( mesh%M_ddx_a_a, &
       mesh%pai_V, d_a, mesh%pai_V, ddx_a)
+    call finalise_routine( routine_name)
   end subroutine ddx_a_a_3D
 
   subroutine ddy_a_a_2D( mesh, d_a, ddy_a)
     type(type_mesh),        intent(in   ) :: mesh
     real(dp), dimension(:), intent(in   ) :: d_a
     real(dp), dimension(:), intent(  out) :: ddy_a
+    character(len=*), parameter :: routine_name = 'ddy_a_a_2D'
+    call init_routine( routine_name)
     call multiply_PETSc_matrix_with_vector( mesh%M_ddy_a_a, &
       mesh%pai_V, d_a, mesh%pai_V, ddy_a)
+    call finalise_routine( routine_name)
   end subroutine ddy_a_a_2D
 
   subroutine ddy_a_a_3D( mesh, d_a, ddy_a)
     type(type_mesh),          intent(in   ) :: mesh
     real(dp), dimension(:,:), intent(in   ) :: d_a
     real(dp), dimension(:,:), intent(  out) :: ddy_a
+    character(len=*), parameter :: routine_name = 'ddy_a_a_3D'
+    call init_routine( routine_name)
     call multiply_PETSc_matrix_with_vector( mesh%M_ddy_a_a, &
       mesh%pai_V, d_a, mesh%pai_V, ddy_a)
+    call finalise_routine( routine_name)
   end subroutine ddy_a_a_3D
 
   subroutine map_a_b_2D( mesh, d_a, d_b)
-    ! Map a 2-D data field from the a-grid (vertices) to the b-grid (triangles)
-
-    ! In/output variables:
-    type(type_mesh),            intent(in   ) :: mesh
-    real(dp), dimension(:    ), intent(in   ) :: d_a
-    real(dp), dimension(:    ), intent(out  ) :: d_b
-
-    ! Local variables:
+    type(type_mesh),        intent(in   ) :: mesh
+    real(dp), dimension(:), intent(in   ) :: d_a
+    real(dp), dimension(:), intent(out  ) :: d_b
     character(len=*), parameter :: routine_name = 'map_a_b_2D'
-
-    ! Add routine to path
     call init_routine( routine_name)
-
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_map_a_b, &
-      mesh%pai_V, d_a, mesh%pai_Tri, d_b, &
-      buffer_xx_nih = mesh%buffer1_d_a_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
-
-    ! Finalise routine path
+    call multiply_PETSc_matrix_with_vector( mesh%M_map_a_b, &
+      mesh%pai_V, d_a, mesh%pai_Tri, d_b)
     call finalise_routine( routine_name)
-
   end subroutine map_a_b_2D
 
   subroutine map_a_b_3D( mesh, d_a, d_b)
-    ! Map a 3-D data field from the a-grid (vertices) to the b-grid (triangles)
-
-    ! In/output variables:
-    type(type_mesh),            intent(in   ) :: mesh
-    real(dp), dimension(:,:  ), intent(in   ) :: d_a
-    real(dp), dimension(:,:  ), intent(out  ) :: d_b
-
-    ! Local variables:
+    type(type_mesh),          intent(in   ) :: mesh
+    real(dp), dimension(:,:), intent(in   ) :: d_a
+    real(dp), dimension(:,:), intent(out  ) :: d_b
     character(len=*), parameter :: routine_name = 'map_a_b_3D'
-
-    ! Add routine to path
     call init_routine( routine_name)
-
-    call multiply_CSR_matrix_with_vector_2D_wrapper( mesh%M_map_a_b, &
-      mesh%pai_V, d_a, mesh%pai_Tri, d_b, &
-      buffer_xx_nih = mesh%buffer1_d_ak_nih, buffer_yy_nih = mesh%buffer2_d_bk_nih)
-
-    ! Finalise routine path
+    call multiply_PETSc_matrix_with_vector( mesh%M_map_a_b, &
+      mesh%pai_V, d_a, mesh%pai_Tri, d_b)
     call finalise_routine( routine_name)
-
   end subroutine map_a_b_3D
 
   subroutine map_b_a_2D( mesh, d_b, d_a)
@@ -141,49 +129,25 @@ contains
   end subroutine map_b_a_3D
 
   subroutine ddx_a_b_2D( mesh, d_a, ddx_b)
-    ! ddx a 2-D data field from the a-grid (vertices) to the b-grid (triangles)
-
-    ! In/output variables:
-    type(type_mesh),            intent(in   ) :: mesh
-    real(dp), dimension(:    ), intent(in   ) :: d_a
-    real(dp), dimension(:    ), intent(out  ) :: ddx_b
-
-    ! Local variables:
+    type(type_mesh),        intent(in   ) :: mesh
+    real(dp), dimension(:), intent(in   ) :: d_a
+    real(dp), dimension(:), intent(out  ) :: ddx_b
     character(len=*), parameter :: routine_name = 'ddx_a_b_2D'
-
-    ! Add routine to path
     call init_routine( routine_name)
-
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_ddx_a_b, &
-      mesh%pai_V, d_a, mesh%pai_Tri, ddx_b, &
-      buffer_xx_nih = mesh%buffer1_d_a_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
-
-    ! Finalise routine path
+    call multiply_PETSc_matrix_with_vector( mesh%M_ddx_a_b, &
+      mesh%pai_V, d_a, mesh%pai_Tri, ddx_b)
     call finalise_routine( routine_name)
-
   end subroutine ddx_a_b_2D
 
   subroutine ddx_a_b_3D( mesh, d_a, ddx_b)
-    ! ddx a 3-D data field from the a-grid (vertices) to the b-grid (triangles)
-
-    ! In/output variables:
-    type(type_mesh),            intent(in   ) :: mesh
-    real(dp), dimension(:,:  ), intent(in   ) :: d_a
-    real(dp), dimension(:,:  ), intent(out  ) :: ddx_b
-
-    ! Local variables:
+    type(type_mesh),          intent(in   ) :: mesh
+    real(dp), dimension(:,:), intent(in   ) :: d_a
+    real(dp), dimension(:,:), intent(out  ) :: ddx_b
     character(len=*), parameter :: routine_name = 'ddx_a_b_3D'
-
-    ! Add routine to path
     call init_routine( routine_name)
-
-    call multiply_CSR_matrix_with_vector_2D_wrapper( mesh%M_ddx_a_b, &
-      mesh%pai_V, d_a, mesh%pai_Tri, ddx_b, &
-      buffer_xx_nih = mesh%buffer1_d_ak_nih, buffer_yy_nih = mesh%buffer2_d_bk_nih)
-
-    ! Finalise routine path
+    call multiply_PETSc_matrix_with_vector( mesh%M_ddx_a_b, &
+      mesh%pai_V, d_a, mesh%pai_Tri, ddx_b)
     call finalise_routine( routine_name)
-
   end subroutine ddx_a_b_3D
 
   subroutine ddx_b_a_2D( mesh, d_b, ddx_a)
@@ -233,49 +197,25 @@ contains
   end subroutine ddx_b_a_3D
 
   subroutine ddy_a_b_2D( mesh, d_a, ddy_b)
-    ! ddy a 2-D data field from the a-grid (vertices) to the b-grid (triangles)
-
-    ! In/output variables:
-    type(type_mesh),            intent(in   ) :: mesh
-    real(dp), dimension(:    ), intent(in   ) :: d_a
-    real(dp), dimension(:    ), intent(out  ) :: ddy_b
-
-    ! Local variables:
+    type(type_mesh),        intent(in   ) :: mesh
+    real(dp), dimension(:), intent(in   ) :: d_a
+    real(dp), dimension(:), intent(out  ) :: ddy_b
     character(len=*), parameter :: routine_name = 'ddy_a_b_2D'
-
-    ! Add routine to path
     call init_routine( routine_name)
-
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_ddy_a_b, &
-      mesh%pai_V, d_a, mesh%pai_Tri, ddy_b, &
-      buffer_xx_nih = mesh%buffer1_d_a_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
-
-    ! Finalise routine path
+    call multiply_PETSc_matrix_with_vector( mesh%M_ddy_a_b, &
+      mesh%pai_V, d_a, mesh%pai_Tri, ddy_b)
     call finalise_routine( routine_name)
-
   end subroutine ddy_a_b_2D
 
   subroutine ddy_a_b_3D( mesh, d_a, ddy_b)
-    ! ddy a 3-D data field from the a-grid (vertices) to the b-grid (triangles)
-
-    ! In/output variables:
-    type(type_mesh),            intent(in   ) :: mesh
-    real(dp), dimension(:,:  ), intent(in   ) :: d_a
-    real(dp), dimension(:,:  ), intent(out  ) :: ddy_b
-
-    ! Local variables:
+    type(type_mesh),          intent(in   ) :: mesh
+    real(dp), dimension(:,:), intent(in   ) :: d_a
+    real(dp), dimension(:,:), intent(out  ) :: ddy_b
     character(len=*), parameter :: routine_name = 'ddy_a_b_3D'
-
-    ! Add routine to path
     call init_routine( routine_name)
-
-    call multiply_CSR_matrix_with_vector_2D_wrapper( mesh%M_ddy_a_b, &
-      mesh%pai_V, d_a, mesh%pai_Tri, ddy_b, &
-      buffer_xx_nih = mesh%buffer1_d_ak_nih, buffer_yy_nih = mesh%buffer2_d_bk_nih)
-
-    ! Finalise routine path
+    call multiply_PETSc_matrix_with_vector( mesh%M_ddy_a_b, &
+      mesh%pai_V, d_a, mesh%pai_Tri, ddy_b)
     call finalise_routine( routine_name)
-
   end subroutine ddy_a_b_3D
 
   subroutine ddy_b_a_2D( mesh, d_b, ddy_a)

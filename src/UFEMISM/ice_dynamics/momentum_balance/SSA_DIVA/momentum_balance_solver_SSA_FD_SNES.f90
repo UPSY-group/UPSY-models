@@ -691,7 +691,7 @@ contains
 
     ! Local variables:
     character(len=*), parameter         :: routine_name = 'calc_Jacobian_contribution_N'
-    type(tMat) :: D2x, D2y, D2xy, Pab_map, Pba_ddx, Pba_ddy
+    type(tMat) :: D2x, D2y, D2xy, Pba_ddx, Pba_ddy
     type(tMat) :: G_u, G_v, Row_u, Row_v, Auu, Auv, Avu, Avv
     type(tVec) :: gxx_vec, gsh_vec, gyy_vec, coef_map_u_vec, coef_map_v_vec
     real(dp), dimension(:), allocatable :: uxx, uyy, uxy, vxx, vyy, vxy
@@ -704,7 +704,6 @@ contains
     call mat_CSR2petsc( self%mesh%M2_d2dx2_b_b,  D2x)
     call mat_CSR2petsc( self%mesh%M2_d2dy2_b_b,  D2y)
     call mat_CSR2petsc( self%mesh%M2_d2dxdy_b_b, D2xy)
-    call mat_CSR2petsc( self%mesh%M_map_a_b, Pab_map)
     call mat_CSR2petsc( self%mesh%M_ddx_b_a, Pba_ddx)
     call mat_CSR2petsc( self%mesh%M_ddy_b_a, Pba_ddy)
 
@@ -727,8 +726,8 @@ contains
     call combine_diag_scaled( Pba_ddx, gsh_vec, 1._dp, G_v)
     call add_diag_scaled(     G_v, Pba_ddy, gyy_vec, 1._dp)
 
-    call combine_diag_scaled( Pab_map, coef_map_u_vec, 1._dp, Row_u)
-    call combine_diag_scaled( Pab_map, coef_map_v_vec, 1._dp, Row_v)
+    call combine_diag_scaled( self%mesh%M_map_a_b, coef_map_u_vec, 1._dp, Row_u)
+    call combine_diag_scaled( self%mesh%M_map_a_b, coef_map_v_vec, 1._dp, Row_v)
 
     call MatMatMult( Row_u, G_u, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auu, ierr)
     call MatMatMult( Row_u, G_v, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auv, ierr)
@@ -739,7 +738,7 @@ contains
     call zero_BC_rows_in_jacobian_term( self, J_N)
 
     call MatDestroy( D2x, ierr); call MatDestroy( D2y, ierr); call MatDestroy( D2xy, ierr)
-    call MatDestroy( Pab_map, ierr); call MatDestroy( Pba_ddx, ierr); call MatDestroy( Pba_ddy, ierr)
+    call MatDestroy( Pba_ddx, ierr); call MatDestroy( Pba_ddy, ierr)
     call MatDestroy( G_u, ierr); call MatDestroy( G_v, ierr)
     call MatDestroy( Row_u, ierr); call MatDestroy( Row_v, ierr)
     call MatDestroy( Auu, ierr); call MatDestroy( Auv, ierr); call MatDestroy( Avu, ierr); call MatDestroy( Avv, ierr)
@@ -770,7 +769,7 @@ contains
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'calc_Jacobian_contribution_N_gradients'
-    type(tMat) :: Dx, Dy, Pab_ddx, Pab_ddy, Pba_ddx, Pba_ddy
+    type(tMat) :: Dx, Dy, Pba_ddx, Pba_ddy
     type(tMat) :: G_u, G_v, Row_u, Row_v, Auu, Auv, Avu, Avv
     type(tVec) :: gxx_vec, gsh_vec, gyy_vec
     type(tVec) :: coef_ddx_u_vec, coef_ddy_u_vec, coef_ddx_v_vec, coef_ddy_v_vec
@@ -783,8 +782,6 @@ contains
 
     call mat_CSR2petsc( self%mesh%M2_ddx_b_b, Dx)
     call mat_CSR2petsc( self%mesh%M2_ddy_b_b, Dy)
-    call mat_CSR2petsc( self%mesh%M_ddx_a_b, Pab_ddx)
-    call mat_CSR2petsc( self%mesh%M_ddy_a_b, Pab_ddy)
     call mat_CSR2petsc( self%mesh%M_ddx_b_a, Pba_ddx)
     call mat_CSR2petsc( self%mesh%M_ddy_b_a, Pba_ddy)
 
@@ -809,10 +806,10 @@ contains
     call combine_diag_scaled( Pba_ddx, gsh_vec, 1._dp, G_v)
     call add_diag_scaled(     G_v, Pba_ddy, gyy_vec, 1._dp)
 
-    call combine_diag_scaled( Pab_ddx, coef_ddx_u_vec, 1._dp, Row_u)
-    call add_diag_scaled(     Row_u, Pab_ddy, coef_ddy_u_vec, 1._dp)
-    call combine_diag_scaled( Pab_ddx, coef_ddx_v_vec, 1._dp, Row_v)
-    call add_diag_scaled(     Row_v, Pab_ddy, coef_ddy_v_vec, 1._dp)
+    call combine_diag_scaled( self%mesh%M_ddx_a_b, coef_ddx_u_vec, 1._dp, Row_u)
+    call add_diag_scaled(     Row_u, self%mesh%M_ddy_a_b, coef_ddy_u_vec, 1._dp)
+    call combine_diag_scaled( self%mesh%M_ddx_a_b, coef_ddx_v_vec, 1._dp, Row_v)
+    call add_diag_scaled(     Row_v, self%mesh%M_ddy_a_b, coef_ddy_v_vec, 1._dp)
 
     call MatMatMult( Row_u, G_u, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auu, ierr)
     call MatMatMult( Row_u, G_v, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auv, ierr)
@@ -823,7 +820,6 @@ contains
     call zero_BC_rows_in_jacobian_term( self, J_N_gradients)
 
     call MatDestroy( Dx, ierr); call MatDestroy( Dy, ierr)
-    call MatDestroy( Pab_ddx, ierr); call MatDestroy( Pab_ddy, ierr)
     call MatDestroy( Pba_ddx, ierr); call MatDestroy( Pba_ddy, ierr)
     call MatDestroy( G_u, ierr); call MatDestroy( G_v, ierr)
     call MatDestroy( Row_u, ierr); call MatDestroy( Row_v, ierr)
@@ -855,7 +851,6 @@ contains
 
     ! Local variables:
     character(len=*), parameter                      :: routine_name = 'calc_Jacobian_contribution_friction'
-    type(tMat)                                       :: M_map_a_b
     type(tMat)                                       :: dbeta_a_du_b, dbeta_a_dv_b
     type(tMat)                                       :: dbeta_b_du_b, dbeta_b_dv_b
     real(dp), dimension(self%mesh%ti1:self%mesh%ti2) :: fr, spre_u, spre_v
@@ -868,9 +863,8 @@ contains
 
     call self%sliding_law%calc_dbeta_a_duv_base_b( ice, u_base_b, v_base_b, dbeta_a_du_b, dbeta_a_dv_b)
 
-    call mat_CSR2petsc( self%mesh%M_map_a_b, M_map_a_b)
-    PetscCall( MatMatMult( M_map_a_b, dbeta_a_du_b, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, dbeta_b_du_b, ierr))
-    PetscCall( MatMatMult( M_map_a_b, dbeta_a_dv_b, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, dbeta_b_dv_b, ierr))
+    PetscCall( MatMatMult( self%mesh%M_map_a_b, dbeta_a_du_b, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, dbeta_b_du_b, ierr))
+    PetscCall( MatMatMult( self%mesh%M_map_a_b, dbeta_a_dv_b, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, dbeta_b_dv_b, ierr))
 
     ! Row scalars: spre_u(ti) = -u(ti)*fr(ti), spre_v(ti) = -v(ti)*fr(ti), where u, v
     ! is the velocity that beta_b multiplies in the stress balance. In the SSA that
@@ -896,7 +890,6 @@ contains
     call self%combine_uv_blocks_interleaved( Auu, Auv, Avu, Avv, J_friction)
     call zero_BC_rows_in_jacobian_term( self, J_friction)
 
-    PetscCall( MatDestroy( M_map_a_b, ierr))
     PetscCall( MatDestroy( dbeta_a_du_b, ierr))
     PetscCall( MatDestroy( dbeta_a_dv_b, ierr))
     PetscCall( MatDestroy( dbeta_b_du_b, ierr))

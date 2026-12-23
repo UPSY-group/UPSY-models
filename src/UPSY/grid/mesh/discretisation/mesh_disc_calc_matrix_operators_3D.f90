@@ -92,6 +92,9 @@ subroutine calc_3D_matrix_operators_mesh_bk_ak( mesh, dzeta_dx_ak, dzeta_dy_ak)
 
   ! Local variables:
   character(len=256), parameter           :: routine_name = 'calc_3D_matrix_operators_mesh_bk_ak'
+  type(type_CSR_matrix_dp)                :: M_map_b_a
+  type(type_CSR_matrix_dp)                :: M_ddx_b_a
+  type(type_CSR_matrix_dp)                :: M_ddy_b_a
   integer                                 :: ncols, nrows, ncols_loc, nrows_loc, nnz_est_proc
   integer                                 :: vi
   integer,  dimension(:    ), allocatable :: single_row_vi_ind
@@ -112,6 +115,10 @@ subroutine calc_3D_matrix_operators_mesh_bk_ak( mesh, dzeta_dx_ak, dzeta_dy_ak)
   ! Add routine to path
   call init_routine( routine_name)
 
+  call mat_petsc2CSR( mesh%M_map_b_a, M_map_b_a)
+  call mat_petsc2CSR( mesh%M_ddx_b_a, M_ddx_b_a)
+  call mat_petsc2CSR( mesh%M_ddy_b_a, M_ddy_b_a)
+
   ! == Initialise the matrices using the native UFEMISM CSR-matrix format
   ! =====================================================================
 
@@ -124,7 +131,7 @@ subroutine calc_3D_matrix_operators_mesh_bk_ak( mesh, dzeta_dx_ak, dzeta_dy_ak)
   ncols_loc       = mesh%nTri_loc * mesh%nz
   nrows           = mesh%nV       * mesh%nz ! to
   nrows_loc       = mesh%nV_loc   * mesh%nz
-  nnz_est_proc    = mesh%M_map_b_a%nnz * mesh%nz * 3
+  nnz_est_proc    = M_map_b_a%nnz * mesh%nz * 3
 
   call mesh%M_ddx_bk_ak%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc)
   call mesh%M_ddy_bk_ak%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc)
@@ -145,9 +152,9 @@ subroutine calc_3D_matrix_operators_mesh_bk_ak( mesh, dzeta_dx_ak, dzeta_dy_ak)
   do vi = mesh%vi1, mesh%vi2
 
     ! Read coefficients from the 2-D gradient operators for this triangle
-    call mesh%M_map_b_a%read_single_row( vi, single_row_vi_ind, single_row_map_val , single_row_vi_nnz)
-    call mesh%M_ddx_b_a%read_single_row( vi, single_row_vi_ind, single_row_ddxh_val, single_row_vi_nnz)
-    call mesh%M_ddy_b_a%read_single_row( vi, single_row_vi_ind, single_row_ddyh_val, single_row_vi_nnz)
+    call M_map_b_a%read_single_row( vi, single_row_vi_ind, single_row_map_val , single_row_vi_nnz)
+    call M_ddx_b_a%read_single_row( vi, single_row_vi_ind, single_row_ddxh_val, single_row_vi_nnz)
+    call M_ddy_b_a%read_single_row( vi, single_row_vi_ind, single_row_ddyh_val, single_row_vi_nnz)
 
     ! Loop over all layers
     do k = 1, mesh%nz
@@ -636,6 +643,7 @@ subroutine calc_3D_mapping_operator_mesh_bks_ak( mesh)
 
   ! Local variables:
   character(len=256), parameter           :: routine_name = 'calc_3D_mapping_operator_mesh_bks_ak'
+  type(type_CSR_matrix_dp)                :: M_map_b_a
   integer                                 :: ncols, nrows, ncols_loc, nrows_loc, nnz_est_proc
   integer                                 :: vi
   integer,  dimension(:    ), allocatable :: single_row_vi_ind
@@ -653,6 +661,8 @@ subroutine calc_3D_mapping_operator_mesh_bks_ak( mesh)
   ! Add routine to path
   call init_routine( routine_name)
 
+  call mat_petsc2CSR( mesh%M_map_b_a, M_map_b_a)
+
   ! == Initialise the matrices using the native UFEMISM CSR-matrix format
   ! =====================================================================
 
@@ -664,7 +674,7 @@ subroutine calc_3D_mapping_operator_mesh_bks_ak( mesh)
   ncols_loc       = mesh%nTri_loc * (mesh%nz-1)
   nrows           = mesh%nV       *  mesh%nz    ! to
   nrows_loc       = mesh%nV_loc   *  mesh%nz
-  nnz_est_proc    = mesh%M_map_b_a%nnz * mesh%nz * 2
+  nnz_est_proc    = M_map_b_a%nnz * mesh%nz * 2
 
   call mesh%M_map_bks_ak%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc)
 
@@ -682,7 +692,7 @@ subroutine calc_3D_mapping_operator_mesh_bks_ak( mesh)
   do vi = mesh%vi1, mesh%vi2
 
     ! Read coefficients from the 2-D gradient operators for this vertex
-    call mesh%M_map_b_a%read_single_row( vi, single_row_vi_ind, single_row_map_b_a_val, single_row_vi_nnz)
+    call M_map_b_a%read_single_row( vi, single_row_vi_ind, single_row_map_b_a_val, single_row_vi_nnz)
 
     ! Loop over all layers
     do k = 1, mesh%nz

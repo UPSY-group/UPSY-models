@@ -691,7 +691,7 @@ contains
 
     ! Local variables:
     character(len=*), parameter         :: routine_name = 'calc_Jacobian_contribution_N'
-    type(tMat) :: D2x, D2y, D2xy, Pba_ddx, Pba_ddy
+    type(tMat) :: D2x, D2y, D2xy
     type(tMat) :: G_u, G_v, Row_u, Row_v, Auu, Auv, Avu, Avv
     type(tVec) :: gxx_vec, gsh_vec, gyy_vec, coef_map_u_vec, coef_map_v_vec
     real(dp), dimension(:), allocatable :: uxx, uyy, uxy, vxx, vyy, vxy
@@ -704,8 +704,6 @@ contains
     call mat_CSR2petsc( self%mesh%M2_d2dx2_b_b,  D2x)
     call mat_CSR2petsc( self%mesh%M2_d2dy2_b_b,  D2y)
     call mat_CSR2petsc( self%mesh%M2_d2dxdy_b_b, D2xy)
-    call mat_CSR2petsc( self%mesh%M_ddx_b_a, Pba_ddx)
-    call mat_CSR2petsc( self%mesh%M_ddy_b_a, Pba_ddy)
 
     allocate( uxx( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector( D2x, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uxx)
     allocate( vxx( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector( D2x, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vxx)
@@ -721,10 +719,10 @@ contains
 
     call calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
 
-    call combine_diag_scaled( Pba_ddx, gxx_vec, 1._dp, G_u)
-    call add_diag_scaled(     G_u, Pba_ddy, gsh_vec, 1._dp)
-    call combine_diag_scaled( Pba_ddx, gsh_vec, 1._dp, G_v)
-    call add_diag_scaled(     G_v, Pba_ddy, gyy_vec, 1._dp)
+    call combine_diag_scaled( self%mesh%M_ddx_b_a, gxx_vec, 1._dp, G_u)
+    call add_diag_scaled(     G_u, self%mesh%M_ddy_b_a, gsh_vec, 1._dp)
+    call combine_diag_scaled( self%mesh%M_ddx_b_a, gsh_vec, 1._dp, G_v)
+    call add_diag_scaled(     G_v, self%mesh%M_ddy_b_a, gyy_vec, 1._dp)
 
     call combine_diag_scaled( self%mesh%M_map_a_b, coef_map_u_vec, 1._dp, Row_u)
     call combine_diag_scaled( self%mesh%M_map_a_b, coef_map_v_vec, 1._dp, Row_v)
@@ -738,7 +736,6 @@ contains
     call zero_BC_rows_in_jacobian_term( self, J_N)
 
     call MatDestroy( D2x, ierr); call MatDestroy( D2y, ierr); call MatDestroy( D2xy, ierr)
-    call MatDestroy( Pba_ddx, ierr); call MatDestroy( Pba_ddy, ierr)
     call MatDestroy( G_u, ierr); call MatDestroy( G_v, ierr)
     call MatDestroy( Row_u, ierr); call MatDestroy( Row_v, ierr)
     call MatDestroy( Auu, ierr); call MatDestroy( Auv, ierr); call MatDestroy( Avu, ierr); call MatDestroy( Avv, ierr)
@@ -769,7 +766,7 @@ contains
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'calc_Jacobian_contribution_N_gradients'
-    type(tMat) :: Dx, Dy, Pba_ddx, Pba_ddy
+    type(tMat) :: Dx, Dy
     type(tMat) :: G_u, G_v, Row_u, Row_v, Auu, Auv, Avu, Avv
     type(tVec) :: gxx_vec, gsh_vec, gyy_vec
     type(tVec) :: coef_ddx_u_vec, coef_ddy_u_vec, coef_ddx_v_vec, coef_ddy_v_vec
@@ -782,8 +779,6 @@ contains
 
     call mat_CSR2petsc( self%mesh%M2_ddx_b_b, Dx)
     call mat_CSR2petsc( self%mesh%M2_ddy_b_b, Dy)
-    call mat_CSR2petsc( self%mesh%M_ddx_b_a, Pba_ddx)
-    call mat_CSR2petsc( self%mesh%M_ddy_b_a, Pba_ddy)
 
     allocate( ux1( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector( Dx, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, ux1)
     allocate( vx1( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector( Dx, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vx1)
@@ -801,10 +796,10 @@ contains
 
     call calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
 
-    call combine_diag_scaled( Pba_ddx, gxx_vec, 1._dp, G_u)
-    call add_diag_scaled(     G_u, Pba_ddy, gsh_vec, 1._dp)
-    call combine_diag_scaled( Pba_ddx, gsh_vec, 1._dp, G_v)
-    call add_diag_scaled(     G_v, Pba_ddy, gyy_vec, 1._dp)
+    call combine_diag_scaled( self%mesh%M_ddx_b_a, gxx_vec, 1._dp, G_u)
+    call add_diag_scaled(     G_u, self%mesh%M_ddy_b_a, gsh_vec, 1._dp)
+    call combine_diag_scaled( self%mesh%M_ddx_b_a, gsh_vec, 1._dp, G_v)
+    call add_diag_scaled(     G_v, self%mesh%M_ddy_b_a, gyy_vec, 1._dp)
 
     call combine_diag_scaled( self%mesh%M_ddx_a_b, coef_ddx_u_vec, 1._dp, Row_u)
     call add_diag_scaled(     Row_u, self%mesh%M_ddy_a_b, coef_ddy_u_vec, 1._dp)
@@ -820,7 +815,6 @@ contains
     call zero_BC_rows_in_jacobian_term( self, J_N_gradients)
 
     call MatDestroy( Dx, ierr); call MatDestroy( Dy, ierr)
-    call MatDestroy( Pba_ddx, ierr); call MatDestroy( Pba_ddy, ierr)
     call MatDestroy( G_u, ierr); call MatDestroy( G_v, ierr)
     call MatDestroy( Row_u, ierr); call MatDestroy( Row_v, ierr)
     call MatDestroy( Auu, ierr); call MatDestroy( Auv, ierr); call MatDestroy( Avu, ierr); call MatDestroy( Avv, ierr)

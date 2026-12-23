@@ -232,9 +232,9 @@ module mesh_basic
     type(tMat)                       :: M_ddx_a_b
     type(tMat)                       :: M_ddy_a_b
     ! b-grid (triangles) to a-grid (vertices)
-    type(type_CSR_matrix_dp)         :: M_map_b_a
-    type(type_CSR_matrix_dp)         :: M_ddx_b_a
-    type(type_CSR_matrix_dp)         :: M_ddy_b_a
+    type(tMat)                       :: M_map_b_a
+    type(tMat)                       :: M_ddx_b_a
+    type(tMat)                       :: M_ddy_b_a
     ! b-grid (triangles) to b-grid (triangles)
     type(type_CSR_matrix_dp)         :: M_ddx_b_b
     type(type_CSR_matrix_dp)         :: M_ddy_b_b
@@ -449,6 +449,14 @@ contains
     ! Matrix operators
     PetscCall( MatDestroy( mesh%M_ddx_a_a, ierr))
     PetscCall( MatDestroy( mesh%M_ddy_a_a, ierr))
+
+    PetscCall( MatDestroy( mesh%M_map_a_b, ierr))
+    PetscCall( MatDestroy( mesh%M_ddx_a_b, ierr))
+    PetscCall( MatDestroy( mesh%M_ddy_a_b, ierr))
+
+    PetscCall( MatDestroy( mesh%M_map_b_a, ierr))
+    PetscCall( MatDestroy( mesh%M_ddx_b_a, ierr))
+    PetscCall( MatDestroy( mesh%M_ddy_b_a, ierr))
 
   end subroutine finalise
 

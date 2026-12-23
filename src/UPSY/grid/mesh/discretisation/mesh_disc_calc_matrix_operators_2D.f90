@@ -338,6 +338,9 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
   real(dp), dimension(mesh%nC_mem**2) :: x_c, y_c
   real(dp), dimension(mesh%nC_mem**2) :: Nf_c, Nfx_c, Nfy_c
   logical                             :: succeeded
+  type(type_CSR_matrix_dp)            :: M_map_b_a
+  type(type_CSR_matrix_dp)            :: M_ddx_b_a
+  type(type_CSR_matrix_dp)            :: M_ddy_b_a
 
   ! Add routine to path
   call init_routine( routine_name)
@@ -353,9 +356,9 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
   nnz_per_row_est = mesh%nC_mem+1
   nnz_est_proc    = nrows_loc * nnz_per_row_est
 
-  call mesh%M_map_b_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_V)
-  call mesh%M_ddx_b_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_V)
-  call mesh%M_ddy_b_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_V)
+  call M_map_b_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_V)
+  call M_ddx_b_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_V)
+  call M_ddy_b_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_V)
 
   ! Calculate shape functions and fill them into the matrices
   ! =========================================================
@@ -420,17 +423,22 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
     ! Off-diagonal elements: shape functions for the neighbours
     do i = 1, n_c
       ti = i_c( i)
-      call mesh%M_map_b_a%add_entry( vi, ti, Nf_c(  i))
-      call mesh%M_ddx_b_a%add_entry( vi, ti, Nfx_c( i))
-      call mesh%M_ddy_b_a%add_entry( vi, ti, Nfy_c( i))
+      call M_map_b_a%add_entry( vi, ti, Nf_c(  i))
+      call M_ddx_b_a%add_entry( vi, ti, Nfx_c( i))
+      call M_ddy_b_a%add_entry( vi, ti, Nfy_c( i))
     end do
 
   end do
 
   ! Crop matrix memory
-  call mesh%M_map_b_a%finalise()
-  call mesh%M_ddx_b_a%finalise()
-  call mesh%M_ddy_b_a%finalise()
+  call M_map_b_a%finalise()
+  call M_ddx_b_a%finalise()
+  call M_ddy_b_a%finalise()
+
+  ! Convert to PETSc matrices
+  call mat_CSR2petsc( M_map_b_a, mesh%M_map_b_a)
+  call mat_CSR2petsc( M_ddx_b_a, mesh%M_ddx_b_a)
+  call mat_CSR2petsc( M_ddy_b_a, mesh%M_ddy_b_a)
 
   ! Finalise routine path
   call finalise_routine( routine_name)

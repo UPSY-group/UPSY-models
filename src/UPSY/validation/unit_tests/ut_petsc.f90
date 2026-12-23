@@ -16,7 +16,7 @@ module ut_petsc
   use call_stack_and_comp_time_tracking, only: warning, crash, happy, init_routine, finalise_routine
   use CSR_matrix_mod, only: type_CSR_matrix_dp
   use CSR_matrix_vector_multiplication, only: multiply_CSR_matrix_with_vector_1D
-  use petsc_basic, only: mat_CSR2petsc, mat_petsc2CSR, multiply_petsc_matrix_with_vector_1D, &
+  use petsc_basic, only: mat_CSR2petsc, mat_petsc2CSR, multiply_petsc_matrix_with_vector, &
     vec_double2petsc, vec_petsc2double
   use tests_main
   use assertions_basic
@@ -233,7 +233,7 @@ contains
 
     ! Perform the multiplication
     call initialise_distributed_pai( AA%m, AA%i1, AA%i2, pai)
-    call multiply_PETSc_matrix_with_vector_1D( A, pai, xx, pai, yy)
+    call multiply_PETSc_matrix_with_vector( A, pai, xx, pai, yy)
 
     ! Check results
     call unit_test( test_eq( yy, yy_correct), test_name)

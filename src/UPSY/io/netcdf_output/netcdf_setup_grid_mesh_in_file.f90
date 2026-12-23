@@ -11,6 +11,8 @@ module netcdf_setup_grid_mesh_in_file
   use graph_types, only: type_graph, type_graph_pair
   use ugrid_data, only: atype_ugrid_data
   use lonlat_grid_basic, only: type_lonlat_grid
+  use petsc, only: tMat
+  use petsc_basic, only: mat_petsc2CSR
 
   implicit none
 
@@ -19,6 +21,11 @@ module netcdf_setup_grid_mesh_in_file
   public :: save_xy_grid_as_netcdf, save_mesh_as_netcdf, save_graph_as_netcdf, save_ugrid_as_netcdf
   public :: setup_xy_grid_in_netcdf_file, setup_mesh_in_netcdf_file, setup_graph_in_netcdf_file, &
     setup_ugrid_in_netcdf_file, write_matrix_operators_to_netcdf_file, setup_lonlat_grid_in_netcdf_file
+
+  interface write_matrix_operator_to_netcdf_file
+    procedure :: write_CSR_matrix_operator_to_netcdf_file
+    procedure :: write_petsc_matrix_operator_to_netcdf_file
+  end interface write_matrix_operator_to_netcdf_file
 
 contains
 
@@ -980,7 +987,7 @@ contains
 
   end subroutine write_mesh_translation_tables_to_netcdf_file
 
-  subroutine write_matrix_operator_to_netcdf_file( filename, ncid, A, name)
+  subroutine write_CSR_matrix_operator_to_netcdf_file( filename, ncid, A, name)
     !< Write a single matrix operator to the netcdf output file
 
     ! In/output variables:
@@ -990,8 +997,8 @@ contains
     character(len=*),          intent(in   ) :: name
 
     ! Local variables:
-    character(len=1024), parameter  :: routine_name = 'write_matrix_operator_to_netcdf_file'
-    integer                         :: grp_ncid
+    character(len=*), parameter :: routine_name = 'write_CSR_matrix_operator_to_netcdf_file'
+    integer                     :: grp_ncid
 
     call init_routine( routine_name)
 
@@ -1003,6 +1010,28 @@ contains
 
     call finalise_routine( routine_name)
 
-  end subroutine write_matrix_operator_to_netcdf_file
+  end subroutine write_CSR_matrix_operator_to_netcdf_file
+
+  subroutine write_petsc_matrix_operator_to_netcdf_file( filename, ncid, A, name)
+    !< Write a single matrix operator to the netcdf output file
+
+    ! In/output variables:
+    character(len=*), intent(in   ) :: filename
+    integer,          intent(inout) :: ncid
+    type(tMat),       intent(in   ) :: A
+    character(len=*), intent(in   ) :: name
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'write_petsc_matrix_operator_to_netcdf_file'
+    type(type_CSR_matrix_dp)    :: A_CSR
+
+    call init_routine( routine_name)
+
+    call mat_petsc2CSR( A, A_CSR)
+    call write_CSR_matrix_operator_to_netcdf_file( filename, ncid, A_CSR, name)
+
+    call finalise_routine( routine_name)
+
+  end subroutine write_petsc_matrix_operator_to_netcdf_file
 
 end module netcdf_setup_grid_mesh_in_file

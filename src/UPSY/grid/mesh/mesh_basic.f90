@@ -1,6 +1,6 @@
 module mesh_basic
 
-  ! The different data types used in the mesh modules
+#include <petsc/finclude/petscsys.h>
 
   use precisions, only: dp
   use CSR_matrix_mod, only: type_CSR_matrix_dp
@@ -11,6 +11,7 @@ module mesh_basic
   use mpi_basic, only: par
   use mpi_distributed_memory, only: partition_list
   use projections_main, only: atype_projection
+  use petsc, only: PetscErrorF, tMat, MatDestroy
 
   implicit none
 
@@ -224,26 +225,26 @@ module mesh_basic
     ! Basic 2-D mapping and gradient operators
 
     ! a-grid (vertices) to a-grid (vertices)
-    type(type_CSR_matrix_dp)         :: M_ddx_a_a
-    type(type_CSR_matrix_dp)         :: M_ddy_a_a
+    type(tMat)                       :: M_ddx_a_a
+    type(tMat)                       :: M_ddy_a_a
     ! a-grid (vertices) to b-grid (triangles)
-    type(type_CSR_matrix_dp)         :: M_map_a_b
-    type(type_CSR_matrix_dp)         :: M_ddx_a_b
-    type(type_CSR_matrix_dp)         :: M_ddy_a_b
+    type(tMat)                       :: M_map_a_b
+    type(tMat)                       :: M_ddx_a_b
+    type(tMat)                       :: M_ddy_a_b
     ! b-grid (triangles) to a-grid (vertices)
-    type(type_CSR_matrix_dp)         :: M_map_b_a
-    type(type_CSR_matrix_dp)         :: M_ddx_b_a
-    type(type_CSR_matrix_dp)         :: M_ddy_b_a
+    type(tMat)                       :: M_map_b_a
+    type(tMat)                       :: M_ddx_b_a
+    type(tMat)                       :: M_ddy_b_a
     ! b-grid (triangles) to b-grid (triangles)
-    type(type_CSR_matrix_dp)         :: M_ddx_b_b
-    type(type_CSR_matrix_dp)         :: M_ddy_b_b
+    type(tMat)                       :: M_ddx_b_b
+    type(tMat)                       :: M_ddy_b_b
 
     ! b-grid (triangles) to b-grid (triangles), 2nd-order accurate
-    type(type_CSR_matrix_dp)         :: M2_ddx_b_b
-    type(type_CSR_matrix_dp)         :: M2_ddy_b_b
-    type(type_CSR_matrix_dp)         :: M2_d2dx2_b_b
-    type(type_CSR_matrix_dp)         :: M2_d2dxdy_b_b
-    type(type_CSR_matrix_dp)         :: M2_d2dy2_b_b
+    type(tMat)                       :: M2_ddx_b_b
+    type(tMat)                       :: M2_ddy_b_b
+    type(tMat)                       :: M2_d2dx2_b_b
+    type(tMat)                       :: M2_d2dxdy_b_b
+    type(tMat)                       :: M2_d2dy2_b_b
 
     ! Operators on the zeta grids
     type(type_CSR_matrix_dp)         :: M_ddzeta_k_k_1D
@@ -337,6 +338,7 @@ contains
     !< not captured by automatic finalisation)
 
     type(type_mesh) :: mesh
+    integer         :: ierr
 
     ! Derived geometry data
     if (associated( mesh%A     )) call deallocate_dist_shared( mesh%A     , mesh%wA     )
@@ -443,6 +445,27 @@ contains
     if (associated( mesh%eikuv2n )) call deallocate_dist_shared( mesh%eikuv2n , mesh%weikuv2n )
     if (associated( mesh%eiks2n  )) call deallocate_dist_shared( mesh%eiks2n  , mesh%weiks2n  )
     if (associated( mesh%eiksuv2n)) call deallocate_dist_shared( mesh%eiksuv2n, mesh%weiksuv2n)
+
+    ! Matrix operators
+    PetscCall( MatDestroy( mesh%M_ddx_a_a, ierr))
+    PetscCall( MatDestroy( mesh%M_ddy_a_a, ierr))
+
+    PetscCall( MatDestroy( mesh%M_map_a_b, ierr))
+    PetscCall( MatDestroy( mesh%M_ddx_a_b, ierr))
+    PetscCall( MatDestroy( mesh%M_ddy_a_b, ierr))
+
+    PetscCall( MatDestroy( mesh%M_map_b_a, ierr))
+    PetscCall( MatDestroy( mesh%M_ddx_b_a, ierr))
+    PetscCall( MatDestroy( mesh%M_ddy_b_a, ierr))
+
+    PetscCall( MatDestroy( mesh%M_ddx_b_b, ierr))
+    PetscCall( MatDestroy( mesh%M_ddy_b_b, ierr))
+
+    PetscCall( MatDestroy( mesh%M2_ddx_b_b   , ierr))
+    PetscCall( MatDestroy( mesh%M2_ddy_b_b   , ierr))
+    PetscCall( MatDestroy( mesh%M2_d2dx2_b_b , ierr))
+    PetscCall( MatDestroy( mesh%M2_d2dxdy_b_b, ierr))
+    PetscCall( MatDestroy( mesh%M2_d2dy2_b_b , ierr))
 
   end subroutine finalise
 

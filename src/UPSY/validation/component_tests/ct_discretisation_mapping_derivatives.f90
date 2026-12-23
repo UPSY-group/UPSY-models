@@ -13,6 +13,11 @@ module ct_discretisation_mapping_derivatives
   use CSR_matrix_vector_multiplication, only: multiply_CSR_matrix_with_vector_1D_wrapper
   use assertions_basic
   use tests_main
+  use petsc_basic, only: multiply_PETSc_matrix_with_vector
+  use mesh_disc_apply_operators, only: ddx_a_a_2D, ddy_a_a_2D, &
+    map_a_b_2D, ddx_a_b_2D, ddy_a_b_2D, &
+    map_b_a_2D, ddx_b_a_2D, ddy_b_a_2D, &
+    ddx_b_b_2D, ddy_b_b_2D
 
   implicit none
 
@@ -295,63 +300,31 @@ contains
     allocate( d2dy2_b_b_2nd(   mesh%ti1:mesh%ti2))
 
     ! Calculate discretised approximations
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_map_a_b, &
-      mesh%pai_V, d_a_ex, mesh%pai_Tri, d_a_b, &
-      buffer_xx_nih = mesh%buffer1_d_a_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
+    call map_a_b_2D( mesh, d_a_ex, d_a_b)
+    call map_b_a_2D( mesh, d_b_ex, d_b_a)
 
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_map_b_a, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_V, d_b_a, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_a_nih)
+    call ddx_a_a_2D( mesh, d_a_ex, ddx_a_a)
+    call ddx_a_b_2D( mesh, d_a_ex, ddx_a_b)
 
+    call ddx_b_a_2D( mesh, d_b_ex, ddx_b_a)
+    call ddx_b_b_2D( mesh, d_b_ex, ddx_b_b)
 
+    call ddy_a_a_2D( mesh, d_a_ex, ddy_a_a)
+    call ddy_a_b_2D( mesh, d_a_ex, ddy_a_b)
 
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_ddx_a_a, &
-      mesh%pai_V, d_a_ex, mesh%pai_V, ddx_a_a, &
-      buffer_xx_nih = mesh%buffer1_d_a_nih, buffer_yy_nih = mesh%buffer2_d_a_nih)
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_ddx_a_b, &
-      mesh%pai_V, d_a_ex, mesh%pai_Tri, ddx_a_b, &
-      buffer_xx_nih = mesh%buffer1_d_a_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
+    call ddy_b_a_2D( mesh, d_b_ex, ddy_b_a)
+    call ddy_b_b_2D( mesh, d_b_ex, ddy_b_b)
 
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_ddx_b_a, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_V, ddx_b_a, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_a_nih)
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_ddx_b_b, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, ddx_b_b, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
-
-
-
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_ddy_a_a, &
-      mesh%pai_V, d_a_ex, mesh%pai_V, ddy_a_a, &
-      buffer_xx_nih = mesh%buffer1_d_a_nih, buffer_yy_nih = mesh%buffer2_d_a_nih)
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_ddy_a_b, &
-      mesh%pai_V, d_a_ex, mesh%pai_Tri, ddy_a_b, &
-      buffer_xx_nih = mesh%buffer1_d_a_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
-
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_ddy_b_a, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_V, ddy_b_a, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_a_nih)
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M_ddy_b_b, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, ddy_b_b, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
-
-
-
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M2_ddx_b_b, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, ddx_b_b_2nd, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M2_ddy_b_b, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, ddy_b_b_2nd, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M2_d2dx2_b_b, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, d2dx2_b_b_2nd, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M2_d2dxdy_b_b, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, d2dxdy_b_b_2nd, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
-    call multiply_CSR_matrix_with_vector_1D_wrapper( mesh%M2_d2dy2_b_b, &
-      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, d2dy2_b_b_2nd, &
-      buffer_xx_nih = mesh%buffer1_d_b_nih, buffer_yy_nih = mesh%buffer2_d_b_nih)
+    call multiply_PETSc_matrix_with_vector( mesh%M2_ddx_b_b, &
+      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, ddx_b_b_2nd)
+    call multiply_PETSc_matrix_with_vector( mesh%M2_ddy_b_b, &
+      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, ddy_b_b_2nd)
+    call multiply_PETSc_matrix_with_vector( mesh%M2_d2dx2_b_b, &
+      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, d2dx2_b_b_2nd)
+    call multiply_PETSc_matrix_with_vector( mesh%M2_d2dxdy_b_b, &
+      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, d2dxdy_b_b_2nd)
+    call multiply_PETSc_matrix_with_vector( mesh%M2_d2dy2_b_b, &
+      mesh%pai_Tri, d_b_ex, mesh%pai_Tri, d2dy2_b_b_2nd)
 
     ! Remove routine from call stack
     call finalise_routine( routine_name)

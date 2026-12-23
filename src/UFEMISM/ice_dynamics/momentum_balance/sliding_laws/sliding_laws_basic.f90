@@ -128,7 +128,6 @@ contains
     ! Local variables:
     character(len=*), parameter                      :: routine_name = 'calc_dbeta_a_duv_base_b'
     real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: dbeta_du_a, dbeta_dv_a
-    type(tMat)                                       :: M_map_b_a
     type(tVec)                                       :: dbeta_du_a_vec, dbeta_dv_a_vec
     integer                                          :: ierr
 
@@ -140,12 +139,9 @@ contains
     call vec_double2petsc( self%mesh%pai_V, dbeta_du_a, dbeta_du_a_vec)
     call vec_double2petsc( self%mesh%pai_V, dbeta_dv_a, dbeta_dv_a_vec)
 
-    call mat_CSR2petsc( self%mesh%M_map_b_a, M_map_b_a)
+    call combine_diag_scaled( self%mesh%M_map_b_a, dbeta_du_a_vec, 1._dp, dbeta_a_du_b)
+    call combine_diag_scaled( self%mesh%M_map_b_a, dbeta_dv_a_vec, 1._dp, dbeta_a_dv_b)
 
-    call combine_diag_scaled( M_map_b_a, dbeta_du_a_vec, 1._dp, dbeta_a_du_b)
-    call combine_diag_scaled( M_map_b_a, dbeta_dv_a_vec, 1._dp, dbeta_a_dv_b)
-
-    PetscCall( MatDestroy( M_map_b_a, ierr))
     PetscCall( VecDestroy( dbeta_du_a_vec, ierr))
     PetscCall( VecDestroy( dbeta_dv_a_vec, ierr))
 

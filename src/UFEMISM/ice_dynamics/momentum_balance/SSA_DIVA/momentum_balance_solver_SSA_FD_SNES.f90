@@ -100,7 +100,7 @@ module momentum_balance_solver_SSA_FD_SNES
     MatSetValues, INSERT_VALUES, ADD_VALUES, MatAssemblyBegin, MatAssemblyEnd, MAT_FINAL_ASSEMBLY, &
     MatGetRow, MatRestoreRow, MatMatMult, MAT_INITIAL_MATRIX, MatZeroRows
   use petsc_basic, only: mat_CSR2petsc, vec_double2petsc, vec_petsc2double, &
-    multiply_PETSc_matrix_with_vector_1D, solve_matrix_equation_PETSc, combine_diag_scaled, &
+    multiply_PETSc_matrix_with_vector, solve_matrix_equation_PETSc, combine_diag_scaled, &
     add_diag_scaled
   use ice_model_data, only: atype_ice_model_data
   use ice_geometry_model_data, only: atype_ice_geometry_model_data
@@ -422,7 +422,7 @@ contains
 
     ! f_hat = (A(u) u - b(u)) / stress_scale;  u = velocity_scale * u_hat
     allocate( Au( sp%tiuv2n( sp%mesh%ti1,1) : sp%tiuv2n( sp%mesh%ti2,2)))
-    call multiply_PETSc_matrix_with_vector_1D( A_p, pai_buv, uv_hat, pai_buv, Au)
+    call multiply_PETSc_matrix_with_vector( A_p, pai_buv, uv_hat, pai_buv, Au)
     f_loc = (velocity_scale * Au - bb) / stress_scale
     call vec_double2petsc( pai_buv, f_loc, f_tmp)
     call VecCopy( f_tmp, f_p, ierr)
@@ -691,7 +691,6 @@ contains
 
     ! Local variables:
     character(len=*), parameter         :: routine_name = 'calc_Jacobian_contribution_N'
-    type(tMat) :: D2x, D2y, D2xy, Pab_map, Pba_ddx, Pba_ddy
     type(tMat) :: G_u, G_v, Row_u, Row_v, Auu, Auv, Avu, Avv
     type(tVec) :: gxx_vec, gsh_vec, gyy_vec, coef_map_u_vec, coef_map_v_vec
     real(dp), dimension(:), allocatable :: uxx, uyy, uxy, vxx, vyy, vxy
@@ -701,34 +700,38 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    call mat_CSR2petsc( self%mesh%M2_d2dx2_b_b,  D2x)
-    call mat_CSR2petsc( self%mesh%M2_d2dy2_b_b,  D2y)
-    call mat_CSR2petsc( self%mesh%M2_d2dxdy_b_b, D2xy)
-    call mat_CSR2petsc( self%mesh%M_map_a_b, Pab_map)
-    call mat_CSR2petsc( self%mesh%M_ddx_b_a, Pba_ddx)
-    call mat_CSR2petsc( self%mesh%M_ddy_b_a, Pba_ddy)
+    allocate( uxx( self%mesh%ti1:self%mesh%ti2))
+    allocate( vxx( self%mesh%ti1:self%mesh%ti2))
+    allocate( uyy( self%mesh%ti1:self%mesh%ti2))
+    allocate( vyy( self%mesh%ti1:self%mesh%ti2))
+    allocate( uxy( self%mesh%ti1:self%mesh%ti2))
+    allocate( vxy( self%mesh%ti1:self%mesh%ti2))
 
-    allocate( uxx( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector_1D( D2x, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uxx)
-    allocate( vxx( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector_1D( D2x, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vxx)
-    allocate( uyy( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector_1D( D2y, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uyy)
-    allocate( vyy( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector_1D( D2y, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vyy)
-    allocate( uxy( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector_1D( D2xy, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uxy)
-    allocate( vxy( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector_1D( D2xy, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vxy)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dx2_b_b , self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uxx)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dx2_b_b , self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vxx)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dy2_b_b , self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uyy)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dy2_b_b , self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vyy)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dxdy_b_b, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uxy)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dxdy_b_b, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vxy)
 
-    allocate( coef_map_u( self%mesh%ti1:self%mesh%ti2)); coef_map_u = 4._dp*uxx + uyy + 3._dp*vxy
-    allocate( coef_map_v( self%mesh%ti1:self%mesh%ti2)); coef_map_v = 4._dp*vyy + vxx + 3._dp*uxy
+    allocate( coef_map_u( self%mesh%ti1:self%mesh%ti2))
+    allocate( coef_map_v( self%mesh%ti1:self%mesh%ti2))
+
+    coef_map_u = 4._dp*uxx + uyy + 3._dp*vxy
+    coef_map_v = 4._dp*vyy + vxx + 3._dp*uxy
+
     call vec_double2petsc( self%mesh%pai_Tri, coef_map_u, coef_map_u_vec)
     call vec_double2petsc( self%mesh%pai_Tri, coef_map_v, coef_map_v_vec)
 
     call calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
 
-    call combine_diag_scaled( Pba_ddx, gxx_vec, 1._dp, G_u)
-    call add_diag_scaled(     G_u, Pba_ddy, gsh_vec, 1._dp)
-    call combine_diag_scaled( Pba_ddx, gsh_vec, 1._dp, G_v)
-    call add_diag_scaled(     G_v, Pba_ddy, gyy_vec, 1._dp)
+    call combine_diag_scaled( self%mesh%M_ddx_b_a, gxx_vec, 1._dp, G_u)
+    call add_diag_scaled(     G_u, self%mesh%M_ddy_b_a, gsh_vec, 1._dp)
+    call combine_diag_scaled( self%mesh%M_ddx_b_a, gsh_vec, 1._dp, G_v)
+    call add_diag_scaled(     G_v, self%mesh%M_ddy_b_a, gyy_vec, 1._dp)
 
-    call combine_diag_scaled( Pab_map, coef_map_u_vec, 1._dp, Row_u)
-    call combine_diag_scaled( Pab_map, coef_map_v_vec, 1._dp, Row_v)
+    call combine_diag_scaled( self%mesh%M_map_a_b, coef_map_u_vec, 1._dp, Row_u)
+    call combine_diag_scaled( self%mesh%M_map_a_b, coef_map_v_vec, 1._dp, Row_v)
 
     call MatMatMult( Row_u, G_u, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auu, ierr)
     call MatMatMult( Row_u, G_v, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auv, ierr)
@@ -738,8 +741,6 @@ contains
     call self%combine_uv_blocks_interleaved( Auu, Auv, Avu, Avv, J_N)
     call zero_BC_rows_in_jacobian_term( self, J_N)
 
-    call MatDestroy( D2x, ierr); call MatDestroy( D2y, ierr); call MatDestroy( D2xy, ierr)
-    call MatDestroy( Pab_map, ierr); call MatDestroy( Pba_ddx, ierr); call MatDestroy( Pba_ddy, ierr)
     call MatDestroy( G_u, ierr); call MatDestroy( G_v, ierr)
     call MatDestroy( Row_u, ierr); call MatDestroy( Row_v, ierr)
     call MatDestroy( Auu, ierr); call MatDestroy( Auv, ierr); call MatDestroy( Avu, ierr); call MatDestroy( Avv, ierr)
@@ -770,7 +771,6 @@ contains
 
     ! Local variables:
     character(len=*), parameter :: routine_name = 'calc_Jacobian_contribution_N_gradients'
-    type(tMat) :: Dx, Dy, Pab_ddx, Pab_ddy, Pba_ddx, Pba_ddy
     type(tMat) :: G_u, G_v, Row_u, Row_v, Auu, Auv, Avu, Avv
     type(tVec) :: gxx_vec, gsh_vec, gyy_vec
     type(tVec) :: coef_ddx_u_vec, coef_ddy_u_vec, coef_ddx_v_vec, coef_ddy_v_vec
@@ -781,22 +781,26 @@ contains
     ! Add routine to path
     call init_routine( routine_name)
 
-    call mat_CSR2petsc( self%mesh%M2_ddx_b_b, Dx)
-    call mat_CSR2petsc( self%mesh%M2_ddy_b_b, Dy)
-    call mat_CSR2petsc( self%mesh%M_ddx_a_b, Pab_ddx)
-    call mat_CSR2petsc( self%mesh%M_ddy_a_b, Pab_ddy)
-    call mat_CSR2petsc( self%mesh%M_ddx_b_a, Pba_ddx)
-    call mat_CSR2petsc( self%mesh%M_ddy_b_a, Pba_ddy)
+    allocate( ux1( self%mesh%ti1:self%mesh%ti2))
+    allocate( vx1( self%mesh%ti1:self%mesh%ti2))
+    allocate( uy1( self%mesh%ti1:self%mesh%ti2))
+    allocate( vy1( self%mesh%ti1:self%mesh%ti2))
 
-    allocate( ux1( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector_1D( Dx, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, ux1)
-    allocate( vx1( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector_1D( Dx, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vx1)
-    allocate( uy1( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector_1D( Dy, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uy1)
-    allocate( vy1( self%mesh%ti1:self%mesh%ti2)); call multiply_PETSc_matrix_with_vector_1D( Dy, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vy1)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_ddx_b_b, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, ux1)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_ddx_b_b, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vx1)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_ddy_b_b, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uy1)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_ddy_b_b, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vy1)
 
-    allocate( coef_ddx_u( self%mesh%ti1:self%mesh%ti2)); coef_ddx_u = 4._dp*ux1 + 2._dp*vy1
-    allocate( coef_ddy_u( self%mesh%ti1:self%mesh%ti2)); coef_ddy_u = uy1 + vx1
-    allocate( coef_ddx_v( self%mesh%ti1:self%mesh%ti2)); coef_ddx_v = vx1 + uy1
-    allocate( coef_ddy_v( self%mesh%ti1:self%mesh%ti2)); coef_ddy_v = 4._dp*vy1 + 2._dp*ux1
+    allocate( coef_ddx_u( self%mesh%ti1:self%mesh%ti2))
+    allocate( coef_ddy_u( self%mesh%ti1:self%mesh%ti2))
+    allocate( coef_ddx_v( self%mesh%ti1:self%mesh%ti2))
+    allocate( coef_ddy_v( self%mesh%ti1:self%mesh%ti2))
+
+    coef_ddx_u = 4._dp*ux1 + 2._dp*vy1
+    coef_ddy_u = uy1 + vx1
+    coef_ddx_v = vx1 + uy1
+    coef_ddy_v = 4._dp*vy1 + 2._dp*ux1
+
     call vec_double2petsc( self%mesh%pai_Tri, coef_ddx_u, coef_ddx_u_vec)
     call vec_double2petsc( self%mesh%pai_Tri, coef_ddy_u, coef_ddy_u_vec)
     call vec_double2petsc( self%mesh%pai_Tri, coef_ddx_v, coef_ddx_v_vec)
@@ -804,15 +808,15 @@ contains
 
     call calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
 
-    call combine_diag_scaled( Pba_ddx, gxx_vec, 1._dp, G_u)
-    call add_diag_scaled(     G_u, Pba_ddy, gsh_vec, 1._dp)
-    call combine_diag_scaled( Pba_ddx, gsh_vec, 1._dp, G_v)
-    call add_diag_scaled(     G_v, Pba_ddy, gyy_vec, 1._dp)
+    call combine_diag_scaled( self%mesh%M_ddx_b_a, gxx_vec, 1._dp, G_u)
+    call add_diag_scaled(     G_u, self%mesh%M_ddy_b_a, gsh_vec, 1._dp)
+    call combine_diag_scaled( self%mesh%M_ddx_b_a, gsh_vec, 1._dp, G_v)
+    call add_diag_scaled(     G_v, self%mesh%M_ddy_b_a, gyy_vec, 1._dp)
 
-    call combine_diag_scaled( Pab_ddx, coef_ddx_u_vec, 1._dp, Row_u)
-    call add_diag_scaled(     Row_u, Pab_ddy, coef_ddy_u_vec, 1._dp)
-    call combine_diag_scaled( Pab_ddx, coef_ddx_v_vec, 1._dp, Row_v)
-    call add_diag_scaled(     Row_v, Pab_ddy, coef_ddy_v_vec, 1._dp)
+    call combine_diag_scaled( self%mesh%M_ddx_a_b, coef_ddx_u_vec, 1._dp, Row_u)
+    call add_diag_scaled(     Row_u, self%mesh%M_ddy_a_b, coef_ddy_u_vec, 1._dp)
+    call combine_diag_scaled( self%mesh%M_ddx_a_b, coef_ddx_v_vec, 1._dp, Row_v)
+    call add_diag_scaled(     Row_v, self%mesh%M_ddy_a_b, coef_ddy_v_vec, 1._dp)
 
     call MatMatMult( Row_u, G_u, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auu, ierr)
     call MatMatMult( Row_u, G_v, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, Auv, ierr)
@@ -822,9 +826,6 @@ contains
     call self%combine_uv_blocks_interleaved( Auu, Auv, Avu, Avv, J_N_gradients)
     call zero_BC_rows_in_jacobian_term( self, J_N_gradients)
 
-    call MatDestroy( Dx, ierr); call MatDestroy( Dy, ierr)
-    call MatDestroy( Pab_ddx, ierr); call MatDestroy( Pab_ddy, ierr)
-    call MatDestroy( Pba_ddx, ierr); call MatDestroy( Pba_ddy, ierr)
     call MatDestroy( G_u, ierr); call MatDestroy( G_v, ierr)
     call MatDestroy( Row_u, ierr); call MatDestroy( Row_v, ierr)
     call MatDestroy( Auu, ierr); call MatDestroy( Auv, ierr); call MatDestroy( Avu, ierr); call MatDestroy( Avv, ierr)
@@ -855,7 +856,6 @@ contains
 
     ! Local variables:
     character(len=*), parameter                      :: routine_name = 'calc_Jacobian_contribution_friction'
-    type(tMat)                                       :: M_map_a_b
     type(tMat)                                       :: dbeta_a_du_b, dbeta_a_dv_b
     type(tMat)                                       :: dbeta_b_du_b, dbeta_b_dv_b
     real(dp), dimension(self%mesh%ti1:self%mesh%ti2) :: fr, spre_u, spre_v
@@ -868,9 +868,8 @@ contains
 
     call self%sliding_law%calc_dbeta_a_duv_base_b( ice, u_base_b, v_base_b, dbeta_a_du_b, dbeta_a_dv_b)
 
-    call mat_CSR2petsc( self%mesh%M_map_a_b, M_map_a_b)
-    PetscCall( MatMatMult( M_map_a_b, dbeta_a_du_b, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, dbeta_b_du_b, ierr))
-    PetscCall( MatMatMult( M_map_a_b, dbeta_a_dv_b, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, dbeta_b_dv_b, ierr))
+    PetscCall( MatMatMult( self%mesh%M_map_a_b, dbeta_a_du_b, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, dbeta_b_du_b, ierr))
+    PetscCall( MatMatMult( self%mesh%M_map_a_b, dbeta_a_dv_b, MAT_INITIAL_MATRIX, PETSC_DEFAULT_REAL, dbeta_b_dv_b, ierr))
 
     ! Row scalars: spre_u(ti) = -u(ti)*fr(ti), spre_v(ti) = -v(ti)*fr(ti), where u, v
     ! is the velocity that beta_b multiplies in the stress balance. In the SSA that
@@ -896,7 +895,6 @@ contains
     call self%combine_uv_blocks_interleaved( Auu, Auv, Avu, Avv, J_friction)
     call zero_BC_rows_in_jacobian_term( self, J_friction)
 
-    PetscCall( MatDestroy( M_map_a_b, ierr))
     PetscCall( MatDestroy( dbeta_a_du_b, ierr))
     PetscCall( MatDestroy( dbeta_a_dv_b, ierr))
     PetscCall( MatDestroy( dbeta_b_du_b, ierr))

@@ -23,7 +23,9 @@ Options:
                          deviation (default: 3)
 
 What it does, per test:
-    1. Runs <test>/test_script.csh from the repository root, with the environment
+    1. Deletes <test>/results_checksum (the reduction to checksums refuses to
+       overwrite an existing one, which would leave stale checksums to compare),
+       then runs <test>/test_script.csh from the repository root, with the environment
        variables that automated_testing/<UPSY|UFEMISM>/update_references.csh sets
        (read from that script, so they stay in sync), and with the repository root
        prepended to PATH (so the UFEMISM_program copied there by
@@ -45,6 +47,7 @@ import argparse
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
 from typing import List, Optional, Tuple
@@ -157,6 +160,13 @@ def run_test(component: str, test_dir: str, quiet: bool) -> Tuple[bool, List[str
     for name in ('PETSC_OPTIONS', 'OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS'):
         if name in env and name not in os.environ:
             print(f'  {name}={env[name]}')
+
+    # The reduction to checksums at the end of the test script refuses to overwrite
+    # an existing results_checksum folder, so remove it to avoid comparing stale results
+    checksum_dir = os.path.join(test_dir, 'results_checksum')
+    if os.path.isdir(checksum_dir):
+        print(f'  Removing {os.path.relpath(checksum_dir, REPO_ROOT)}')
+        shutil.rmtree(checksum_dir)
 
     test_script = os.path.relpath(os.path.join(test_dir, 'test_script.csh'), REPO_ROOT)
     process = subprocess.Popen(['csh', test_script], cwd=REPO_ROOT, env=env,

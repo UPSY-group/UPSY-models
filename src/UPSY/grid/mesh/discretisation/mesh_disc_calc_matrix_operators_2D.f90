@@ -12,6 +12,8 @@ module mesh_disc_calc_matrix_operators_2D
   use mesh_translation_tables, only: calc_field_to_vector_form_translation_tables
   use mesh_zeta, only: calc_vertical_operators_reg_1D, calc_vertical_operators_stag_1D, &
     calc_zeta_operators_tridiagonal
+  use CSR_matrix_mod, only: type_CSR_matrix_dp
+  use petsc_basic, only: mat_CSR2petsc
 
   implicit none
 
@@ -22,13 +24,14 @@ module mesh_disc_calc_matrix_operators_2D
 contains
 
 subroutine calc_all_matrix_operators_mesh( mesh)
-  ! Calculate mapping, d/dx, and d/dy matrix operators between all the grids (a,b,c) on the mesh
+  !< Calculate mapping, d/dx, and d/dy matrix operators
+  !< between the a- and b-grids on the mesh
 
   ! In/output variables:
   type(type_mesh), intent(inout) :: mesh
 
   ! Local variables:
-  character(len=256), parameter :: routine_name = 'calc_all_matrix_operators_mesh'
+  character(len=*), parameter :: routine_name = 'calc_all_matrix_operators_mesh'
 
   ! Add routine to path
   call init_routine( routine_name)
@@ -57,35 +60,33 @@ subroutine calc_all_matrix_operators_mesh( mesh)
 end subroutine calc_all_matrix_operators_mesh
 
 subroutine calc_matrix_operators_mesh_a_a( mesh)
-  ! Calculate d/dx, and d/dy matrix operators between the a-grid (vertices) and the a-grid (vertices)
+  !< Calculate d/dx, and d/dy matrix operators between
+  !< the a-grid (vertices) and the a-grid (vertices)
 
   ! In/output variables:
   type(type_mesh), intent(inout) :: mesh
 
   ! Local variables:
-  character(len=256), parameter           :: routine_name = 'calc_matrix_operators_mesh_a_a'
-  integer                                 :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
-  integer                                 :: row
-  integer                                 :: vi
-  real(dp)                                :: x, y
-  integer                                 :: vj
-  integer                                 :: n_neighbours_min
-  integer                                 :: n_neighbours_max
-  integer,  dimension(mesh%nV)            :: map, stack
-  integer                                 :: stackN
-  integer                                 :: i
-  integer                                 :: n_c
-  integer,  dimension(:    ), allocatable :: i_c
-  real(dp), dimension(:    ), allocatable :: x_c, y_c
-  real(dp)                                :: Nfx_i, Nfy_i
-  real(dp), dimension(:    ), allocatable :: Nfx_c, Nfy_c
-  LOGICAL                                 :: succeeded
-  integer                                 :: col
+  character(len=*), parameter         :: routine_name = 'calc_matrix_operators_mesh_a_a'
+  integer                             :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
+  integer                             :: vi
+  real(dp)                            :: x, y
+  integer                             :: vj
+  integer, parameter                  :: n_neighbours_min = 2
+  integer,  dimension(mesh%nV)        :: map, stack
+  integer                             :: stackN
+  integer                             :: i
+  integer                             :: n_c
+  integer,  dimension(mesh%nC_mem**2) :: i_c
+  real(dp), dimension(mesh%nC_mem**2) :: x_c, y_c
+  real(dp)                            :: Nfx_i, Nfy_i
+  real(dp), dimension(mesh%nC_mem**2) :: Nfx_c, Nfy_c
+  logical                             :: succeeded
+  type(type_CSR_matrix_dp)            :: M_ddx_a_a
+  type(type_CSR_matrix_dp)            :: M_ddy_a_a
 
   ! Add routine to path
   call init_routine( routine_name)
-
-  n_neighbours_min = 2
 
   ! == Initialise the matrices using the native UFEMISM CSR-matrix format
   ! =====================================================================
@@ -98,32 +99,22 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
   nnz_per_row_est = mesh%nC_mem+1
   nnz_est_proc    = nrows_loc * nnz_per_row_est
 
-  call mesh%M_ddx_a_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, &
+  call M_ddx_a_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, &
     pai_x = mesh%pai_V, pai_y = mesh%pai_V)
-  call mesh%M_ddy_a_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, &
+  call M_ddy_a_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, &
     pai_x = mesh%pai_V, pai_y = mesh%pai_V)
 
   ! Calculate shape functions and fill them into the matrices
   ! =========================================================
 
-  ! allocate memory for map, stack, and shape functions
-  n_neighbours_max = mesh%nC_mem**2
-  allocate( i_c(    n_neighbours_max))
-  allocate( x_c(    n_neighbours_max))
-  allocate( y_c(    n_neighbours_max))
-  allocate( Nfx_c(  n_neighbours_max))
-  allocate( Nfy_c(  n_neighbours_max))
-
   map    = 0
   stack  = 0
   stackN = 0
 
-  do row = mesh%M_ddx_a_a%i1, mesh%M_ddx_a_a%i2
+  do vi = mesh%vi1, mesh%vi2
 
-    ! The vertex represented by this matrix row
-    vi = mesh%n2vi( row)
-    x  = mesh%V( vi,1)
-    y  = mesh%V( vi,2)
+    x = mesh%V( vi,1)
+    y = mesh%V( vi,2)
 
     ! Clean up previous map
     do i = 1, stackN
@@ -140,7 +131,7 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
     do while (stackN - 1 < n_neighbours_min)
       call extend_group_single_iteration_a( mesh, map, stack, stackN)
       ! Safety
-      if (stackN - 1 > n_neighbours_max) call crash('expanded local neighbourhood too far!')
+      if (stackN - 1 > size( i_c)) call crash('expanded local neighbourhood too far!')
     end do
 
     ! Calculate shape functions; if this fails, add more neighbours until it succeeds
@@ -150,7 +141,7 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
       ! Get the coordinates of the neighbours
       n_c = 0
       do i = 1, stackN
-        if (n_c == n_neighbours_max) exit
+        if (n_c == size( i_c)) exit
         vj = stack( i)
         if (vj == vi) cycle
         n_c = n_c + 1
@@ -160,7 +151,7 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
       end do
 
       ! Calculate shape functions
-      call calc_shape_functions_2D_reg_1st_order( x, y, n_neighbours_max, &
+      call calc_shape_functions_2D_reg_1st_order( x, y, &
         n_c, x_c, y_c, Nfx_i, Nfy_i, Nfx_c, Nfy_c, succeeded)
 
       ! if the shape functions couldnt be calculated, include more neighbours and try again
@@ -171,22 +162,25 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
     ! Fill them into the matrices
 
     ! Diagonal elements: shape functions for the home element
-    call mesh%M_ddx_a_a%add_entry( row, row, Nfx_i)
-    call mesh%M_ddy_a_a%add_entry( row, row, Nfy_i)
+    call M_ddx_a_a%add_entry( vi, vi, Nfx_i)
+    call M_ddy_a_a%add_entry( vi, vi, Nfy_i)
 
     ! Off-diagonal elements: shape functions for the neighbours
     do i = 1, n_c
       vj = i_c( i)
-      col = mesh%vi2n( vj)
-      call mesh%M_ddx_a_a%add_entry( row, col, Nfx_c( i))
-      call mesh%M_ddy_a_a%add_entry( row, col, Nfy_c( i))
+      call M_ddx_a_a%add_entry( vi, vj, Nfx_c( i))
+      call M_ddy_a_a%add_entry( vi, vj, Nfy_c( i))
     end do
 
-  end do ! do row = row1, row2
+  end do
 
   ! Crop matrix memory
-  call mesh%M_ddx_a_a%finalise
-  call mesh%M_ddy_a_a%finalise
+  call M_ddx_a_a%finalise()
+  call M_ddy_a_a%finalise()
+
+  ! Convert to PETSc matrices
+  call mat_CSR2petsc( M_ddx_a_a, mesh%M_ddx_a_a)
+  call mat_CSR2petsc( M_ddy_a_a, mesh%M_ddy_a_a)
 
   ! Finalise routine path
   call finalise_routine( routine_name)
@@ -194,34 +188,33 @@ subroutine calc_matrix_operators_mesh_a_a( mesh)
 end subroutine calc_matrix_operators_mesh_a_a
 
 subroutine calc_matrix_operators_mesh_a_b( mesh)
-  ! Calculate mapping, d/dx, and d/dy matrix operators between the a-grid (vertices) and the b-grid (triangles)
+  !< Calculate mapping, d/dx, and d/dy matrix operators
+  !< between the a-grid (vertices) and the b-grid (triangles)
 
   ! In/output variables:
   type(type_mesh), intent(inout) :: mesh
 
   ! Local variables:
-  character(len=256), parameter           :: routine_name = 'calc_matrix_operators_mesh_a_b'
-  integer                                 :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
-  integer                                 :: row
-  integer                                 :: ti
-  real(dp)                                :: x, y
-  integer                                 :: n, vi
-  integer                                 :: n_neighbours_min
-  integer                                 :: n_neighbours_max
-  integer,  dimension(mesh%nV)            :: map, stack
-  integer                                 :: stackN
-  integer                                 :: i
-  integer                                 :: n_c
-  integer,  dimension(:    ), allocatable :: i_c
-  real(dp), dimension(:    ), allocatable :: x_c, y_c
-  real(dp), dimension(:    ), allocatable :: Nf_c, Nfx_c, Nfy_c
-  LOGICAL                                 :: succeeded
-  integer                                 :: col
+  character(len=*), parameter         :: routine_name = 'calc_matrix_operators_mesh_a_b'
+  integer                             :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
+  integer                             :: ti
+  real(dp)                            :: x, y
+  integer                             :: n, vi
+  integer, parameter                  :: n_neighbours_min = 3
+  integer,  dimension(mesh%nV)        :: map, stack
+  integer                             :: stackN
+  integer                             :: i
+  integer                             :: n_c
+  integer,  dimension(mesh%nC_mem**2) :: i_c
+  real(dp), dimension(mesh%nC_mem**2) :: x_c, y_c
+  real(dp), dimension(mesh%nC_mem**2) :: Nf_c, Nfx_c, Nfy_c
+  logical                             :: succeeded
+  type(type_CSR_matrix_dp)            :: M_map_a_b
+  type(type_CSR_matrix_dp)            :: M_ddx_a_b
+  type(type_CSR_matrix_dp)            :: M_ddy_a_b
 
   ! Add routine to path
   call init_routine( routine_name)
-
-  n_neighbours_min = 3
 
   ! == Initialise the matrices using the native UFEMISM CSR-matrix format
   ! =====================================================================
@@ -234,32 +227,21 @@ subroutine calc_matrix_operators_mesh_a_b( mesh)
   nnz_per_row_est = 3
   nnz_est_proc    = nrows_loc * nnz_per_row_est
 
-  call mesh%M_map_a_b%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_V, pai_y = mesh%pai_Tri)
-  call mesh%M_ddx_a_b%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_V, pai_y = mesh%pai_Tri)
-  call mesh%M_ddy_a_b%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_V, pai_y = mesh%pai_Tri)
+  call M_map_a_b%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_V, pai_y = mesh%pai_Tri)
+  call M_ddx_a_b%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_V, pai_y = mesh%pai_Tri)
+  call M_ddy_a_b%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_V, pai_y = mesh%pai_Tri)
 
   ! Calculate shape functions and fill them into the matrices
   ! =========================================================
-
-  ! allocate memory for map, stack, and shape functions
-  n_neighbours_max = mesh%nC_mem**2
-  allocate( i_c(    n_neighbours_max))
-  allocate( x_c(    n_neighbours_max))
-  allocate( y_c(    n_neighbours_max))
-  allocate( Nf_c(   n_neighbours_max))
-  allocate( Nfx_c(  n_neighbours_max))
-  allocate( Nfy_c(  n_neighbours_max))
 
   map    = 0
   stack  = 0
   stackN = 0
 
-  do row = mesh%M_map_a_b%i1, mesh%M_map_a_b%i2
+  do ti = mesh%ti1, mesh%ti2
 
-    ! The vertex represented by this matrix row
-    ti = mesh%n2ti( row)
-    x  = mesh%TriGC( ti,1)
-    y  = mesh%TriGC( ti,2)
+    x = mesh%TriGC( ti,1)
+    y = mesh%TriGC( ti,2)
 
     ! Clean up previous map
     do i = 1, stackN
@@ -280,7 +262,7 @@ subroutine calc_matrix_operators_mesh_a_b( mesh)
     do while (stackN < n_neighbours_min)
       call extend_group_single_iteration_a( mesh, map, stack, stackN)
       ! Safety
-      if (stackN - 1 > n_neighbours_max) call crash('expanded local neighbourhood too far!')
+      if (stackN - 1 > size( i_c)) call crash('expanded local neighbourhood too far!')
     end do
 
     ! Calculate shape functions; if this fails, add more neighbours until it succeeds
@@ -290,7 +272,7 @@ subroutine calc_matrix_operators_mesh_a_b( mesh)
       ! Get the coordinates of the neighbours
       n_c = 0
       do i = 1, stackN
-        if (n_c == n_neighbours_max) exit
+        if (n_c == size( i_c)) exit
         vi = stack( i)
         n_c = n_c + 1
         i_c( n_c) = vi
@@ -299,7 +281,8 @@ subroutine calc_matrix_operators_mesh_a_b( mesh)
       end do
 
       ! Calculate shape functions
-      call calc_shape_functions_2D_stag_1st_order( x, y, n_neighbours_max, n_c, x_c, y_c, Nf_c, Nfx_c, Nfy_c, succeeded)
+      call calc_shape_functions_2D_stag_1st_order( x, y, &
+        n_c, x_c, y_c, Nf_c, Nfx_c, Nfy_c, succeeded)
 
       ! if the shape functions couldnt be calculated, include more neighbours and try again
       if (.not. succeeded) call extend_group_single_iteration_a( mesh, map, stack, stackN)
@@ -311,18 +294,22 @@ subroutine calc_matrix_operators_mesh_a_b( mesh)
     ! Off-diagonal elements: shape functions for the neighbours
     do i = 1, n_c
       vi = i_c( i)
-      col = mesh%vi2n( vi)
-      call mesh%M_map_a_b%add_entry( row, col, Nf_c(  i))
-      call mesh%M_ddx_a_b%add_entry( row, col, Nfx_c( i))
-      call mesh%M_ddy_a_b%add_entry( row, col, Nfy_c( i))
+      call M_map_a_b%add_entry( ti, vi, Nf_c(  i))
+      call M_ddx_a_b%add_entry( ti, vi, Nfx_c( i))
+      call M_ddy_a_b%add_entry( ti, vi, Nfy_c( i))
     end do
 
-  end do ! do row = row1, row2
+  end do
 
   ! Crop matrix memory
-  call mesh%M_map_a_b%finalise
-  call mesh%M_ddx_a_b%finalise
-  call mesh%M_ddy_a_b%finalise
+  call M_map_a_b%finalise()
+  call M_ddx_a_b%finalise()
+  call M_ddy_a_b%finalise()
+
+  ! Convert to PETSc matrices
+  call mat_CSR2petsc( M_map_a_b, mesh%M_map_a_b)
+  call mat_CSR2petsc( M_ddx_a_b, mesh%M_ddx_a_b)
+  call mat_CSR2petsc( M_ddy_a_b, mesh%M_ddy_a_b)
 
   ! Finalise routine path
   call finalise_routine( routine_name)
@@ -330,34 +317,33 @@ subroutine calc_matrix_operators_mesh_a_b( mesh)
 end subroutine calc_matrix_operators_mesh_a_b
 
 subroutine calc_matrix_operators_mesh_b_a( mesh)
-  ! Calculate mapping, d/dx, and d/dy matrix operators between the b-grid (triangles) and the a-grid (vertices)
+  !< Calculate mapping, d/dx, and d/dy matrix operators
+  !< between the b-grid (triangles) and the a-grid (vertices)
 
   ! In/output variables:
   type(type_mesh), intent(inout) :: mesh
 
   ! Local variables:
-  character(len=256), parameter           :: routine_name = 'calc_matrix_operators_mesh_b_a'
-  integer                                 :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
-  integer                                 :: row
-  integer                                 :: vi
-  real(dp)                                :: x, y
-  integer                                 :: iti, ti
-  integer                                 :: n_neighbours_min
-  integer                                 :: n_neighbours_max
-  integer,  dimension(mesh%nTri)          :: map, stack
-  integer                                 :: stackN
-  integer                                 :: i
-  integer                                 :: n_c
-  integer,  dimension(:    ), allocatable :: i_c
-  real(dp), dimension(:    ), allocatable :: x_c, y_c
-  real(dp), dimension(:    ), allocatable :: Nf_c, Nfx_c, Nfy_c
-  LOGICAL                                 :: succeeded
-  integer                                 :: col
+  character(len=*), parameter         :: routine_name = 'calc_matrix_operators_mesh_b_a'
+  integer                             :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
+  integer                             :: vi
+  real(dp)                            :: x, y
+  integer                             :: iti, ti
+  integer, parameter                  :: n_neighbours_min = 3
+  integer,  dimension(mesh%nTri)      :: map, stack
+  integer                             :: stackN
+  integer                             :: i
+  integer                             :: n_c
+  integer,  dimension(mesh%nC_mem**2) :: i_c
+  real(dp), dimension(mesh%nC_mem**2) :: x_c, y_c
+  real(dp), dimension(mesh%nC_mem**2) :: Nf_c, Nfx_c, Nfy_c
+  logical                             :: succeeded
+  type(type_CSR_matrix_dp)            :: M_map_b_a
+  type(type_CSR_matrix_dp)            :: M_ddx_b_a
+  type(type_CSR_matrix_dp)            :: M_ddy_b_a
 
   ! Add routine to path
   call init_routine( routine_name)
-
-  n_neighbours_min = 3
 
   ! == Initialise the matrices using the native UFEMISM CSR-matrix format
   ! =====================================================================
@@ -370,32 +356,21 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
   nnz_per_row_est = mesh%nC_mem+1
   nnz_est_proc    = nrows_loc * nnz_per_row_est
 
-  call mesh%M_map_b_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_V)
-  call mesh%M_ddx_b_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_V)
-  call mesh%M_ddy_b_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_V)
+  call M_map_b_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_V)
+  call M_ddx_b_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_V)
+  call M_ddy_b_a%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_V)
 
   ! Calculate shape functions and fill them into the matrices
   ! =========================================================
-
-  ! allocate memory for map, stack, and shape functions
-  n_neighbours_max = mesh%nC_mem**2
-  allocate( i_c(    n_neighbours_max))
-  allocate( x_c(    n_neighbours_max))
-  allocate( y_c(    n_neighbours_max))
-  allocate( Nf_c(   n_neighbours_max))
-  allocate( Nfx_c(  n_neighbours_max))
-  allocate( Nfy_c(  n_neighbours_max))
 
   map    = 0
   stack  = 0
   stackN = 0
 
-  do row = mesh%M_map_b_a%i1, mesh%M_map_b_a%i2
+  do vi = mesh%vi1, mesh%vi2
 
-    ! The vertex represented by this matrix row
-    vi = mesh%n2vi( row)
-    x  = mesh%V( vi,1)
-    y  = mesh%V( vi,2)
+    x = mesh%V( vi,1)
+    y = mesh%V( vi,2)
 
     ! Clean up previous map
     do i = 1, stackN
@@ -416,7 +391,7 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
     do while (stackN < n_neighbours_min)
       call extend_group_single_iteration_b( mesh, map, stack, stackN)
       ! Safety
-      if (stackN - 1 > n_neighbours_max) call crash('expanded local neighbourhood too far!')
+      if (stackN - 1 > size( i_c)) call crash('expanded local neighbourhood too far!')
     end do
 
     ! Calculate shape functions; if this fails, add more neighbours until it succeeds
@@ -426,7 +401,7 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
       ! Get the coordinates of the neighbours
       n_c = 0
       do i = 1, stackN
-        if (n_c == n_neighbours_max) exit
+        if (n_c == size( i_c)) exit
         ti = stack( i)
         n_c = n_c + 1
         i_c( n_c) = ti
@@ -435,7 +410,8 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
       end do
 
       ! Calculate shape functions
-      call calc_shape_functions_2D_stag_1st_order( x, y, n_neighbours_max, n_c, x_c, y_c, Nf_c, Nfx_c, Nfy_c, succeeded)
+      call calc_shape_functions_2D_stag_1st_order( x, y, &
+        n_c, x_c, y_c, Nf_c, Nfx_c, Nfy_c, succeeded)
 
       ! if the shape functions couldnt be calculated, include more neighbours and try again
       if (.not. succeeded) call extend_group_single_iteration_b( mesh, map, stack, stackN)
@@ -447,18 +423,22 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
     ! Off-diagonal elements: shape functions for the neighbours
     do i = 1, n_c
       ti = i_c( i)
-      col = mesh%ti2n( ti)
-      call mesh%M_map_b_a%add_entry( row, col, Nf_c(  i))
-      call mesh%M_ddx_b_a%add_entry( row, col, Nfx_c( i))
-      call mesh%M_ddy_b_a%add_entry( row, col, Nfy_c( i))
+      call M_map_b_a%add_entry( vi, ti, Nf_c(  i))
+      call M_ddx_b_a%add_entry( vi, ti, Nfx_c( i))
+      call M_ddy_b_a%add_entry( vi, ti, Nfy_c( i))
     end do
 
-  end do ! do row = row1, row2
+  end do
 
   ! Crop matrix memory
-  call mesh%M_map_b_a%finalise
-  call mesh%M_ddx_b_a%finalise
-  call mesh%M_ddy_b_a%finalise
+  call M_map_b_a%finalise()
+  call M_ddx_b_a%finalise()
+  call M_ddy_b_a%finalise()
+
+  ! Convert to PETSc matrices
+  call mat_CSR2petsc( M_map_b_a, mesh%M_map_b_a)
+  call mat_CSR2petsc( M_ddx_b_a, mesh%M_ddx_b_a)
+  call mat_CSR2petsc( M_ddy_b_a, mesh%M_ddy_b_a)
 
   ! Finalise routine path
   call finalise_routine( routine_name)
@@ -466,35 +446,33 @@ subroutine calc_matrix_operators_mesh_b_a( mesh)
 end subroutine calc_matrix_operators_mesh_b_a
 
 subroutine calc_matrix_operators_mesh_b_b( mesh)
-  ! Calculate d/dx, and d/dy matrix operators between the b-grid (triangles) and the b-grid (triangles)
+  !< Calculate d/dx, and d/dy matrix operators between
+  !< the b-grid (triangles) and the b-grid (triangles)
 
   ! In/output variables:
   type(type_mesh), intent(inout) :: mesh
 
   ! Local variables:
-  character(len=256), parameter           :: routine_name = 'calc_matrix_operators_mesh_b_b'
-  integer                                 :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
-  integer                                 :: row
-  integer                                 :: ti
-  real(dp)                                :: x, y
-  integer                                 :: tj
-  integer                                 :: n_neighbours_min
-  integer                                 :: n_neighbours_max
-  integer,  dimension(mesh%nTri)          :: map, stack
-  integer                                 :: stackN
-  integer                                 :: i
-  integer                                 :: n_c
-  integer,  dimension(:    ), allocatable :: i_c
-  real(dp), dimension(:    ), allocatable :: x_c, y_c
-  real(dp)                                :: Nfx_i, Nfy_i
-  real(dp), dimension(:    ), allocatable :: Nfx_c, Nfy_c
-  LOGICAL                                 :: succeeded
-  integer                                 :: col
+  character(len=*), parameter         :: routine_name = 'calc_matrix_operators_mesh_b_b'
+  integer                             :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
+  integer                             :: ti
+  real(dp)                            :: x, y
+  integer                             :: tj
+  integer, parameter                  :: n_neighbours_min = 2
+  integer,  dimension(mesh%nTri)      :: map, stack
+  integer                             :: stackN
+  integer                             :: i
+  integer                             :: n_c
+  integer,  dimension(mesh%nC_mem**2) :: i_c
+  real(dp), dimension(mesh%nC_mem**2) :: x_c, y_c
+  real(dp)                            :: Nfx_i, Nfy_i
+  real(dp), dimension(mesh%nC_mem**2) :: Nfx_c, Nfy_c
+  logical                             :: succeeded
+  type(type_CSR_matrix_dp)            :: M_ddx_b_b
+  type(type_CSR_matrix_dp)            :: M_ddy_b_b
 
   ! Add routine to path
   call init_routine( routine_name)
-
-  n_neighbours_min = 2
 
   ! == Initialise the matrices using the native UFEMISM CSR-matrix format
   ! =====================================================================
@@ -507,30 +485,20 @@ subroutine calc_matrix_operators_mesh_b_b( mesh)
   nnz_per_row_est = mesh%nC_mem+1
   nnz_est_proc    = nrows_loc * nnz_per_row_est
 
-  call mesh%M_ddx_b_b%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
-  call mesh%M_ddy_b_b%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
+  call M_ddx_b_b%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
+  call M_ddy_b_b%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
 
   ! Calculate shape functions and fill them into the matrices
   ! =========================================================
-
-  ! allocate memory for map, stack, and shape functions
-  n_neighbours_max = mesh%nC_mem**2
-  allocate( i_c(    n_neighbours_max))
-  allocate( x_c(    n_neighbours_max))
-  allocate( y_c(    n_neighbours_max))
-  allocate( Nfx_c(  n_neighbours_max))
-  allocate( Nfy_c(  n_neighbours_max))
 
   map    = 0
   stack  = 0
   stackN = 0
 
-  do row = mesh%M_ddx_b_b%i1, mesh%M_ddx_b_b%i2
+  do ti = mesh%ti1, mesh%ti2
 
-    ! The triangle represented by this matrix row
-    ti = mesh%n2ti( row)
-    x  = mesh%TriGC( ti,1)
-    y  = mesh%TriGC( ti,2)
+    x = mesh%TriGC( ti,1)
+    y = mesh%TriGC( ti,2)
 
     ! Clean up previous map
     do i = 1, stackN
@@ -547,7 +515,7 @@ subroutine calc_matrix_operators_mesh_b_b( mesh)
     do while (stackN - 1 < n_neighbours_min)
       call extend_group_single_iteration_b( mesh, map, stack, stackN)
       ! Safety
-      if (stackN - 1 > n_neighbours_max) call crash('expanded local neighbourhood too far!')
+      if (stackN - 1 > size( i_c)) call crash('expanded local neighbourhood too far!')
     end do
 
     ! Calculate shape functions; if this fails, add more neighbours until it succeeds
@@ -557,7 +525,7 @@ subroutine calc_matrix_operators_mesh_b_b( mesh)
       ! Get the coordinates of the neighbours
       n_c = 0
       do i = 1, stackN
-        if (n_c == n_neighbours_max) exit
+        if (n_c == size( i_c)) exit
         tj = stack( i)
         if (tj == ti) cycle
         n_c = n_c + 1
@@ -567,7 +535,8 @@ subroutine calc_matrix_operators_mesh_b_b( mesh)
       end do
 
       ! Calculate shape functions
-      call calc_shape_functions_2D_reg_1st_order( x, y, n_neighbours_max, n_c, x_c, y_c, Nfx_i, Nfy_i, Nfx_c, Nfy_c, succeeded)
+      call calc_shape_functions_2D_reg_1st_order( x, y, &
+        n_c, x_c, y_c, Nfx_i, Nfy_i, Nfx_c, Nfy_c, succeeded)
 
       ! if the shape functions couldnt be calculated, include more neighbours and try again
       if (.not. succeeded) call extend_group_single_iteration_b( mesh, map, stack, stackN)
@@ -577,22 +546,25 @@ subroutine calc_matrix_operators_mesh_b_b( mesh)
     ! Fill them into the matrices
 
     ! Diagonal elements: shape functions for the home element
-    call mesh%M_ddx_b_b%add_entry( row, row, Nfx_i)
-    call mesh%M_ddy_b_b%add_entry( row, row, Nfy_i)
+    call M_ddx_b_b%add_entry( ti, ti, Nfx_i)
+    call M_ddy_b_b%add_entry( ti, ti, Nfy_i)
 
     ! Off-diagonal elements: shape functions for the neighbours
     do i = 1, n_c
       tj = i_c( i)
-      col = mesh%ti2n( tj)
-      call mesh%M_ddx_b_b%add_entry( row, col, Nfx_c( i))
-      call mesh%M_ddy_b_b%add_entry( row, col, Nfy_c( i))
+      call M_ddx_b_b%add_entry( ti, tj, Nfx_c( i))
+      call M_ddy_b_b%add_entry( ti, tj, Nfy_c( i))
     end do
 
-  end do ! do row = row1, row2
+  end do
 
   ! Crop matrix memory
-  call mesh%M_ddx_b_b%finalise
-  call mesh%M_ddy_b_b%finalise
+  call M_ddx_b_b%finalise()
+  call M_ddy_b_b%finalise()
+
+  ! Convert to PETSc matrices
+  call mat_CSR2petsc( M_ddx_b_b, mesh%M_ddx_b_b)
+  call mat_CSR2petsc( M_ddy_b_b, mesh%M_ddy_b_b)
 
   ! Finalise routine path
   call finalise_routine( routine_name)
@@ -600,35 +572,36 @@ subroutine calc_matrix_operators_mesh_b_b( mesh)
 end subroutine calc_matrix_operators_mesh_b_b
 
 subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
-  ! Calculate 2nd-order accurate d/dx, d/dy, d2/dx2, d2/dxdy, and d2/dy2 matrix operators between the b-grid (triangles) and the b-grid (triangles)
+  !< Calculate 2nd-order accurate d/dx, d/dy, d2/dx2, d2/dxdy, and d2/dy2
+  !< matrix operators between the b-grid (triangles) and the b-grid (triangles)
 
   ! In/output variables:
-  type(type_mesh),                     intent(inout) :: mesh
+  type(type_mesh), intent(inout) :: mesh
 
   ! Local variables:
-  character(len=256), parameter                      :: routine_name = 'calc_matrix_operators_mesh_b_b_2nd_order'
-  integer                                            :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
-  integer                                            :: row
-  integer                                            :: ti
-  real(dp)                                           :: x, y
-  integer                                            :: tj
-  integer                                            :: n_neighbours_min
-  integer                                            :: n_neighbours_max
-  integer,  dimension(mesh%nTri)                     :: map, stack
-  integer                                            :: stackN
-  integer                                            :: i
-  integer                                            :: n_c
-  integer,  dimension(:    ), allocatable            :: i_c
-  real(dp), dimension(:    ), allocatable            :: x_c, y_c
-  real(dp)                                           :: Nfx_i, Nfy_i, Nfxx_i, Nfxy_i, Nfyy_i
-  real(dp), dimension(:    ), allocatable            :: Nfx_c, Nfy_c, Nfxx_c, Nfxy_c, Nfyy_c
-  LOGICAL                                            :: succeeded
-  integer                                            :: col
+  character(len=*), parameter         :: routine_name = 'calc_matrix_operators_mesh_b_b_2nd_order'
+  integer                             :: ncols, nrows, ncols_loc, nrows_loc, nnz_per_row_est, nnz_est_proc
+  integer                             :: ti
+  real(dp)                            :: x, y
+  integer                             :: tj
+  integer, parameter                  :: n_neighbours_min = 5
+  integer,  dimension(mesh%nTri)      :: map, stack
+  integer                             :: stackN
+  integer                             :: i
+  integer                             :: n_c
+  integer,  dimension(mesh%nC_mem**2) :: i_c
+  real(dp), dimension(mesh%nC_mem**2) :: x_c, y_c
+  real(dp)                            :: Nfx_i, Nfy_i, Nfxx_i, Nfxy_i, Nfyy_i
+  real(dp), dimension(mesh%nC_mem**2) :: Nfx_c, Nfy_c, Nfxx_c, Nfxy_c, Nfyy_c
+  logical                             :: succeeded
+  type(type_CSR_matrix_dp)            :: M2_ddx_b_b
+  type(type_CSR_matrix_dp)            :: M2_ddy_b_b
+  type(type_CSR_matrix_dp)            :: M2_d2dx2_b_b
+  type(type_CSR_matrix_dp)            :: M2_d2dxdy_b_b
+  type(type_CSR_matrix_dp)            :: M2_d2dy2_b_b
 
   ! Add routine to path
   call init_routine( routine_name)
-
-  n_neighbours_min = 5
 
   ! == Initialise the matrices using the native UFEMISM CSR-matrix format
   ! =====================================================================
@@ -641,36 +614,23 @@ subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
   nnz_per_row_est = mesh%nC_mem+1
   nnz_est_proc    = nrows_loc * nnz_per_row_est
 
-  call mesh%M2_ddx_b_b%allocate   ( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
-  call mesh%M2_ddy_b_b%allocate   ( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
-  call mesh%M2_d2dx2_b_b%allocate ( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
-  call mesh%M2_d2dxdy_b_b%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
-  call mesh%M2_d2dy2_b_b%allocate ( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
+  call M2_ddx_b_b%allocate   ( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
+  call M2_ddy_b_b%allocate   ( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
+  call M2_d2dx2_b_b%allocate ( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
+  call M2_d2dxdy_b_b%allocate( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
+  call M2_d2dy2_b_b%allocate ( nrows, ncols, nrows_loc, ncols_loc, nnz_est_proc, pai_x = mesh%pai_Tri, pai_y = mesh%pai_Tri)
 
   ! Calculate shape functions and fill them into the matrices
   ! =========================================================
-
-  ! allocate memory for map, stack, and shape functions
-  n_neighbours_max = mesh%nC_mem**2
-  allocate( i_c(    n_neighbours_max))
-  allocate( x_c(    n_neighbours_max))
-  allocate( y_c(    n_neighbours_max))
-  allocate( Nfx_c(  n_neighbours_max))
-  allocate( Nfy_c(  n_neighbours_max))
-  allocate( Nfxx_c( n_neighbours_max))
-  allocate( Nfxy_c( n_neighbours_max))
-  allocate( Nfyy_c( n_neighbours_max))
 
   map    = 0
   stack  = 0
   stackN = 0
 
-  do row = mesh%M2_ddx_b_b%i1, mesh%M2_ddx_b_b%i2
+  do ti = mesh%ti1, mesh%ti2
 
-    ! The triangle represented by this matrix row
-    ti = mesh%n2ti( row)
-    x  = mesh%TriGC( ti,1)
-    y  = mesh%TriGC( ti,2)
+    x = mesh%TriGC( ti,1)
+    y = mesh%TriGC( ti,2)
 
     ! Clean up previous map
     do i = 1, stackN
@@ -687,7 +647,7 @@ subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
     do while (stackN - 1 < n_neighbours_min)
       call extend_group_single_iteration_b( mesh, map, stack, stackN)
       ! Safety
-      if (stackN - 1 > n_neighbours_max) call crash('expanded local neighbourhood too far!')
+      if (stackN - 1 > size( i_c)) call crash('expanded local neighbourhood too far!')
     end do
 
     ! Calculate shape functions; if this fails, add more neighbours until it succeeds
@@ -697,7 +657,7 @@ subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
       ! Get the coordinates of the neighbours
       n_c = 0
       do i = 1, stackN
-        if (n_c == n_neighbours_max) exit
+        if (n_c == size( i_c)) exit
         tj = stack( i)
         if (tj == ti) cycle
         n_c = n_c + 1
@@ -707,7 +667,8 @@ subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
       end do
 
       ! Calculate shape functions
-      call calc_shape_functions_2D_reg_2nd_order( x, y, n_neighbours_max, n_c, x_c, y_c, Nfx_i, Nfy_i, Nfxx_i, Nfxy_i, Nfyy_i, Nfx_c, Nfy_c, Nfxx_c, Nfxy_c, Nfyy_c, succeeded)
+      call calc_shape_functions_2D_reg_2nd_order( x, y, &
+        n_c, x_c, y_c, Nfx_i, Nfy_i, Nfxx_i, Nfxy_i, Nfyy_i, Nfx_c, Nfy_c, Nfxx_c, Nfxy_c, Nfyy_c, succeeded)
 
       ! if the shape functions couldnt be calculated, include more neighbours and try again
       if (.not. succeeded) call extend_group_single_iteration_b( mesh, map, stack, stackN)
@@ -717,31 +678,37 @@ subroutine calc_matrix_operators_mesh_b_b_2nd_order( mesh)
     ! Fill them into the matrices
 
     ! Diagonal elements: shape functions for the home element
-    call mesh%M2_ddx_b_b%add_entry(    row, row, Nfx_i )
-    call mesh%M2_ddy_b_b%add_entry(    row, row, Nfy_i )
-    call mesh%M2_d2dx2_b_b%add_entry(  row, row, Nfxx_i)
-    call mesh%M2_d2dxdy_b_b%add_entry( row, row, Nfxy_i)
-    call mesh%M2_d2dy2_b_b%add_entry(  row, row, Nfyy_i)
+    call M2_ddx_b_b%add_entry(    ti, ti, Nfx_i )
+    call M2_ddy_b_b%add_entry(    ti, ti, Nfy_i )
+    call M2_d2dx2_b_b%add_entry(  ti, ti, Nfxx_i)
+    call M2_d2dxdy_b_b%add_entry( ti, ti, Nfxy_i)
+    call M2_d2dy2_b_b%add_entry(  ti, ti, Nfyy_i)
 
     ! Off-diagonal elements: shape functions for the neighbours
     do i = 1, n_c
       tj = i_c( i)
-      col = mesh%ti2n( tj)
-      call mesh%M2_ddx_b_b%add_entry(    row, col, Nfx_c(  i))
-      call mesh%M2_ddy_b_b%add_entry(    row, col, Nfy_c(  i))
-      call mesh%M2_d2dx2_b_b%add_entry(  row, col, Nfxx_c( i))
-      call mesh%M2_d2dxdy_b_b%add_entry( row, col, Nfxy_c( i))
-      call mesh%M2_d2dy2_b_b%add_entry(  row, col, Nfyy_c( i))
+      call M2_ddx_b_b%add_entry(    ti, tj, Nfx_c(  i))
+      call M2_ddy_b_b%add_entry(    ti, tj, Nfy_c(  i))
+      call M2_d2dx2_b_b%add_entry(  ti, tj, Nfxx_c( i))
+      call M2_d2dxdy_b_b%add_entry( ti, tj, Nfxy_c( i))
+      call M2_d2dy2_b_b%add_entry(  ti, tj, Nfyy_c( i))
     end do
 
-  end do ! do row = row1, row2
+  end do
 
   ! Crop matrix memory
-  call mesh%M2_ddx_b_b%finalise
-  call mesh%M2_ddy_b_b%finalise
-  call mesh%M2_d2dx2_b_b%finalise
-  call mesh%M2_d2dxdy_b_b%finalise
-  call mesh%M2_d2dy2_b_b%finalise
+  call M2_ddx_b_b%finalise()
+  call M2_ddy_b_b%finalise()
+  call M2_d2dx2_b_b%finalise()
+  call M2_d2dxdy_b_b%finalise()
+  call M2_d2dy2_b_b%finalise()
+
+  ! Convert to PETSc matrices
+  call mat_CSR2petsc( M2_ddx_b_b   , mesh%M2_ddx_b_b   )
+  call mat_CSR2petsc( M2_ddy_b_b   , mesh%M2_ddy_b_b   )
+  call mat_CSR2petsc( M2_d2dx2_b_b , mesh%M2_d2dx2_b_b )
+  call mat_CSR2petsc( M2_d2dxdy_b_b, mesh%M2_d2dxdy_b_b)
+  call mat_CSR2petsc( M2_d2dy2_b_b , mesh%M2_d2dy2_b_b )
 
   ! Finalise routine path
   call finalise_routine( routine_name)

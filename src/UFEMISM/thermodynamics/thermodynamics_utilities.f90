@@ -23,12 +23,13 @@ MODULE thermodynamics_utilities
   use mpi_distributed_shared_memory, only: gather_dist_shared_to_all
   use checksum_mod, only: checksum
   use momentum_balance_solver_basic, only: atype_momentum_balance_solver
+  use flow_laws_basic, only: atype_flow_law
 
   IMPLICIT NONE
 
 CONTAINS
 
-  SUBROUTINE calc_strain_heating( mesh, ice, geom, vel, momentum_balance_solver)
+  SUBROUTINE calc_strain_heating( mesh, ice, geom, vel, momentum_balance_solver, flow_law)
 
     ! In- and output variables
     TYPE(type_mesh),                      INTENT(IN)    :: mesh
@@ -36,6 +37,7 @@ CONTAINS
     class(atype_ice_geometry_model_data), intent(in   ) :: geom
     class(atype_ice_velocity_model_data), intent(in   ) :: vel
     class(atype_momentum_balance_solver), intent(in   ) :: momentum_balance_solver
+    class(atype_flow_law),                intent(in   ) :: flow_law
 
     ! Local variables:
     CHARACTER(LEN=*), PARAMETER                        :: routine_name = 'calc_strain_heating'
@@ -54,7 +56,7 @@ CONTAINS
         CYCLE
       END IF
 
-      ! Calculate the effective strain rate D
+      ! Calculate the effective strain rate epsilon (squared)
       D = sqrt( momentum_balance_solver%calc_effective_strain_rate_squared( &
         vel%du_dx_3D( vi,k), vel%du_dy_3D( vi,k), vel%du_dz_3D( vi,k), &
         vel%dv_dx_3D( vi,k), vel%dv_dy_3D( vi,k), vel%dv_dz_3D( vi,k), &

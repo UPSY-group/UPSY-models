@@ -20,6 +20,7 @@ module momentum_balance_solver_SIA
   use fields_dimensions, only: third_dimension
   use bed_roughness_model_types, only: type_bed_roughness_model
   use flow_laws_basic, only: atype_flow_law
+  use flow_law_Glen, only: type_flow_law_Glen
 
   implicit none
 
@@ -167,6 +168,7 @@ contains
     ! Local variables:
     character(len=*), parameter           :: routine_name = 'run_momentum_balance_solver_SIA'
     real(dp), dimension(:  ), allocatable :: Hi_b, Hs_b, dHs_dx, dHs_dy, dHs_dx_b, dHs_dy_b
+    real(dp), dimension(:,:), allocatable :: A_flow_a
     real(dp), dimension(:,:), allocatable :: A_flow_b
     integer                               :: vi,ti,k
     real(dp)                              :: abs_grad_Hs
@@ -176,11 +178,6 @@ contains
     call init_routine( routine_name)
 
     ! Run all the stuff that is specific to momentum balance solver SIA
-
-    ! Safety
-    if (.not. C%choice_flow_law == 'Glen') then
-      call crash('the analytical solution to the SIA is only valid when using Glens flow law!')
-    end if
 
     self%n_visc_its = 0
     self%n_Axb_its  = 0
@@ -192,7 +189,16 @@ contains
     allocate( dHs_dy(   self%mesh%vi1:self%mesh%vi2                ))
     allocate( dHs_dx_b( self%mesh%ti1:self%mesh%ti2                ))
     allocate( dHs_dy_b( self%mesh%ti1:self%mesh%ti2                ))
+    allocate( A_flow_a( self%mesh%vi1:self%mesh%vi2, 1:self%mesh%nz))
     allocate( A_flow_b( self%mesh%ti1:self%mesh%ti2, 1:self%mesh%nz))
+
+    select type (f => flow_law)
+    class default
+      call crash('flow law should be of type_flow_law_Glen')
+    class is (type_flow_law_Glen)
+      A_flow_a( self%mesh%vi1:self%mesh%vi2, :) = &
+        f%A_flow_ak( self%mesh%vi1:self%mesh%vi2, :)
+    end select
 
     ! Calculate ice thickness, surface elevation, surface slopes, and ice flow factor on the b-grid
     call map_a_b_2D( self%mesh, geom%Hi   , Hi_b    )
@@ -201,7 +207,7 @@ contains
     call ddy_a_a_2D( self%mesh, geom%Hs   , dHs_dy  )
     call ddx_a_b_2D( self%mesh, geom%Hs   , dHs_dx_b)
     call ddy_a_b_2D( self%mesh, geom%Hs   , dHs_dy_b)
-    call map_a_b_3D( self%mesh, ice%A_flow, A_flow_b)
+    call map_a_b_3D( self%mesh, A_flow_a  , A_flow_b)
 
     ! Calculate velocities and strain rates according to the analytical solution of the SIA:
     ! (see also Bueler and Brown, 2009, Eqs. 12-13)
@@ -243,10 +249,10 @@ contains
       do k = 1, self%mesh%nz
         self%du_dz_3D( vi,k) = -2._dp * (ice_density * grav)**C%Glens_flow_law_exponent * &
           abs_grad_Hs**(C%Glens_flow_law_exponent - 1._dp) * &
-          ice%A_flow( vi,k) * (geom%Hs( vi) - z( k))**C%Glens_flow_law_exponent * dHs_dx( vi)
+          A_flow_a( vi,k) * (geom%Hs( vi) - z( k))**C%Glens_flow_law_exponent * dHs_dx( vi)
         self%dv_dz_3D( vi,k) = -2._dp * (ice_density * grav)**C%Glens_flow_law_exponent * &
           abs_grad_Hs**(C%Glens_flow_law_exponent - 1._dp) * &
-          ice%A_flow( vi,k) * (geom%Hs( vi) - z( k))**C%Glens_flow_law_exponent * dHs_dy( vi)
+          A_flow_a( vi,k) * (geom%Hs( vi) - z( k))**C%Glens_flow_law_exponent * dHs_dy( vi)
       end do
 
     end do

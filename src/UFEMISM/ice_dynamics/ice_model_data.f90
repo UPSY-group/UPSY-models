@@ -199,9 +199,6 @@ module ice_model_data
     REAL(dp), DIMENSION(:,:  ), ALLOCATABLE :: internal_heating            ! [?] Internal heating
     REAL(dp), DIMENSION(:    ), ALLOCATABLE :: frictional_heating          ! [?] Frictional heating
 
-    ! Glen's flow law factor
-    REAL(dp), DIMENSION(:,:  ), ALLOCATABLE :: A_flow                      ! [Pa^-3 y^-1] Glen's flow law factor
-
   ! == Ice flow regime ==
   ! =====================
 

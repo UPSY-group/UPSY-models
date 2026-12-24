@@ -116,9 +116,6 @@ contains
     allocate( ice%internal_heating  ( mesh%vi1:mesh%vi2,mesh%nz), source = 0._dp)
     allocate( ice%frictional_heating( mesh%vi1:mesh%vi2        ), source = 0._dp)
 
-    ! Glen's flow law factor
-    allocate( ice%A_flow( mesh%vi1:mesh%vi2,mesh%nz), source = 0._dp)
-
     ! == Ice flow regime ==
     ! =====================
 

@@ -12,6 +12,7 @@ module grid_output_files
   use mpi_distributed_memory, only: gather_to_all
   use SMB_IMAU_ITM, only: type_SMB_model_IMAU_ITM
   use SMB_ITM_v2, only: type_SMB_model_ITM_v2
+  use flow_law_Glen, only: type_flow_law_Glen
 
   implicit none
 
@@ -529,9 +530,14 @@ contains
           grid, UPSY%Arakawa_grid%a(), d_grid_vec_partial_2D, UPSY%remapping%method%second_order_conservative())
         call write_to_field_multopt_grid_dp_2D( grid, filename, ncid, 'frictional_heating', d_grid_vec_partial_2D)
       case ('A_flow')
-        call UPSY%remapping%remap( region%mesh, UPSY%Arakawa_grid%a(), region%ice%A_flow, &
-          grid, UPSY%Arakawa_grid%a(), d_grid_vec_partial_3D, UPSY%remapping%method%second_order_conservative())
-        call write_to_field_multopt_grid_dp_3D( grid, filename, ncid, 'A_flow', d_grid_vec_partial_3D)
+        select type (f => region%ice%flow_law)
+        class default
+          call crash ('A_flow only define for choice_flow_law = Glen')
+        class is (type_flow_law_Glen)
+          call UPSY%remapping%remap( region%mesh, UPSY%Arakawa_grid%a(), f%A_flow_ak, &
+            grid, UPSY%Arakawa_grid%a(), d_grid_vec_partial_3D, UPSY%remapping%method%second_order_conservative())
+          call write_to_field_multopt_grid_dp_3D( grid, filename, ncid, 'A_flow', d_grid_vec_partial_3D)
+        end select
 
     ! === Ice velocities ===
     ! ======================

@@ -19,6 +19,7 @@ module mesh_output_files
   use SMB_ITM_v2, only: type_SMB_model_ITM_v2
   use mesh_disc_apply_operators, only: map_a_b_2D, ddx_a_a_2D, ddy_a_a_2D
   use parallel_array_info_type, only: type_par_arr_info
+  use flow_law_Glen, only: type_flow_law_Glen
 
   implicit none
 
@@ -359,7 +360,12 @@ contains
       case ('frictional_heating')
         call write_to_field_multopt_mesh_dp_2D( region%mesh, filename, ncid, 'frictional_heating', region%ice%frictional_heating)
       case ('A_flow')
-        call write_to_field_multopt_mesh_dp_3D( region%mesh, filename, ncid, 'A_flow', region%ice%A_flow)
+        select type (f => region%ice%flow_law)
+        class default
+          call crash ('A_flow only define for choice_flow_law = Glen')
+        class is (type_flow_law_Glen)
+          call write_to_field_multopt_mesh_dp_3D( region%mesh, filename, ncid, 'A_flow', f%A_flow_ak)
+        end select
 
     ! === Ice velocities ===
     ! ======================

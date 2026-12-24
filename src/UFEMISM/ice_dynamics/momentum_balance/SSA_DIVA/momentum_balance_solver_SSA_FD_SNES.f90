@@ -136,6 +136,7 @@ module momentum_balance_solver_SSA_FD_SNES
     ! Context for the SNES residual / Jacobian callbacks, valid only during a solve
     class(atype_ice_model_data),          pointer :: p_ice           => null()
     class(atype_ice_geometry_model_data), pointer :: p_geom          => null()
+    class(atype_flow_law),                pointer :: p_flow_law      => null()
     type(type_bed_roughness_model),       pointer :: p_bed_roughness => null()
     integer,  dimension(:), allocatable :: BC_prescr_mask_b_applied
     real(dp), dimension(:), allocatable :: BC_prescr_u_b_applied
@@ -258,20 +259,21 @@ contains
 
     ! Run the SNES solve (separate routine so its dummy arguments can carry the
     ! TARGET attribute needed to reach them from the callbacks)
-    call self%solve_SSA_FD_SNES( ice, geom, bed_roughness)
+    call self%solve_SSA_FD_SNES( ice, geom, flow_law, bed_roughness)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine momentum_balance_solver_SSA_FD_SNES_run
 
-  subroutine solve_SSA_FD_SNES( self, ice, geom, bed_roughness)
+  subroutine solve_SSA_FD_SNES( self, ice, geom, flow_law, bed_roughness)
     !< Drive one PETSc SNES solve of the non-linear SSA.
 
     ! In/output variables:
     class(type_momentum_balance_solver_SSA_FD_SNES), intent(inout), target :: self
     class(atype_ice_model_data),                     intent(inout), target :: ice
     class(atype_ice_geometry_model_data),            intent(in   ), target :: geom
+    class(atype_flow_law),                           intent(in   ), target :: flow_law
     type(type_bed_roughness_model),                  intent(in   ), target :: bed_roughness
 
     ! Local variables:
@@ -293,6 +295,7 @@ contains
     ! Publish the context for the callbacks
     self%p_ice           => ice
     self%p_geom          => geom
+    self%p_flow_law      => flow_law
     self%p_bed_roughness => bed_roughness
     SSA_FD_SNES_active_solver => self
 
@@ -301,7 +304,7 @@ contains
     ! non-differentiable and Newton cannot get started.
     do it_pic = 1, 5
       call self%calc_horizontal_strain_rates()
-      call self%calc_effective_viscosity( ice, geom, C%Glens_flow_law_epsilon_sq_0)
+      call self%calc_effective_viscosity( ice, geom, flow_law, C%Glens_flow_law_epsilon_sq_0)
       call self%calc_applied_basal_friction_coefficient( ice, geom, bed_roughness)
       call self%solve_SSA_DIVA_linearised_warm_start( self%basal_friction_coefficient_b, n_Axb)
       call self%apply_velocity_limits()
@@ -309,7 +312,7 @@ contains
     end do
 
     ! Prime the Jacobian matrix and the non-dimensionalised initial guess
-    call self%update_SSA_coefficients_from_velocity( ice, geom, bed_roughness)
+    call self%update_SSA_coefficients_from_velocity( ice, geom, flow_law, bed_roughness)
     call build_SSA_FD_SNES_jacobian_petsc( self, ice, geom, self%A_petsc, uv_buv)
     uv_buv = uv_buv / velocity_scale
     call vec_double2petsc( self%pai_buv(), uv_buv, self%sol)
@@ -375,6 +378,7 @@ contains
     call VecDestroy( self%res_vec, ierr)
     self%p_ice           => null()
     self%p_geom          => null()
+    self%p_flow_law      => null()
     self%p_bed_roughness => null()
     SSA_FD_SNES_active_solver => null()
 
@@ -415,7 +419,7 @@ contains
     end do
 
     ! Recompute the velocity-dependent coefficients and assemble A(u), b(u)
-    call sp%update_SSA_coefficients_from_velocity( sp%p_ice, sp%p_geom, sp%p_bed_roughness)
+    call sp%update_SSA_coefficients_from_velocity( sp%p_ice, sp%p_geom, sp%p_flow_law, sp%p_bed_roughness)
     call sp%assemble_SSA_DIVA_linearised_matrix_eq( sp%basal_friction_coefficient_b, &
       sp%BC_prescr_mask_b_applied, sp%BC_prescr_u_b_applied, sp%BC_prescr_v_b_applied, &
       A_p, bb, uv_pack)
@@ -465,7 +469,7 @@ contains
 
     ! Recompute coefficients and assemble the analytic Jacobian (already scaled to
     ! dF_hat/du_hat inside build_SSA_FD_SNES_jacobian_petsc)
-    call sp%update_SSA_coefficients_from_velocity( sp%p_ice, sp%p_geom, sp%p_bed_roughness)
+    call sp%update_SSA_coefficients_from_velocity( sp%p_ice, sp%p_geom, sp%p_flow_law, sp%p_bed_roughness)
     call build_SSA_FD_SNES_jacobian_petsc( sp, sp%p_ice, sp%p_geom, J_new, uv_pack)
     call MatCopy( J_new, Amat_p, DIFFERENT_NONZERO_PATTERN, ierr)
     call MatDestroy( J_new, ierr)
@@ -911,7 +915,7 @@ contains
 
   end subroutine calc_Jacobian_contribution_friction
 
-  subroutine update_SSA_coefficients_from_velocity( self, ice, geom, bed_roughness)
+  subroutine update_SSA_coefficients_from_velocity( self, ice, geom, flow_law, bed_roughness)
     !< Recompute the velocity-dependent coefficients of the linearised SSA from the
     !< current velocity solution (self%u_vav_b / self%v_vav_b): the strain rates, the
     !< effective viscosity and its product term N = eta*H (with gradients), and the
@@ -931,6 +935,7 @@ contains
     class(type_momentum_balance_solver_SSA_FD_SNES), intent(inout) :: self
     class(atype_ice_model_data),                     intent(inout) :: ice
     class(atype_ice_geometry_model_data),            intent(in   ) :: geom
+    class(atype_flow_law),                           intent(in   ) :: flow_law
     type(type_bed_roughness_model),                  intent(in   ) :: bed_roughness
 
     ! Local variables:
@@ -943,7 +948,7 @@ contains
     call self%calc_horizontal_strain_rates()
 
     ! Effective viscosity eta, product term N = eta*H and its gradients
-    call self%calc_effective_viscosity( ice, geom, C%Glens_flow_law_epsilon_sq_0)
+    call self%calc_effective_viscosity( ice, geom, flow_law, C%Glens_flow_law_epsilon_sq_0)
 
     ! Applied basal friction coefficient beta_b (calls the sliding law; scaled with
     ! the sub-grid grounded fraction)

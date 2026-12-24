@@ -66,7 +66,8 @@ CONTAINS
         ! No need to do anything
       ELSEIF (C%choice_thermo_model == '3D_heat_equation') THEN
         CALL solve_3D_heat_equation( region%mesh, region%ice, region%ice%geom, region%ice%vel, &
-          region%ice%momentum_balance_solver, region%climate, region%SMB, C%dt_thermodynamics)
+          region%ice%momentum_balance_solver, region%ice%flow_law, &
+          region%climate, region%SMB, C%dt_thermodynamics)
       ELSE
         CALL crash('unknown choice_thermo_model "' // TRIM( C%choice_thermo_model) // '"!')
       END IF

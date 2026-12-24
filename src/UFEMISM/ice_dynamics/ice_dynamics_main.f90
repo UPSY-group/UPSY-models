@@ -605,9 +605,6 @@ contains
     call reallocate_bounds( ice%internal_heating  , mesh_new%vi1, mesh_new%vi2, mesh_new%nz)  ! [?] Internal heating
     call reallocate_bounds( ice%frictional_heating, mesh_new%vi1, mesh_new%vi2             )  ! [?] Frictional heating
 
-    ! Glen's flow law factor
-    call reallocate_bounds( ice%A_flow, mesh_new%vi1, mesh_new%vi2, mesh_new%nz)  ! [Pa^-3 y^-1] Glen's flow law factor
-
     ! == Ice flow regime ==
     ! =====================
 

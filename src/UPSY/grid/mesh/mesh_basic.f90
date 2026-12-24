@@ -279,10 +279,6 @@ module mesh_basic
     type(type_CSR_matrix_dp)         :: M_map_bks_bk
     type(type_CSR_matrix_dp)         :: M_ddz_bks_bk
 
-    ! Map between the bks-grid and the ak-grid (for calculating strain rates in the BPA)
-    type(type_CSR_matrix_dp)         :: M_map_bks_ak
-    type(type_CSR_matrix_dp)         :: M_map_ak_bks
-
     ! bk to bk (for constructing the BPA stiffness matrix)
     type(type_CSR_matrix_dp)         :: M2_ddx_bk_bk
     type(type_CSR_matrix_dp)         :: M2_ddy_bk_bk

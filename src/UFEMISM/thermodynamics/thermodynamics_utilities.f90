@@ -23,55 +23,63 @@ MODULE thermodynamics_utilities
   use mpi_distributed_shared_memory, only: gather_dist_shared_to_all
   use checksum_mod, only: checksum
   use momentum_balance_solver_basic, only: atype_momentum_balance_solver
+  use flow_laws_basic, only: atype_flow_law
 
   IMPLICIT NONE
 
 CONTAINS
 
-  SUBROUTINE calc_strain_heating( mesh, ice, geom, vel, momentum_balance_solver)
+  subroutine calc_strain_heating( mesh, ice, geom, vel, momentum_balance_solver, flow_law)
 
     ! In- and output variables
-    TYPE(type_mesh),                      INTENT(IN)    :: mesh
-    class(atype_ice_model_data),          INTENT(INOUT) :: ice
+    type(type_mesh),                      intent(in   ) :: mesh
+    class(atype_ice_model_data),          intent(inout) :: ice
     class(atype_ice_geometry_model_data), intent(in   ) :: geom
     class(atype_ice_velocity_model_data), intent(in   ) :: vel
     class(atype_momentum_balance_solver), intent(in   ) :: momentum_balance_solver
+    class(atype_flow_law),                intent(in   ) :: flow_law
 
     ! Local variables:
-    CHARACTER(LEN=*), PARAMETER                        :: routine_name = 'calc_strain_heating'
-    INTEGER                                            :: vi, k
-    REAL(dp)                                           :: D
+    character(len=*), parameter                      :: routine_name = 'calc_strain_heating'
+    real(dp), dimension(mesh%vi1:mesh%vi2,1:mesh%nz) :: epsilon_sq_ak
+    real(dp), dimension(mesh%vi1:mesh%vi2,1:mesh%nz) :: eta_ak
+    integer                                          :: vi, k
 
     ! Add routine to path
-    CALL init_routine( routine_name)
+    call init_routine( routine_name)
 
-    DO vi = mesh%vi1, mesh%vi2
-    DO k = 1, C%nz
-
-      ! No ice means no heating
-      IF (geom%Hi( vi) < 0.1_dp) THEN
-        ice%internal_heating( vi,k) = 0._dp
-        CYCLE
-      END IF
-
-      ! Calculate the effective strain rate D
-      D = sqrt( momentum_balance_solver%calc_effective_strain_rate_squared( &
+    ! Calculate the effective strain rate (squared)
+    do vi = mesh%vi1, mesh%vi2
+    do k = 1, C%nz
+      epsilon_sq_ak( vi,k) = momentum_balance_solver%calc_effective_strain_rate_squared( &
         vel%du_dx_3D( vi,k), vel%du_dy_3D( vi,k), vel%du_dz_3D( vi,k), &
         vel%dv_dx_3D( vi,k), vel%dv_dy_3D( vi,k), vel%dv_dz_3D( vi,k), &
-        vel%dw_dx_3D( vi,k), vel%dw_dy_3D( vi,k)))
+        vel%dw_dx_3D( vi,k), vel%dw_dy_3D( vi,k))
+    end do
+    end do
 
-      ! Calculate the strain heating rate Phi
-      ice%internal_heating( vi,k) = 2._dp * ice%A_flow( vi,k)**(-1._dp / C%Glens_flow_law_exponent) * D**(1._dp / C%Glens_flow_law_exponent + 1._dp)
+    ! Calculate the effective viscosity eta
+    call flow_law%calc_effective_viscosity_ak( &
+      epsilon_sq_ak, 0._dp, eta_ak)
 
-    END DO
-    END DO
+    ! Calculate the strain heating
+    do vi = mesh%vi1, mesh%vi2
+      if (geom%Hi( vi) < 0.1_dp) then
+        ! No ice means no heating
+        ice%internal_heating( vi,:) = 0._dp
+      else
+        do k = 1, C%nz
+          ice%internal_heating( vi,k) = 4._dp * eta_ak( vi,k) * epsilon_sq_ak( vi,k)
+        end do
+      end if
+    end do
 
     call checksum( mesh%pai_V, ice%internal_heating, 'ice%internal_heating')
 
     ! Finalise routine path
-    CALL finalise_routine( routine_name)
+    call finalise_routine( routine_name)
 
-  END SUBROUTINE calc_strain_heating
+  end subroutine calc_strain_heating
 
   SUBROUTINE calc_frictional_heating( mesh, ice, geom, vel)
     ! Calculate frictional heating at the base due to sliding

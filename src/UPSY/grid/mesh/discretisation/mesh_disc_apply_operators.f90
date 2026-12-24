@@ -520,142 +520,100 @@ contains
 
   end subroutine calc_3D_gradient_bks_bk
 
-  subroutine map_bks_ak( mesh, AA, d_bks, grad_d_ak)
-    ! Apply a 3-D gradient operator to a 3-D data field
+  subroutine map_bks_ak( mesh, d_bks, d_ak)
 
     ! In- and output variables:
-    type(type_mesh),                     intent(in   )    :: mesh
-    type(type_CSR_matrix_dp),     intent(in   )    :: AA
-    real(dp), dimension(mesh%ti1:mesh%ti2,mesh%nz-1),        intent(in   )    :: d_bks
-    real(dp), dimension(mesh%vi1:mesh%vi2,mesh%nz),          intent(out  )    :: grad_d_ak
+    type(type_mesh),                                  intent(in   ) :: mesh
+    real(dp), dimension(mesh%ti1:mesh%ti2,mesh%nz-1), intent(in   ) :: d_bks
+    real(dp), dimension(mesh%vi1:mesh%vi2,mesh%nz),   intent(  out) :: d_ak
 
     ! Local variables:
-    character(len=256), parameter                      :: routine_name = 'map_bks_ak'
-    real(dp), dimension(:,:  ), allocatable            :: d_bks_tot
-    integer                                            :: vi,k,row_vik,ii1,ii2,ii,col_tiks,ti,ks
-    real(dp)                                           :: cAA
+    character(len=*), parameter                    :: routine_name = 'map_bks_ak'
+    real(dp), dimension(mesh%ti1:mesh%ti2,mesh%nz) :: d_bk
+    integer                                        :: k, ks_lo, ks_hi, ti
+    real(dp)                                       :: dzeta_stag, wks_lo, wks_hi
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Safety: check sizes
-    if (AA%m_loc /= mesh%nV_loc   *  mesh%nz    .or. &
-        AA%m     /= mesh%nV       *  mesh%nz    .or. &
-        AA%n_loc /= mesh%nTri_loc * (mesh%nz-1) .or. &
-        AA%n     /= mesh%nTri     * (mesh%nz-1) .or. &
-        size(      d_bks,1) /= mesh%nTri_loc .or. size(      d_bks,2) /= mesh%nz-1 .or. &
-        size( grad_d_ak ,1) /= mesh%nV_loc   .or. size( grad_d_ak ,2) /= mesh%nz) then
-      call crash('matrix and vector sizes dont match')
-    end if
-
-    ! allocate memory for gathered vector x
-    allocate( d_bks_tot( mesh%nTri, mesh%nz-1))
-
-    ! Gather data
-    call gather_to_all( d_bks, d_bks_tot)
-
-    ! Calculate gradient
-    do vi = mesh%vi1, mesh%vi2
+    ! bks to bk
     do k = 1, mesh%nz
 
-      ! Vertex vi, layer k corresponds to this matrix row
-      row_vik = mesh%vik2n( vi,k)
+      ! Indices of neighbouring grid points
+      if     (k == 1) then
+        ks_lo = 1
+        ks_hi = 2
+      elseif (k == mesh%nz) then
+        ks_lo = mesh%nz - 2
+        ks_hi = mesh%nz - 1
+      else
+        ks_lo = k - 1
+        ks_hi = k
+      end if
 
-      ! Initialise
-      grad_d_ak( vi,k) = 0._dp
+      ! Local grid spacing
+      dzeta_stag = mesh%zeta_stag( ks_hi) - mesh%zeta_stag( ks_lo)
 
-      ! Loop over all contributing 3-D neighbours
-      ii1 = AA%ptr( row_vik)
-      ii2 = AA%ptr( row_vik+1) - 1
+      ! Linear interpolation weights
+      wks_lo = (mesh%zeta_stag( ks_hi) - mesh%zeta( k)) / dzeta_stag
+      wks_hi = 1._dp - wks_lo
 
-      do ii = ii1, ii2
+      do ti = mesh%ti1, mesh%ti2
+        d_bk( ti,k) = &
+          wks_lo * d_bks( ti, ks_lo) + &
+          wks_hi * d_bks( ti, ks_hi)
+      end do
 
-        ! Read matrix coefficient
-        col_tiks = AA%ind( ii)
-        cAA      = AA%val( ii)
+    end do
 
-        ! This matrix column corresponds to triangle ti, staggered layer ks
-        ti = mesh%n2tiks( col_tiks,1)
-        ks = mesh%n2tiks( col_tiks,2)
-
-        ! Add contribution
-        grad_d_ak( vi,k) = grad_d_ak( vi,k) + cAA * d_bks_tot( ti,ks)
-
-      end do ! do ii = ii1, ii2
-
-    end do ! do k  = 1, mesh%nz
-    end do ! do vi = mesh%vi1, mesh%vi2
+    ! bk to ak
+    call map_b_a_3D( mesh, d_bk, d_ak)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
 
   end subroutine map_bks_ak
 
-  subroutine map_ak_bks( mesh, AA, d_ak, grad_d_bks)
-    ! Apply a 3-D gradient operator to a 3-D data field
+  subroutine map_ak_bks( mesh, d_ak, d_bks)
 
     ! In- and output variables:
     type(type_mesh),                                  intent(in   ) :: mesh
-    type(type_CSR_matrix_dp),                  intent(in   ) :: AA
     real(dp), dimension(mesh%vi1:mesh%vi2,mesh%nz),   intent(in   ) :: d_ak
-    real(dp), dimension(mesh%ti1:mesh%ti2,mesh%nz-1), intent(out  ) :: grad_d_bks
+    real(dp), dimension(mesh%ti1:mesh%ti2,mesh%nz-1), intent(  out) :: d_bks
 
     ! Local variables:
-    character(len=256), parameter           :: routine_name = 'map_ak_bks'
-    real(dp), dimension(:,:  ), allocatable :: d_ak_tot
-    integer                                 :: ti,ks,row_tiks,ii1,ii2,ii,col_vik,vi,k
-    real(dp)                                :: cAA
+    character(len=*), parameter                    :: routine_name = 'map_ak_bks'
+    real(dp), dimension(mesh%ti1:mesh%ti2,mesh%nz) :: d_bk
+    integer                                        :: ks, k_lo, k_hi, ti
+    real(dp)                                       :: dzeta, wk_lo, wk_hi
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    ! Safety: check sizes
-    if (AA%m_loc /= mesh%nTri_loc * (mesh%nz-1) .or. &
-        AA%m     /= mesh%nTri     * (mesh%nz-1) .or. &
-        AA%n_loc /= mesh%nV_loc   *  mesh%nz    .or. &
-        AA%n     /= mesh%nV       *  mesh%nz    .or. &
-        size(      d_ak ,1) /= mesh%nV_loc   .or. size(      d_ak ,2) /= mesh%nz .or. &
-        size( grad_d_bks,1) /= mesh%nTri_loc .or. size( grad_d_bks,2) /= mesh%nz-1) then
-      call crash('matrix and vector sizes dont match')
-    end if
+    ! ak to bk
+    call map_a_b_3D( mesh, d_ak, d_bk)
 
-    ! allocate memory for gathered vector x
-    allocate( d_ak_tot( mesh%nV, mesh%nz))
-
-    ! Gather data
-    call gather_to_all( d_ak, d_ak_tot)
-
-    ! Calculate gradient
-    do ti = mesh%ti1, mesh%ti2
+    ! bk to bks
     do ks = 1, mesh%nz-1
 
-      ! Triangle ti, staggered layer ks corresponds to this matrix row
-      row_tiks = mesh%tiks2n( ti,ks)
+      ! Indices of neighbouring grid points
+      k_lo = ks
+      k_hi = ks + 1
 
-      ! Initialise
-      grad_d_bks( ti,ks) = 0._dp
+      ! Local grid spacing
+      dzeta = mesh%zeta( k_hi) - mesh%zeta( k_lo)
 
-      ! Loop over all contributing 3-D neighbours
-      ii1 = AA%ptr( row_tiks)
-      ii2 = AA%ptr( row_tiks+1) - 1
+      ! Linear interpolation weights
+      wk_lo = (mesh%zeta( k_hi) - mesh%zeta_stag( ks)) / dzeta
+      wk_hi = 1._dp - wk_lo
 
-      do ii = ii1, ii2
+      do ti = mesh%ti1, mesh%ti2
+        d_bks( ti,ks) = &
+          wk_lo * d_bk( ti, k_lo) + &
+          wk_hi * d_bk( ti, k_hi)
+      end do
 
-        ! Read matrix coefficient
-        col_vik = AA%ind( ii)
-        cAA     = AA%val( ii)
-
-        ! This matrix column corresponds to vertex vi, layer k
-        vi = mesh%n2vik( col_vik,1)
-        k  = mesh%n2vik( col_vik,2)
-
-        ! Add contribution
-        grad_d_bks( ti,ks) = grad_d_bks( ti,ks) + cAA * d_ak_tot( vi,k)
-
-      end do ! do ii = ii1, ii2
-
-    end do ! do ks = 1, mesh%nz-1
-    end do ! do ti = mesh%ti1, mesh%ti2
+    end do
 
     ! Finalise routine path
     call finalise_routine( routine_name)

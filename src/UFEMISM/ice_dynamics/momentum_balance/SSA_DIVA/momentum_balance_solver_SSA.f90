@@ -32,7 +32,6 @@ module momentum_balance_solver_SSA
   type, extends(atype_momentum_balance_solver_SSADIVA) :: type_momentum_balance_solver_SSA
 
       ! Intermediate data fields
-      real(dp), dimension(:), allocatable :: A_flow_vav_a                ! [Pa^-n y^-1] Vertically averaged Glen's flow law parameter
       real(dp), dimension(:), allocatable :: epsilon_sq_vav_a            ! [y^-1]       Vertically averaged effective strain rate
 
     contains
@@ -76,7 +75,6 @@ contains
     ! Allocate variables that are specific to the SSA solver
 
     ! Intermediate data fields
-    allocate( self%A_flow_vav_a    ( self%mesh%vi1:self%mesh%vi2), source = 0._dp)
     allocate( self%epsilon_sq_vav_a( self%mesh%vi1:self%mesh%vi2), source = 0._dp)
 
     ! Finalise routine path
@@ -101,7 +99,6 @@ contains
     ! Deallocate variables that are specific to the SSA solver
 
     ! Intermediate data fields
-    deallocate( self%A_flow_vav_a)
     deallocate( self%epsilon_sq_vav_a)
 
     ! Finalise routine path
@@ -423,8 +420,6 @@ contains
     call self%remap_shared_SSA_DIVA_variables( mesh_old, mesh_new)
 
     ! Remap variables that are specific to the SSA solver
-
-    call reallocate_bounds( self%A_flow_vav_a    , mesh_new%vi1, mesh_new%vi2)
     call reallocate_bounds( self%epsilon_sq_vav_a, mesh_new%vi1, mesh_new%vi2)
 
     ! Finalise routine path

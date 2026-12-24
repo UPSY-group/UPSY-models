@@ -17,6 +17,9 @@
 
 \hypersetup{colorlinks=true, linkcolor=blue!50!black, urlcolor=blue!50!black}
 
+% Long code identifiers are hard to break: allow a bit more stretch per line
+\setlength{\emergencystretch}{3em}
+
 \title{Analytic Jacobian of the finite-difference SSA residual\\[2pt]
 \large Companion to \code{momentum\_\allowbreak balance\_\allowbreak solver\_\allowbreak SSA\_\allowbreak FD\_\allowbreak SNES.f90}}
 \author{}
@@ -26,10 +29,16 @@
 \maketitle
 \vspace{-2.5em}
 
-\paragraph{Status.} Implemented and validated. Both the viscosity term
-(Section~\ref{sec:visc}) and the sliding term (Section~\ref{sec:sliding}) are
-assembled by \code{assemble\_\allowbreak SSA\_\allowbreak coeff\_\allowbreak jacobian\_\allowbreak CSR}, and added to the
-Picard operator in \code{build\_\allowbreak SSA\_\allowbreak FD\_\allowbreak SNES\_\allowbreak jacobian\_\allowbreak petsc}. A central
+\paragraph{Status.} Implemented and validated. The viscosity term
+(Section~\ref{sec:visc}) is assembled by
+\code{calc\_\allowbreak Jacobian\_\allowbreak contribution\_\allowbreak N} and
+\code{calc\_\allowbreak Jacobian\_\allowbreak contribution\_\allowbreak N\_\allowbreak gradients}, the sliding term
+(Section~\ref{sec:sliding}) by
+\code{calc\_\allowbreak Jacobian\_\allowbreak contribution\_\allowbreak friction}, and all three are added to the
+Picard operator in \code{build\_\allowbreak SSA\_\allowbreak FD\_\allowbreak SNES\_\allowbreak jacobian\_\allowbreak petsc}. The
+coefficients' own derivatives come from the physics objects: $\partial\eta/\partial\dot\varepsilon^2$
+from the flow law and $\partial\beta_a/\partial(u_a,v_a)$ from the sliding law, so the
+solver itself contains no flow-law- or sliding-law-specific code. A central
 finite-difference check of $Jv$ against $\big(F(u+hv)-F(u-hv)\big)/2h$ at a
 non-zero base velocity gives a relative error of $\sim 8\times10^{-6}$
 (Section~\ref{sec:validation}). Newton then converges quadratically on
@@ -50,8 +59,8 @@ context (Tiers~1--2, why they do not work, and the run log).
 The SSA is discretised on two staggered entities of the mesh: the
 \emph{a-grid} (mesh vertices) and the \emph{b-grid} (mesh triangles). Table
 \ref{tab:notation} fixes the symbols used below and their corresponding
-Fortran identifiers (all \code{type\_\allowbreak CSR\_\allowbreak matrix\_\allowbreak dp} sparse operators, or
-plain fields, on \code{self\%mesh} / \code{self} unless noted).
+Fortran identifiers (sparse mesh operators, converted to PETSc matrices for the
+assembly, or plain fields, on \code{self\%mesh} / \code{self} unless noted).
 
 \begin{table}[h]
 \centering
@@ -62,6 +71,8 @@ Symbol & Fortran & Meaning \\
 \midrule
 $u,v$ & \code{u\_\allowbreak vav\_\allowbreak b}, \code{v\_\allowbreak vav\_\allowbreak b} & vertically-averaged velocity, b-grid (the unknowns) \\
 $u_a,v_a$ & (local) & $u,v$ mapped to the a-grid \\
+$\dot\varepsilon^2$ & \code{epsilon\_\allowbreak sq\_\allowbreak vav\_\allowbreak a} & effective strain rate squared, a-grid (without the regularisation $\varepsilon_0$) \\
+$\varepsilon_0$ & \code{C\%Glens\_\allowbreak flow\_\allowbreak law\_\allowbreak epsilon\_\allowbreak sq\_\allowbreak 0} & regularisation of the effective strain rate in the flow law \\
 $\eta_a$ & \code{eta\_\allowbreak vav\_\allowbreak a} & effective viscosity, a-grid (after its min/max clamp) \\
 $N_a = \bar H\,\eta_a$ & \code{N\_\allowbreak a} & viscosity--thickness product, a-grid \\
 $N, N_x, N_y$ & \code{N\_\allowbreak b}, \code{dN\_\allowbreak dx\_\allowbreak b}, \code{dN\_\allowbreak dy\_\allowbreak b} & $N_a$ mapped to b-grid, and its gradient there \\
@@ -89,8 +100,9 @@ triangles (b-grid), $\va$ indexes vertices (a-grid).
 Let $n_u := 2\,n_{\mathrm{Tri}}$ be the number of unknowns (two velocity
 components per triangle). Collect the unknowns on the b-grid into one vector
 $u\in\mathbb{R}^{n_u}$, interleaved
-$u=\big(u(t_1),v(t_1),u(t_2),v(t_2),\dots\big)$ in the \code{tiuv2n} ordering
-the code uses throughout, and write the momentum-balance residual of
+$u=\big(u(t_1),v(t_1),u(t_2),v(t_2),\dots\big)$ in the ordering of the
+\code{tiuv2n} function of \code{atype\_\allowbreak momentum\_\allowbreak balance\_\allowbreak solver\_\allowbreak SSADIVA},
+which the code uses throughout, and write the momentum-balance residual of
 Section~\ref{sec:residual} as a map $F:\mathbb{R}^{n_u}\to\mathbb{R}^{n_u}$.
 Solving the SSA means finding $u^\star$ with $F(u^\star)=0$.
 
@@ -134,7 +146,7 @@ The SSA reads, in strong form,
 \end{align}
 Expanded with the product rule and discretised with the b$\to$b operators of
 Table~\ref{tab:notation} -- exactly as
-\code{calc\_\allowbreak SSA\_\allowbreak DIVA\_\allowbreak stiffness\_\allowbreak matrix\_\allowbreak row\_\allowbreak free} does -- the residual on
+\code{build\_\allowbreak SSA\_\allowbreak DIVA\_\allowbreak stiffness\_\allowbreak blocks\_\allowbreak petsc} does -- the residual on
 triangle $\ti$ is
 \begin{align}
 F_x(\ti) &= 4N\,u_{xx} + 4N_x\,u_x + N\,u_{yy} + N_y\,u_y - \beta_b\,u
@@ -190,13 +202,8 @@ entry $\partial A_{rc'}(u)/\partial u_c$ -- and $\Delta(u)$'s own $(r,c)$ entry
 is exactly the first term of \eqref{eq:product_rule}, $\Delta_{rc}(u) =
 \sum_{c'} \big(\partial A_{rc'}(u)/\partial u_c\big)\,u_{c'}$.
 $b(u)$ carries the driving stress, which does not depend on the velocity at
-all, and on boundary rows either a prescribed constant or a value read from
-the previous outer iterate\footnote{The \code{periodic\_\allowbreak ISMIP\_\allowbreak HOM} and
-\code{infinite\_\allowbreak SSA\_\allowbreak icestream} boundary conditions reference
-\code{u\_\allowbreak vav\_\allowbreak b\_\allowbreak prev}: within one Jacobian evaluation that is a fixed
-snapshot, not a function of the $u$ this Jacobian is taken with respect to, so
-the argument below still applies to those rows -- but see the
-\emph{Idealised BCs} risk in \code{SSA\_\allowbreak FD\_\allowbreak SNES\_\allowbreak implementation\_\allowbreak plan.md}.}
+all, and on boundary rows a prescribed value (a prescribed velocity, zero, or
+an analytical solution; see \code{insert\_\allowbreak SSA\_\allowbreak DIVA\_\allowbreak BC\_\allowbreak row})
 -- in no case a function of the current unknown $u$. So $\partial b(u)/\partial u = 0$ and
 \begin{equation}
 \boxed{\,J(u) = A(u) + \Delta(u).\,}
@@ -208,8 +215,7 @@ the argument below still applies to those rows -- but see the
 The first term of \eqref{eq:jacobian_final} is, by \eqref{eq:jacobian_split},
 literally the matrix obtained by evaluating $N,N_x,N_y,\beta_b$ at the current
 velocity $u$ and \emph{freezing} them there -- which is exactly what a call to
-\code{assemble\_\allowbreak SSA\_\allowbreak DIVA\_\allowbreak linearised\_\allowbreak matrix\_\allowbreak eq} /
-\code{calc\_\allowbreak SSA\_\allowbreak DIVA\_\allowbreak stiffness\_\allowbreak matrix\_\allowbreak row\_\allowbreak free} already does, and
+\code{assemble\_\allowbreak SSA\_\allowbreak DIVA\_\allowbreak linearised\_\allowbreak matrix\_\allowbreak eq} already does, and
 exactly what the hand-rolled viscosity (Picard) iteration already builds every
 outer iteration to solve $A(u_k)\,u_{k+1}=b(u_k)$. This is not a coincidence
 or a deliberate simplification: \eqref{eq:product_rule} shows it is a direct
@@ -221,8 +227,8 @@ columns back down to the matrix entry that was already there. So $A(u)$, the
 Jacobian, and only $\Delta(u)$ -- the coefficients' own sensitivity to $u$,
 weighted by the current $u$ -- is new. Section~\ref{sec:visc} derives its
 contribution from $N,N_x,N_y$ (the effective viscosity), Section~\ref{sec:sliding}
-its contribution from $\beta_b$ (the sliding law); \code{assemble\_\allowbreak SSA\_\allowbreak coeff\_\allowbreak
-jacobian\_\allowbreak CSR} assembles $\Delta(u)$ and
+its contribution from $\beta_b$ (the sliding law); the three
+\code{calc\_\allowbreak Jacobian\_\allowbreak contribution\_\allowbreak *} routines assemble $\Delta(u)$ and
 \code{build\_\allowbreak SSA\_\allowbreak FD\_\allowbreak SNES\_\allowbreak jacobian\_\allowbreak petsc} adds it to $A(u)$ per
 \eqref{eq:jacobian_final}.
 
@@ -260,60 +266,95 @@ $N,N_x,N_y$ on the b-grid are the a$\to$b image of $N_a$, so
 \subsection{$\partial N_a/\partial w$ at a vertex}
 
 $N_a(\va) = \bar H(\va)\,\eta_a(\va)$ with $\bar H(\va) = \max\big(0.1,
-H_i(\va)\big)$ (thickness-independent of $u,v$), and $\eta_a = \eta(E)$ with
-$E$ the regularised effective strain-rate invariant,
-\begin{align}
-E(\va) &= u_x^2 + v_y^2 + u_x v_y + \tfrac14\big(u_y+v_x\big)^2 + \varepsilon_0, \\
-\eta &= \tfrac12 A^{-1/n} E^{m}, \qquad m = \frac{1-n}{2n}, \\
-\pd{\eta}{E} &= \frac{m\,\eta}{E},
-\end{align}
-with $n=$~\code{C\%Glens\_\allowbreak flow\_\allowbreak law\_\allowbreak exponent} and
-$\varepsilon_0=$~\code{C\%Glens\_\allowbreak flow\_\allowbreak law\_\allowbreak epsilon\_\allowbreak sq\_\allowbreak 0} (fixed -- no
-adaptive inflation, see \code{update\_\allowbreak SSA\_\allowbreak coefficients\_\allowbreak from\_\allowbreak velocity}), and
-strain rates evaluated at $\va$ on the a-grid. The strain-rate sensitivities
-of $E$ are
+H_i(\va)\big)$ (independent of $u,v$), and $\eta_a$ a function of the effective
+strain rate squared $\dot\varepsilon^2$ at $\va$, as given by the flow law
+(\code{calc\_\allowbreak effective\_\allowbreak viscosity\_\allowbreak vav\_\allowbreak a}). The chain rule splits
+$\partial N_a/\partial w$ into three factors, each with its own home in the code:
 \begin{equation}
-\pd{E}{u_x} = 2u_x+v_y, \qquad
-\pd{E}{v_y} = 2v_y+u_x, \qquad
-\pd{E}{u_y} = \pd{E}{v_x} = \tfrac12\big(u_y+v_x\big).
+\pd{N_a(\va)}{w(\tk)} =
+  \underbrace{\bar H(\va)}_{\text{SSA: } N = \eta \bar H}\;
+  \underbrace{\pd{\eta}{\dot\varepsilon^2}\bigg|_{\va}}_{\text{flow law}}\;
+  \underbrace{\pd{\dot\varepsilon^2(\va)}{w(\tk)}}_{\text{kinematics}}.
+\label{eq:dNa_chain}
+\end{equation}
+
+\paragraph{Effective strain rate (kinematics).}
+\code{calc\_\allowbreak effective\_\allowbreak strain\_\allowbreak rate\_\allowbreak squared} computes, from the
+strain-rate tensor $D_{ij} = \tfrac12(\partial_j u_i + \partial_i u_j)$,
+\begin{equation}
+\dot\varepsilon^2 = \tfrac12 D_{ij}D_{ij}
+  = \tfrac12\Big[u_x^2 + v_y^2 + w_z^2 + \tfrac12(u_y+v_x)^2 + \tfrac12(u_z+w_x)^2 + \tfrac12(v_z+w_y)^2\Big],
+\end{equation}
+with $w_z = -(u_x+v_y)$ (incompressibility). In the SSA the vertical shear
+$u_z,v_z$ and the horizontal gradients of $w$ are zero, which leaves
+\begin{equation}
+\dot\varepsilon^2 = u_x^2 + v_y^2 + u_x v_y + \tfrac14\big(u_y+v_x\big)^2,
+\end{equation}
+with the strain rates evaluated at $\va$. Its partial derivatives
+(\code{calc\_\allowbreak depsilon\_\allowbreak sq\_\allowbreak dstrain\_\allowbreak rates}; in general
+$\partial\dot\varepsilon^2/\partial u_x = u_x - w_z$, since $u_x$ also enters
+through $w_z$) are
+\begin{equation}
+\pd{\dot\varepsilon^2}{u_x} = 2u_x+v_y, \qquad
+\pd{\dot\varepsilon^2}{v_y} = 2v_y+u_x, \qquad
+\pd{\dot\varepsilon^2}{u_y} = \pd{\dot\varepsilon^2}{v_x} = \tfrac12\big(u_y+v_x\big).
 \end{equation}
 The a-grid strain rates come from the b-grid velocity via
-$u_x(\va) = (D_{x,b\to a}u)(\va)$, $u_y(\va)=(D_{y,b\to a}u)(\va)$, and
+$u_x(\va) = (P_{x,b\to a}u)(\va)$, $u_y(\va)=(P_{y,b\to a}u)(\va)$, and
 likewise for $v_x,v_y$, so
 \begin{align}
-\pd{N_a(\va)}{u(\tk)} &= \bar H(\va)\,\pd{\eta}{E}\bigg|_{\va}
-  \Big[(2u_x+v_y)\big|_{\va}\,P_{x,b\to a}(\va,\tk) + \tfrac12(u_y+v_x)\big|_{\va}\,P_{y,b\to a}(\va,\tk)\Big], \\
-\pd{N_a(\va)}{v(\tk)} &= \bar H(\va)\,\pd{\eta}{E}\bigg|_{\va}
-  \Big[(2v_y+u_x)\big|_{\va}\,P_{y,b\to a}(\va,\tk) + \tfrac12(u_y+v_x)\big|_{\va}\,P_{x,b\to a}(\va,\tk)\Big].
+\pd{\dot\varepsilon^2(\va)}{u(\tk)} &= (2u_x+v_y)\big|_{\va}\,P_{x,b\to a}(\va,\tk) + \tfrac12(u_y+v_x)\big|_{\va}\,P_{y,b\to a}(\va,\tk), \\
+\pd{\dot\varepsilon^2(\va)}{v(\tk)} &= (2v_y+u_x)\big|_{\va}\,P_{y,b\to a}(\va,\tk) + \tfrac12(u_y+v_x)\big|_{\va}\,P_{x,b\to a}(\va,\tk).
 \end{align}
-Define, once per Jacobian assembly, the per-vertex scalars (on the a-grid,
-gathered to all so that halo vertices in the $\sum_{\va} P_{a\to b}(\ti,\va)$
-sums are available on every rank):
+
+\paragraph{Viscosity (flow law).}
+$\partial\eta/\partial\dot\varepsilon^2$ is provided by the flow law
+(\code{calc\_\allowbreak deta\_\allowbreak depsilon\_\allowbreak sq\_\allowbreak vav\_\allowbreak a}), consistent with how it
+calculates $\eta$, including its limits (Section~\ref{sec:clamp}). For Glen's
+flow law,
+\begin{align}
+\eta &= \tfrac12 A^{-1/n} \big(\dot\varepsilon^2 + \varepsilon_0\big)^{m}, \qquad m = \frac{1-n}{2n}, \\
+\pd{\eta}{\dot\varepsilon^2} &= \frac{m\,\eta}{\dot\varepsilon^2 + \varepsilon_0},
+\end{align}
+with $n=$~\code{C\%Glens\_\allowbreak flow\_\allowbreak law\_\allowbreak exponent}, $A$ the vertically
+averaged flow factor (stored on the flow law object), and $\varepsilon_0$ fixed
+(no adaptive inflation, see
+\code{update\_\allowbreak SSA\_\allowbreak coefficients\_\allowbreak from\_\allowbreak velocity}). Any other flow law
+only needs to supply its own $\partial\eta/\partial\dot\varepsilon^2$; nothing
+in the rest of this section depends on the form of the flow law.
+
+\paragraph{Per-vertex factors.}
+Define, once per Jacobian assembly, the per-vertex scalars
+(\code{calc\_\allowbreak viscosity\_\allowbreak derivative\_\allowbreak factors}, which reuses the
+$\dot\varepsilon^2$ that \code{calc\_\allowbreak effective\_\allowbreak viscosity} stored for the current
+velocity)
 \begin{equation}
-c(\va) = \bar H(\va)\,\pd{\eta}{E}\bigg|_{\va}
-\quad\text{(0 where the $\eta$ clamp is active -- Section~\ref{sec:clamp})},
+c(\va) = \bar H(\va)\,\pd{\eta}{\dot\varepsilon^2}\bigg|_{\va}
+\quad\text{(0 where the $\eta$ limits are active -- Section~\ref{sec:clamp})},
 \end{equation}
 \begin{equation}
-g_{xx}(\va) = c(\va)\,(2u_x+v_y)\big|_{\va}, \qquad
-g_{sh}(\va) = c(\va)\,\tfrac12(u_y+v_x)\big|_{\va}, \qquad
-g_{yy}(\va) = c(\va)\,(2v_y+u_x)\big|_{\va},
+g_{xx}(\va) = c(\va)\,\pd{\dot\varepsilon^2}{u_x}\bigg|_{\va}, \qquad
+g_{sh}(\va) = c(\va)\,\pd{\dot\varepsilon^2}{u_y}\bigg|_{\va} = c(\va)\,\pd{\dot\varepsilon^2}{v_x}\bigg|_{\va}, \qquad
+g_{yy}(\va) = c(\va)\,\pd{\dot\varepsilon^2}{v_y}\bigg|_{\va},
 \end{equation}
-so that
+so that \eqref{eq:dNa_chain} becomes
 \begin{align}
 \pd{N_a(\va)}{u(\tk)} &= g_{xx}(\va)\,P_{x,b\to a}(\va,\tk) + g_{sh}(\va)\,P_{y,b\to a}(\va,\tk), \label{eq:dNa}\\
 \pd{N_a(\va)}{v(\tk)} &= g_{yy}(\va)\,P_{y,b\to a}(\va,\tk) + g_{sh}(\va)\,P_{x,b\to a}(\va,\tk).
 \end{align}
 
-\subsection{Clamp consistency}
+\subsection{Consistency with the viscosity limits}
 \label{sec:clamp}
 
-\code{calc\_\allowbreak effective\_\allowbreak viscosity} clamps $\eta_a \leftarrow \min\big(\max(\eta_a,
-\eta_{\min}), \eta_{\max}\big)$ with $\eta_{\min}=$~\code{C\%visc\_\allowbreak eff\_\allowbreak min}
-and $\eta_{\max}$ recomputed as in that routine (with the fixed
-$\varepsilon_0$). Where a bound is active, $\partial\eta/\partial E = 0$ by
-construction of the clamp, so $c(\va)$ is set to $0$ when
-$\eta_a(\va)\le\eta_{\min}$ or $\eta_a(\va)\ge\eta_{\max}$, keeping the
-Jacobian consistent with the clamped $N$ used in the residual.
+The flow law limits the effective viscosity for numerical stability, $\eta_a
+\leftarrow \min\big(\max(\eta_a, \eta_{\min}), \eta_{\max}\big)$ (for Glen's
+flow law $\eta_{\min}=$~\code{C\%visc\_\allowbreak eff\_\allowbreak min} and $\eta_{\max}$ the
+viscosity at zero strain rate for a very small flow factor). Where a limit is
+active, $\eta$ does not depend on the strain rate, so
+$\partial\eta/\partial\dot\varepsilon^2 = 0$ there. The flow law's
+\code{calc\_\allowbreak deta\_\allowbreak depsilon\_\allowbreak sq\_\allowbreak vav\_\allowbreak a} applies exactly the same limits as
+its \code{calc\_\allowbreak effective\_\allowbreak viscosity\_\allowbreak vav\_\allowbreak a}, so the Jacobian stays consistent
+with the limited $N$ used in the residual.
 
 \section{Sliding-law term}
 \label{sec:sliding}
@@ -330,7 +371,8 @@ piece of $\Delta(u)$ from \eqref{eq:jacobian_split}:
 
 \subsection{Chain}
 
-\code{calc\_\allowbreak applied\_\allowbreak basal\_\allowbreak friction\_\allowbreak coefficient} maps $u,v \to u_a,v_a$
+\code{calc\_\allowbreak applied\_\allowbreak basal\_\allowbreak friction\_\allowbreak coefficient} (via the sliding law's
+\code{calc\_\allowbreak basal\_\allowbreak friction\_\allowbreak coefficient}) maps $u,v \to u_a,v_a$
 ($P_{b\to a}$), evaluates the sliding law on the a-grid to get $\beta_a$, maps
 $\beta_a\to\beta_b$ ($P_{a\to b}$), then scales by the sub-grid grounded
 fraction $\mathrm{fr}(\ti) = f_{\mathrm{gr},b}(\ti)^{\,p}$ (when
@@ -343,9 +385,9 @@ fraction $\mathrm{fr}(\ti) = f_{\mathrm{gr},b}(\ti)^{\,p}$ (when
 
 \subsection{Zoet--Iverson sliding law}
 
-Only this law's derivative is implemented
-(\code{calc\_\allowbreak sliding\_\allowbreak law\_\allowbreak ZoetIverson}); other laws make
-\code{assemble\_\allowbreak SSA\_\allowbreak coeff\_\allowbreak jacobian\_\allowbreak CSR} \code{crash}. With
+Each sliding law provides $\partial\beta_a/\partial(u_a,v_a)$ through
+\code{calc\_\allowbreak dbeta\_\allowbreak a\_\allowbreak duv\_\allowbreak base\_\allowbreak a}; so far only Zoet--Iverson implements it
+(the other laws \code{crash}). With
 $q = 1/q_{\mathrm{ZI}}$, $u_t = u_{t,\mathrm{ZI}}$, $\delta_v$ the velocity
 regularisation, and $\tau_c(\va) = $~\code{till\_\allowbreak yield\_\allowbreak stress}$(\va)$
 (independent of $u,v$; $q_{\mathrm{ZI}}=$~\code{C\%slid\_\allowbreak ZI\_\allowbreak p},
@@ -362,14 +404,18 @@ Since $u_a(\va) = (P_{b\to a}u)(\va)$,
 \pd{\beta_a(\va)}{u(\tk)} &= \pd{\beta_a}{|u|}\bigg|_{\va}\,\frac{u_a(\va)}{|u|(\va)}\,P_{b\to a}(\va,\tk), \label{eq:dbeta_a}\\
 \pd{\beta_a(\va)}{v(\tk)} &= \pd{\beta_a}{|u|}\bigg|_{\va}\,\frac{v_a(\va)}{|u|(\va)}\,P_{b\to a}(\va,\tk).
 \end{align}
-Define, once per assembly on owned vertices then gathered,
+Define, once per assembly,
 \begin{equation}
 s_u(\va) = \pd{\beta_a}{|u|}\bigg|_{\va}\frac{u_a(\va)}{|u|(\va)}, \qquad
 s_v(\va) = \pd{\beta_a}{|u|}\bigg|_{\va}\frac{v_a(\va)}{|u|(\va)},
 \end{equation}
 so that \eqref{eq:dbeta_a} reads $\partial\beta_a(\va)/\partial u(\tk) =
 s_u(\va)\,P_{b\to a}(\va,\tk)$, $\partial\beta_a(\va)/\partial v(\tk) =
-s_v(\va)\,P_{b\to a}(\va,\tk)$.
+s_v(\va)\,P_{b\to a}(\va,\tk)$. In the code, the sliding law returns $s_u, s_v$
+(\code{calc\_\allowbreak dbeta\_\allowbreak a\_\allowbreak duv\_\allowbreak base\_\allowbreak a}) and the matrices
+$\mathrm{diag}(s_{u,v})\,P_{b\to a}$ (\code{calc\_\allowbreak dbeta\_\allowbreak a\_\allowbreak duv\_\allowbreak base\_\allowbreak b}); the
+SSA solver applies $P_{a\to b}$, $\mathrm{fr}$ and the row factors $-u$, $-v$ of
+\eqref{eq:sliding_add} (\code{calc\_\allowbreak Jacobian\_\allowbreak contribution\_\allowbreak friction}).
 
 \subsection{Why the sliding term matters}
 
@@ -407,31 +453,31 @@ $h=10^{-5}$,
 \label{sec:assembly}
 
 \begin{itemize}[leftmargin=1.4em]
-\item \textbf{Stencil.} Row $\ti$ couples to $\tk$ via two hops ($\ti\to\va$
-  through $P_{\cdot,a\to b}$, $\va\to\tk$ through $P_{\cdot,b\to a}$), a
-  $\sim$2-ring of triangles -- wider than the Picard operator. \code{nnz\_\allowbreak est}
-  is sized at \code{nTri\_\allowbreak loc * 2 * 250}.
-\item \textbf{No duplicate CSR entries.} The coefficient-derivative CSR
-  (\code{Jc\_\allowbreak CSR}, holding \eqref{eq:visc_Fx}--\eqref{eq:visc_Fy} together
-  with \eqref{eq:sliding_add}) is built with a dense per-row accumulator
-  (\code{rowbuf} + \code{hit} + \code{touch} list), emitting one
-  \code{add\_\allowbreak entry} per touched column in ascending order (the
-  \code{add\_\allowbreak entry} contract requires all of row $i$ before row $i+1$). It is
-  converted to PETSc separately from the Picard operator and the two are
-  combined with \code{MatAXPY}, so no CSR ever receives two entries for the
-  same $(\text{row},\text{col})$.
-\item \textbf{Distribution.} $P_{x,b\to a}$, $P_{y,b\to a}$, $P_{b\to a}$
-  (\code{M\_\allowbreak ddx\_\allowbreak b\_\allowbreak a}, \code{M\_\allowbreak ddy\_\allowbreak b\_\allowbreak a}, \code{M\_\allowbreak map\_\allowbreak b\_\allowbreak a}) are gathered
-  to full local copies once per solve (\code{gather\_\allowbreak CSR\_\allowbreak to\_\allowbreak all} =
-  \code{gather\_\allowbreak to\_\allowbreak primary} + \code{MPI\_\allowbreak BCAST}), so
-  \code{\%read\_\allowbreak single\_\allowbreak row} works for the halo vertices $\va$ that appear in
-  the $\sum_{\va} P_{a\to b}(\ti,\va)$ sums but may not be owned by this rank.
-  $u,v$ and the per-vertex $g_{xx},g_{sh},g_{yy},s_u,s_v$ factors are gathered
-  as plain fields (mesh sizes here are small, so full copies per rank are
-  cheap).
+\item \textbf{Chained matrix products.} Every term of $\Delta(u)$ is a product of
+  the shared mesh operators and diagonal matrices of per-vertex or per-triangle
+  factors, e.g.\ for the viscosity term $G_u = \mathrm{diag}(g_{xx})\,P_{x,b\to a}
+  + \mathrm{diag}(g_{sh})\,P_{y,b\to a}$ ($=\partial N_a/\partial u$, from
+  \eqref{eq:dNa}), and the row operator $\mathrm{diag}\big[4u_{xx}+u_{yy}+3v_{xy}\big]\,P_{a\to b}$
+  of \eqref{eq:visc_Fx}. These are built with PETSc's \code{MatDiagonalScale} /
+  \code{MatAXPY} (the helpers \code{combine\_\allowbreak diag\_\allowbreak scaled},
+  \code{add\_\allowbreak diag\_\allowbreak scaled}) and multiplied with \code{MatMatMult}. The
+  resulting 2-hop stencil ($\ti\to\va\to\tk$, a $\sim$2-ring of triangles) and
+  the distributed communication are handled by PETSc; no full-mesh gathers are
+  needed.
+\item \textbf{Three contributions.} \code{calc\_\allowbreak Jacobian\_\allowbreak contribution\_\allowbreak N} (the
+  $\partial N/\partial w$ terms), \code{calc\_\allowbreak Jacobian\_\allowbreak contribution\_\allowbreak N\_\allowbreak gradients}
+  (the $\partial N_x/\partial w$, $\partial N_y/\partial w$ terms) and
+  \code{calc\_\allowbreak Jacobian\_\allowbreak contribution\_\allowbreak friction} (\eqref{eq:sliding_add}) each build
+  four $n_{\mathrm{Tri}}\times n_{\mathrm{Tri}}$ blocks (u/v rows vs u/v columns),
+  combine them into the interleaved numbering with
+  \code{combine\_\allowbreak uv\_\allowbreak blocks\_\allowbreak interleaved} (\code{MatCreateNest} with strided
+  index sets, flattened with \code{MatConvert}), and are added to the Picard
+  operator with \code{MatAXPY}.
 \item \textbf{Boundary / Dirichlet rows.} Rows where the Picard assembly
   writes a domain-border stencil or a Dirichlet identity get no
-  coefficient-derivative term -- they are not the momentum residual.
+  coefficient-derivative term -- they are not the momentum residual. Each
+  contribution is zeroed on those rows with \code{MatZeroRows}
+  (\code{zero\_\allowbreak BC\_\allowbreak rows\_\allowbreak in\_\allowbreak jacobian\_\allowbreak term}).
 \end{itemize}
 
 \end{document}

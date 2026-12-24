@@ -42,6 +42,7 @@ module flow_law_Glen
 
       procedure, public :: calc_effective_viscosity_ak    => calc_effective_viscosity_Glen_ak
       procedure, public :: calc_effective_viscosity_vav_a => calc_effective_viscosity_Glen_vav_a
+      procedure, public :: calc_deta_depsilon_sq_vav_a    => calc_deta_depsilon_sq_Glen_vav_a
       procedure, public :: calc_effective_viscosity_bks   => calc_effective_viscosity_Glen_bks
 
       procedure, public :: get_flow_law_name
@@ -343,6 +344,57 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_effective_viscosity_Glen_vav_a
+
+  subroutine calc_deta_depsilon_sq_Glen_vav_a( self, &
+    epsilon_sq_vav_a, epsilon_sq_0, deta_depsilon_sq_vav_a)
+    !< Derivative of the vertically averaged effective viscosity with respect to the
+    !< effective strain rate squared, consistent with calc_effective_viscosity_Glen_vav_a:
+    !<
+    !<   eta = 1/2 A^(-1/n) (epsilon_sq + epsilon_sq_0)^m,   m = (1 - n) / (2n)
+    !<
+    !<   => d eta / d epsilon_sq = m * eta / (epsilon_sq + epsilon_sq_0)
+    !<
+    !< Where eta is limited to [visc_eff_min, eta_max], it does not depend on the
+    !< strain rate, so the derivative is zero there.
+
+    ! In/output variables:
+    class(type_flow_law_Glen),                        intent(in   ) :: self
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: epsilon_sq_vav_a
+    real(dp),                                         intent(in   ) :: epsilon_sq_0
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: deta_depsilon_sq_vav_a
+
+    ! Local variables:
+    character(len=*), parameter :: routine_name = 'calc_deta_depsilon_sq_Glen_vav_a'
+    real(dp)                    :: exponent_epsilon_sq
+    real(dp)                    :: eta_max, eta
+    integer                     :: vi
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    exponent_epsilon_sq = (1._dp - C%Glens_flow_law_exponent) / (2._dp*C%Glens_flow_law_exponent)
+
+    ! Maximum allowed effective viscosity (same as in calc_effective_viscosity_Glen_vav_a)
+    eta_max = calc_eta_max( epsilon_sq_0)
+
+    do vi = self%mesh%vi1, self%mesh%vi2
+
+      ! Effective viscosity before applying the limits
+      eta = calc_eta_raw( self%A_flow_vav_a( vi), epsilon_sq_vav_a( vi), epsilon_sq_0)
+
+      if (eta < C%visc_eff_min .or. eta > eta_max) then
+        ! Eta is limited here, so it doesn't depend on the strain rate
+        deta_depsilon_sq_vav_a( vi) = 0._dp
+      else
+        deta_depsilon_sq_vav_a( vi) = exponent_epsilon_sq * eta / (epsilon_sq_vav_a( vi) + epsilon_sq_0)
+      end if
+
+    end do
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_deta_depsilon_sq_Glen_vav_a
 
   subroutine calc_effective_viscosity_Glen_bks( self, &
     epsilon_sq_bks, epsilon_sq_0, eta_bks)

@@ -33,6 +33,10 @@ module flow_laws_basic
       procedure(calc_effective_viscosity_ak_ifc),    deferred, public :: calc_effective_viscosity_ak
       procedure(calc_effective_viscosity_bks_ifc),   deferred, public :: calc_effective_viscosity_bks
 
+      ! Derivatives of the effective viscosity with respect to the effective strain rate
+      ! squared (for the analytical Jacobian of the momentum balance)
+      procedure(calc_deta_depsilon_sq_vav_a_ifc),    deferred, public :: calc_deta_depsilon_sq_vav_a
+
       ! Model name
       procedure, public                                  :: get_model_name
       procedure(get_flow_law_name_ifc), deferred, public :: get_flow_law_name
@@ -93,6 +97,18 @@ module flow_laws_basic
       real(dp),                                                          intent(in   ) :: epsilon_sq_0
       real(dp), dimension(self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz-1), intent(  out) :: eta_bks
     end subroutine calc_effective_viscosity_bks_ifc
+
+    subroutine calc_deta_depsilon_sq_vav_a_ifc( self, &
+      epsilon_sq_vav_a, epsilon_sq_0, deta_depsilon_sq_vav_a)
+      !< Derivative of the vertically averaged effective viscosity (as calculated by
+      !< calc_effective_viscosity_vav_a, including its limits) with respect to the
+      !< effective strain rate squared, i.e. d eta_vav_a / d epsilon_sq_vav_a
+      import atype_flow_law, dp
+      class(atype_flow_law),                            intent(in   ) :: self
+      real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(in   ) :: epsilon_sq_vav_a
+      real(dp),                                         intent(in   ) :: epsilon_sq_0
+      real(dp), dimension(self%mesh%vi1:self%mesh%vi2), intent(  out) :: deta_depsilon_sq_vav_a
+    end subroutine calc_deta_depsilon_sq_vav_a_ifc
 
     function get_flow_law_name_ifc( self) result( flow_law_name)
       import atype_flow_law

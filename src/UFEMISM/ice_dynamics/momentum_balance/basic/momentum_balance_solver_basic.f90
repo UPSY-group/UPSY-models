@@ -53,6 +53,7 @@ module momentum_balance_solver_basic
       procedure(write_to_restart_file_old_ifc), deferred :: write_to_restart_file_old
 
       procedure, nopass, public :: calc_effective_strain_rate_squared
+      procedure, nopass, public :: calc_depsilon_sq_dstrain_rates
 
   end type atype_momentum_balance_solver
 
@@ -328,5 +329,52 @@ contains
       0.5_dp * (dv_dz + dw_dy)**2)
 
   end function calc_effective_strain_rate_squared
+
+  pure subroutine calc_depsilon_sq_dstrain_rates( &
+    du_dx, du_dy, du_dz, &
+    dv_dx, dv_dy, dv_dz, &
+    dw_dx, dw_dy, &
+    depsilon_sq_ddu_dx, depsilon_sq_ddu_dy, depsilon_sq_ddu_dz, &
+    depsilon_sq_ddv_dx, depsilon_sq_ddv_dy, depsilon_sq_ddv_dz, &
+    depsilon_sq_ddw_dx, depsilon_sq_ddw_dy)
+    !< Partial derivatives of the effective strain rate squared (as calculated by
+    !< calc_effective_strain_rate_squared) with respect to each of the strain rates.
+    !<
+    !< With dw/dz = -(du/dx + dv/dy) (incompressibility), du/dx and dv/dy also enter
+    !< through dw/dz, which gives the -dw/dz terms:
+    !<
+    !<   d epsilon_sq / d (du/dx) = du/dx - dw/dz              (= 2 du/dx + dv/dy)
+    !<   d epsilon_sq / d (dv/dy) = dv/dy - dw/dz              (= 2 dv/dy + du/dx)
+    !<   d epsilon_sq / d (du/dy) = d epsilon_sq / d (dv/dx) = 1/2 (du/dy + dv/dx)
+    !<   d epsilon_sq / d (du/dz) = d epsilon_sq / d (dw/dx) = 1/2 (du/dz + dw/dx)
+    !<   d epsilon_sq / d (dv/dz) = d epsilon_sq / d (dw/dy) = 1/2 (dv/dz + dw/dy)
+
+    ! In/output variables:
+    real(dp), intent(in   ) :: du_dx, du_dy, du_dz
+    real(dp), intent(in   ) :: dv_dx, dv_dy, dv_dz
+    real(dp), intent(in   ) :: dw_dx, dw_dy
+    real(dp), intent(  out) :: depsilon_sq_ddu_dx, depsilon_sq_ddu_dy, depsilon_sq_ddu_dz
+    real(dp), intent(  out) :: depsilon_sq_ddv_dx, depsilon_sq_ddv_dy, depsilon_sq_ddv_dz
+    real(dp), intent(  out) :: depsilon_sq_ddw_dx, depsilon_sq_ddw_dy
+
+    ! Local variables:
+    real(dp) :: dw_dz
+
+    ! Incompressibility
+    dw_dz = -(du_dx + dv_dy)
+
+    ! Normal strain rates (also enter through dw/dz)
+    depsilon_sq_ddu_dx = du_dx - dw_dz
+    depsilon_sq_ddv_dy = dv_dy - dw_dz
+
+    ! Shear strain rates
+    depsilon_sq_ddu_dy = 0.5_dp * (du_dy + dv_dx)
+    depsilon_sq_ddv_dx = 0.5_dp * (du_dy + dv_dx)
+    depsilon_sq_ddu_dz = 0.5_dp * (du_dz + dw_dx)
+    depsilon_sq_ddw_dx = 0.5_dp * (du_dz + dw_dx)
+    depsilon_sq_ddv_dz = 0.5_dp * (dv_dz + dw_dy)
+    depsilon_sq_ddw_dy = 0.5_dp * (dv_dz + dw_dy)
+
+  end subroutine calc_depsilon_sq_dstrain_rates
 
 end module momentum_balance_solver_basic

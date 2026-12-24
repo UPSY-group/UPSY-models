@@ -584,12 +584,23 @@ contains
   end subroutine solve_SSA_DIVA_linearised_warm_start
 
   subroutine calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
-    !< Per-vertex viscosity-derivative factors g = Hbar * deta/dE * dE/d(strain),
+    !< Per-vertex viscosity-derivative factors g = Hbar * deta/d(eps_sq) * d(eps_sq)/d(strain),
     !< i.e. the chain rule factors such that d N_a/d u_a = gxx*M_ddx_b_a + gsh*M_ddy_b_a
     !< and d N_a/d v_a = gsh*M_ddx_b_a + gyy*M_ddy_b_a (see
     !< SSA_FD_SNES_jacobian_derivation.tex) - shared by
     !< calc_Jacobian_contribution_N and calc_Jacobian_contribution_N_gradients,
     !< which both chain through this same d N_a/d{u,v} term.
+    !<
+    !< The factors in the chain come from:
+    !<   - deta/d(eps_sq):          the flow law (calc_deta_depsilon_sq_vav_a; zero where
+    !<                              eta is limited)
+    !<   - d(eps_sq)/d(strain):     the definition of the effective strain rate
+    !<                              (calc_depsilon_sq_dstrain_rates; in the SSA, all
+    !<                              vertical strain rates other than dw/dz are zero)
+    !<   - Hbar = max( 0.1, H):     the SSA's product term N = eta * Hbar
+    !<
+    !< Uses the effective strain rate self%epsilon_sq_vav_a as calculated by
+    !< calc_effective_viscosity for the current velocity solution.
 
     ! In/output variables:
     class(type_momentum_balance_solver_SSA_FD_SNES), intent(in   ) :: self
@@ -598,36 +609,45 @@ contains
 
     ! Local variables:
     character(len=*), parameter         :: routine_name = 'calc_viscosity_derivative_factors'
-    real(dp)                            :: n_glen, m_exp, eps0, A_min, eta_max
-    real(dp)                            :: ux, uy, vx, vy, E, eta, cfac
+    real(dp), dimension(:), allocatable :: deta_depsilon_sq
+    real(dp)                            :: depsilon_sq_ddu_dx, depsilon_sq_ddu_dy, depsilon_sq_ddu_dz
+    real(dp)                            :: depsilon_sq_ddv_dx, depsilon_sq_ddv_dy, depsilon_sq_ddv_dz
+    real(dp)                            :: depsilon_sq_ddw_dx, depsilon_sq_ddw_dy
+    real(dp)                            :: cfac
     real(dp), dimension(:), allocatable :: gxx_o, gsh_o, gyy_o
     integer                             :: va
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    n_glen  = C%Glens_flow_law_exponent
-    m_exp   = (1._dp - n_glen) / (2._dp * n_glen)
-    eps0    = C%Glens_flow_law_epsilon_sq_0
-    A_min   = 1E-18_dp
-    eta_max = 0.5_dp * A_min**(-1._dp / n_glen) * eps0**m_exp
+    ! Derivative of the effective viscosity with respect to the effective strain rate squared
+    allocate( deta_depsilon_sq( self%mesh%vi1:self%mesh%vi2))
+    call self%p_flow_law%calc_deta_depsilon_sq_vav_a( &
+      self%epsilon_sq_vav_a, C%Glens_flow_law_epsilon_sq_0, deta_depsilon_sq)
 
     allocate( gxx_o( self%mesh%vi1:self%mesh%vi2))
     allocate( gsh_o( self%mesh%vi1:self%mesh%vi2))
     allocate( gyy_o( self%mesh%vi1:self%mesh%vi2))
     do va = self%mesh%vi1, self%mesh%vi2
-      ux = self%du_dx_a( va); uy = self%du_dy_a( va)
-      vx = self%dv_dx_a( va); vy = self%dv_dy_a( va)
-      E   = ux**2 + vy**2 + ux*vy + 0.25_dp * (uy + vx)**2 + eps0
-      eta = self%eta_vav_a( va)
-      if (eta <= C%visc_eff_min .or. eta >= eta_max) then
-        cfac = 0._dp
-      else
-        cfac = max( 0.1_dp, geom%Hi( va)) * m_exp * eta / E
-      end if
-      gxx_o( va) = cfac * (2._dp*ux + vy)
-      gsh_o( va) = cfac * 0.5_dp * (uy + vx)
-      gyy_o( va) = cfac * (2._dp*vy + ux)
+
+      ! Derivatives of the effective strain rate squared with respect to the strain
+      ! rates (same arguments as in calc_effective_viscosity)
+      call self%calc_depsilon_sq_dstrain_rates( &
+        self%du_dx_a( va), self%du_dy_a( va), 0._dp, &
+        self%dv_dx_a( va), self%dv_dy_a( va), 0._dp, &
+        0._dp, 0._dp, &
+        depsilon_sq_ddu_dx, depsilon_sq_ddu_dy, depsilon_sq_ddu_dz, &
+        depsilon_sq_ddv_dx, depsilon_sq_ddv_dy, depsilon_sq_ddv_dz, &
+        depsilon_sq_ddw_dx, depsilon_sq_ddw_dy)
+
+      cfac = max( 0.1_dp, geom%Hi( va)) * deta_depsilon_sq( va)
+
+      ! NOTE: d(eps_sq)/d(du/dy) and d(eps_sq)/d(dv/dx) are identical (both 1/2 (du/dy + dv/dx)),
+      !       so gsh serves as both the du/dy-factor in d N_a/d u_a and the dv/dx-factor in d N_a/d v_a
+      gxx_o( va) = cfac * depsilon_sq_ddu_dx
+      gsh_o( va) = cfac * depsilon_sq_ddu_dy
+      gyy_o( va) = cfac * depsilon_sq_ddv_dy
+
     end do
     call vec_double2petsc( self%mesh%pai_V, gxx_o, gxx_vec)
     call vec_double2petsc( self%mesh%pai_V, gsh_o, gsh_vec)

@@ -46,9 +46,18 @@ term, which has three contributions:
 
 | Contribution | Physics | Routine |
 | --- | --- | --- |
-| `N`'s own dependence on `u` | Glen shear-thinning, "coef_map" part of the viscosity term | `calc_Jacobian_contribution_N` |
-| `dN/dx`, `dN/dy`'s dependence on `u` | Glen shear-thinning, "coef_ddx/ddy" part | `calc_Jacobian_contribution_N_gradients` |
+| `N`'s own dependence on `u` | flow law (shear-thinning), "coef_map" part of the viscosity term | `calc_Jacobian_contribution_N` |
+| `dN/dx`, `dN/dy`'s dependence on `u` | flow law (shear-thinning), "coef_ddx/ddy" part | `calc_Jacobian_contribution_N_gradients` |
 | `beta_b`'s dependence on `u` | sliding law (Zoet-Iverson) | `calc_Jacobian_contribution_friction` (the SSA-specific part: `M_map_a_b *`, sub-grid friction scaling, row scalars `-u`, `-v`), using the sliding law's `calc_dbeta_a_duv_base_b` (independent of the approximation) |
+
+Both viscosity contributions chain through the same per-vertex factors
+(`calc_viscosity_derivative_factors`), `dN_a/d(strain rates) = max(0.1, H) *
+deta/d(eps_sq) * d(eps_sq)/d(strain rates)`, whose pieces come from three places:
+`deta/d(eps_sq)` from the flow law (`calc_deta_depsilon_sq_vav_a`, zero where
+eta is limited), `d(eps_sq)/d(strain rates)` from the definition of the
+effective strain rate (`calc_depsilon_sq_dstrain_rates`), and `max(0.1, H)`
+from the SSA's `N = eta * H`. The solver itself contains no flow-law-specific
+code, so any flow law that implements `calc_deta_depsilon_sq_vav_a` works.
 
 The full derivation is in
 [`SSA_FD_SNES_jacobian_derivation.tex`](SSA_FD_SNES_jacobian_derivation.tex)
@@ -70,7 +79,9 @@ does not decrease monotonically.
 | [`solve_linearised_SSA_DIVA_infinite_slab.f90`](solve_linearised_SSA_DIVA_infinite_slab.f90) | submodule of `momentum_balance_solver_SSADIVA`, shared with the `SSA`, `DIVA` and hybrid DIVA/BPA solvers: `solve_SSA_DIVA_linearised` (used by `SSA`/`DIVA`), `assemble_SSA_DIVA_linearised_matrix_eq` (Picard operator + `b`) and its steps `build_SSA_DIVA_stiffness_blocks_petsc`, `calc_load_vector_and_initial_guess`, `insert_boundary_conditions` (with `insert_SSA_DIVA_BC_rows` / `insert_SSA_DIVA_BC_row`), `combine_uv_blocks_interleaved` |
 | [`momentum_balance_solver_SSADIVA.f90`](momentum_balance_solver_SSADIVA.f90) | interfaces / type-bound bindings for the above; the index functions `tiuv2n`, `n2ti`, `n2uv` |
 | [`sliding_laws_basic.f90`](../sliding_laws/sliding_laws_basic.f90) and the individual sliding laws | `atype_sliding_law%calc_dbeta_a_duv_base_b` (non-deferred): `dbeta_a/d{u,v}_b = diag( dbeta_a/d{u,v}_a) * M_map_b_a` (nV x nTri PETSc matrices); deferred `calc_dbeta_a_duv_base_a`: the diagonals `dbeta_a/d{u,v}_a` (nV vectors), implemented per law (only Zoet-Iverson so far; the others are stubs that set NaN and crash) |
-| [`momentum_balance_solver_SSA.f90`](momentum_balance_solver_SSA.f90) | parent type; `calc_effective_viscosity`, `calc_applied_basal_friction_coefficient`, `calc_vertically_averaged_flow_parameter` are `public` for reuse |
+| [`flow_laws_basic.f90`](../../rheology/flow_laws_basic.f90), [`flow_law_Glen.f90`](../../rheology/flow_law_Glen.f90) | `atype_flow_law%calc_deta_depsilon_sq_vav_a` (deferred): `deta_vav_a/d(eps_sq_vav_a)`, consistent with `calc_effective_viscosity_vav_a` including its limits; Glen: `m * eta / (eps_sq + eps_sq_0)`, zero where eta is limited |
+| [`momentum_balance_solver_basic.f90`](../basic/momentum_balance_solver_basic.f90) | `calc_effective_strain_rate_squared` and its partial derivatives `calc_depsilon_sq_dstrain_rates` (both `nopass`, shared by all solvers) |
+| [`momentum_balance_solver_SSA.f90`](momentum_balance_solver_SSA.f90) | parent type; `calc_effective_viscosity` (stores the effective strain rate `epsilon_sq_vav_a`, reused by the Jacobian) and `calc_applied_basal_friction_coefficient` are `public` for reuse |
 | [`momentum_balance_solver_main.f90`](../momentum_balance_solver_main.f90) | `'SSA_FD_SNES'` registered in `create_momentum_balance_solver` |
 | `src/UPSY/basic/petsc/petsc_basic.f90`, `petsc_matrices.f90` | `solve_matrix_equation_PETSc` (solve with a PETSc `Mat`) made `public`; general matrix helpers `combine_diag_scaled` (`B = s diag(v) A`), `add_diag_scaled` (`A = A + s diag(v) B`), `add_to_diagonal` (`A = A + s diag(v)`) |
 | `src/UPSY/basic/model_configuration/model_configuration_type_and_namelist.f90` | `SSA_FD_SNES_snes_rtol` / `_snes_abstol` (both `1e-3`), `_snes_maxits` (`50`), `_use_EW` (currently unused) |
@@ -151,8 +162,9 @@ reassemble from scratch.
      and flattens the result with `MatConvert(..., MATAIJ, ...)`.
 - **Jacobian terms.** Built as chained matrix products (`MatMatMult`) of the
   shared a<->b operators, e.g. for the viscosity terms
-  `G_u = diag(gxx) M_ddx_b_a + diag(gsh) M_ddy_b_a` (= `dN_a/du`) and
-  `Row_u * G_u` etc.; for friction `dbeta_b/du_b = M_map_a_b * dbeta_a/du_b`,
+  `G_u = diag(gxx) M_ddx_b_a + diag(gsh) M_ddy_b_a` (= `dN_a/du`, with the
+  per-vertex factors from `calc_viscosity_derivative_factors`, see
+  Formulation) and `Row_u * G_u` etc.; for friction `dbeta_b/du_b = M_map_a_b * dbeta_a/du_b`,
   where the sliding law provides `dbeta_a/du_b = diag( dbeta_a/du_a) * M_map_b_a`,
   then scaled with the row scalars `-u * fr`, `-v * fr`. Each
   contribution goes through `combine_uv_blocks_interleaved` and
@@ -239,7 +251,10 @@ Roughly in priority order.
    `atype_momentum_balance_solver_SSADIVA`, parameterised by two deferred
    hooks (recompute non-linear coefficients; reconstruct after the solve). The
    linear system, unknowns and BCs are already shared. The DIVA Jacobian needs
-   its own derivative terms (`beta_eff`, depth-dependent viscosity).
+   its own derivative terms (`beta_eff`, depth-dependent viscosity). The flow
+   law and sliding law derivatives can be reused as they are (the flow law
+   would need an `ak` variant of `calc_deta_depsilon_sq_vav_a`); only the
+   solver-side chains are DIVA-specific.
 6. **Warm-start relaxation.** The warm start relaxes towards `u_vav_b_prev`,
    which it never updates (see Driver, step 2). Decide whether it should
    relax towards the previous Picard iterate instead (i.e. use the shared

@@ -757,14 +757,14 @@ contains
     call calc_3D_gradient_bk_bks( self%mesh, self%mesh%M_ddz_bk_bks, self%v_bk, self%dv_dz_bks)
 
     ! Map horizontal stretch/shear strain rates from the ak-grid to the bks-grid
-    call map_ak_bks( self%mesh, self%mesh%M_map_ak_bks, self%du_dx_ak, self%du_dx_bks)
-    call map_ak_bks( self%mesh, self%mesh%M_map_ak_bks, self%du_dy_ak, self%du_dy_bks)
-    call map_ak_bks( self%mesh, self%mesh%M_map_ak_bks, self%dv_dx_ak, self%dv_dx_bks)
-    call map_ak_bks( self%mesh, self%mesh%M_map_ak_bks, self%dv_dy_ak, self%dv_dy_bks)
+    call map_ak_bks( self%mesh, self%du_dx_ak, self%du_dx_bks)
+    call map_ak_bks( self%mesh, self%du_dy_ak, self%du_dy_bks)
+    call map_ak_bks( self%mesh, self%dv_dx_ak, self%dv_dx_bks)
+    call map_ak_bks( self%mesh, self%dv_dy_ak, self%dv_dy_bks)
 
     ! Map vertical shear strain rates from the bks-grid to the ak-grid
-    call map_bks_ak( self%mesh, self%mesh%M_map_bks_ak, self%du_dz_bks, self%du_dz_ak)
-    call map_bks_ak( self%mesh, self%mesh%M_map_bks_ak, self%dv_dz_bks, self%dv_dz_ak)
+    call map_bks_ak( self%mesh, self%du_dz_bks, self%du_dz_ak)
+    call map_bks_ak( self%mesh, self%dv_dz_bks, self%dv_dz_ak)
 
     ! Calculate effective strain rates on both grids
     do vi = self%mesh%vi1, self%mesh%vi2

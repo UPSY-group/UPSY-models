@@ -264,19 +264,16 @@ contains
     class(type_flow_law_Glen), intent(inout) :: self
 
     ! Local variables:
-    character(len=*), parameter :: routine_name = 'calc_A_flow_bks'
+    character(len=*), parameter                                       :: routine_name = 'calc_A_flow_bks'
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2,1:self%mesh%nz  ) :: A_flow_ak_loc
+    real(dp), dimension(self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz-1) :: A_flow_bks_loc
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    if (allocated( self%mesh%M_map_ak_bks%ptr)) then
-      ! NOTE - the 3D mesh operators are constructed only when using
-      ! the BPA. Since that's also the only reason we'd need A_flow_bks,
-      ! it is not a problem in practice
-      call map_ak_bks( self%mesh, self%mesh%M_map_ak_bks, self%A_flow_ak, self%A_flow_bks)
-    else
-      self%A_flow_bks( self%mesh%ti1:self%mesh%ti2,:) = NaN
-    end if
+    A_flow_ak_loc = self%A_flow_ak( self%mesh%vi1:self%mesh%vi2,1:self%mesh%nz)
+    call map_ak_bks( self%mesh, A_flow_ak_loc, A_flow_bks_loc)
+    self%A_flow_bks( self%mesh%ti1:self%mesh%ti2,1:self%mesh%nz-1) = A_flow_bks_loc
 
     ! Finalise routine path
     call finalise_routine( routine_name)

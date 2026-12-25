@@ -324,9 +324,9 @@ contains
     self%tau_dy_b( self%mesh%ti1:self%mesh%ti2) = d_loc_b
 
     call read_field_from_mesh_file_dp_2D_b( filename, 'u_vav_b_prev', d_loc_b, time_to_read = timeframe)
-    call gather_to_all( d_loc_b, self%u_vav_b_prev)
+    self%u_vav_b_prev( self%mesh%ti1:self%mesh%ti2) = d_loc_b
     call read_field_from_mesh_file_dp_2D_b( filename, 'v_vav_b_prev', d_loc_b, time_to_read = timeframe)
-    call gather_to_all( d_loc_b, self%v_vav_b_prev)
+    self%v_vav_b_prev( self%mesh%ti1:self%mesh%ti2) = d_loc_b
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -1063,8 +1063,6 @@ contains
     ! Local variables:
     character(len=*), parameter                      :: routine_name = 'write_to_restart_file_old_DIVA'
     integer                                          :: ncid
-    real(dp), dimension(self%mesh%ti1:self%mesh%ti2) :: u_vav_b_prev_loc
-    real(dp), dimension(self%mesh%ti1:self%mesh%ti2) :: v_vav_b_prev_loc
 
     ! Add routine to path
     call init_routine( routine_name)
@@ -1118,10 +1116,8 @@ contains
     call write_to_field_multopt_mesh_dp_2D_b( self%mesh, self%restart_filename, ncid, 'tau_by_b'                    , self%tau_by_b)
     call write_to_field_multopt_mesh_dp_2D_b( self%mesh, self%restart_filename, ncid, 'tau_dx_b'                    , self%tau_dx_b)
     call write_to_field_multopt_mesh_dp_2D_b( self%mesh, self%restart_filename, ncid, 'tau_dy_b'                    , self%tau_dy_b)
-    u_vav_b_prev_loc = self%u_vav_b_prev( self%mesh%ti1:self%mesh%ti2)
-    v_vav_b_prev_loc = self%v_vav_b_prev( self%mesh%ti1:self%mesh%ti2)
-    call write_to_field_multopt_mesh_dp_2D_b( self%mesh, self%restart_filename, ncid, 'u_vav_b_prev'                , u_vav_b_prev_loc)
-    call write_to_field_multopt_mesh_dp_2D_b( self%mesh, self%restart_filename, ncid, 'v_vav_b_prev'                , v_vav_b_prev_loc)
+    call write_to_field_multopt_mesh_dp_2D_b( self%mesh, self%restart_filename, ncid, 'u_vav_b_prev'                , self%u_vav_b_prev)
+    call write_to_field_multopt_mesh_dp_2D_b( self%mesh, self%restart_filename, ncid, 'v_vav_b_prev'                , self%v_vav_b_prev)
 
     ! Close the file
     call close_netcdf_file( ncid)

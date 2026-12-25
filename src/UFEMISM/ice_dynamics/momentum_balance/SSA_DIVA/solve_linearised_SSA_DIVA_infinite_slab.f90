@@ -30,8 +30,8 @@ contains
     call init_routine( routine_name)
 
     ! Store the previous solution
-    call gather_dist_shared_to_all( self%mesh%pai_Tri, self%u_vav_b, self%u_vav_b_prev)
-    call gather_dist_shared_to_all( self%mesh%pai_Tri, self%v_vav_b, self%v_vav_b_prev)
+    self%u_vav_b_prev( self%mesh%ti1:self%mesh%ti2) = self%u_vav_b( self%mesh%ti1:self%mesh%ti2)
+    self%v_vav_b_prev( self%mesh%ti1:self%mesh%ti2) = self%v_vav_b( self%mesh%ti1:self%mesh%ti2)
 
     ! Assemble the matrix equation
     call self%assemble_SSA_DIVA_linearised_matrix_eq( u_ii_term, &

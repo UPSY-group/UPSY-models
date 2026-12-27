@@ -4,7 +4,7 @@ submodule(momentum_balance_solver_SSA_FD_SNES) SSA_Jacobian
 
 contains
 
-  subroutine build_SSA_FD_SNES_jacobian_petsc( self, ice, geom, J, uv_buv)
+  subroutine calc_Jacobian( self, ice, geom, J, uv_buv)
     !< Build the analytic Jacobian dF_hat/du_hat of the (non-dimensionalised) SSA
     !< residual as a PETSc matrix: the frozen-coefficient ("Picard") operator A(u)
     !< plus the coefficient-derivative term d/du[A(u)] u, then scaled by
@@ -29,7 +29,7 @@ contains
     real(dp), dimension(:), allocatable,             intent(inout) :: uv_buv
 
     ! Local variables:
-    character(len=*), parameter         :: routine_name = 'build_SSA_FD_SNES_jacobian_petsc'
+    character(len=*), parameter         :: routine_name = 'calc_Jacobian'
     type(tMat)                          :: J_N, J_N_gradients, J_friction
     real(dp), dimension(:), allocatable :: bb
     integer                            :: ierr
@@ -65,82 +65,7 @@ contains
     ! Finalise routine path
     call finalise_routine( routine_name)
 
-  end subroutine build_SSA_FD_SNES_jacobian_petsc
-
-  subroutine calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
-    !< Per-vertex viscosity-derivative factors g = Hbar * deta/d(eps_sq) * d(eps_sq)/d(strain),
-    !< i.e. the chain rule factors such that d N_a/d u_a = gxx*M_ddx_b_a + gsh*M_ddy_b_a
-    !< and d N_a/d v_a = gsh*M_ddx_b_a + gyy*M_ddy_b_a (see
-    !< SSA_FD_SNES_jacobian_derivation.tex) - shared by
-    !< calc_Jacobian_contribution_N and calc_Jacobian_contribution_N_gradients,
-    !< which both chain through this same d N_a/d{u,v} term.
-    !<
-    !< The factors in the chain come from:
-    !<   - deta/d(eps_sq):          the flow law (calc_deta_depsilon_sq_vav_a; zero where
-    !<                              eta is limited)
-    !<   - d(eps_sq)/d(strain):     the definition of the effective strain rate
-    !<                              (calc_depsilon_sq_dstrain_rates; in the SSA, all
-    !<                              vertical strain rates other than dw/dz are zero)
-    !<   - Hbar = max( 0.1, H):     the SSA's product term N = eta * Hbar
-    !<
-    !< Uses the effective strain rate self%epsilon_sq_vav_a as calculated by
-    !< calc_effective_viscosity for the current velocity solution.
-
-    ! In/output variables:
-    class(type_momentum_balance_solver_SSA_FD_SNES), intent(in   ) :: self
-    class(atype_ice_geometry_model_data),            intent(in   ) :: geom
-    type(tVec),                                      intent(  out) :: gxx_vec, gsh_vec, gyy_vec
-
-    ! Local variables:
-    character(len=*), parameter         :: routine_name = 'calc_viscosity_derivative_factors'
-    real(dp), dimension(:), allocatable :: deta_depsilon_sq
-    real(dp)                            :: depsilon_sq_ddu_dx, depsilon_sq_ddu_dy, depsilon_sq_ddu_dz
-    real(dp)                            :: depsilon_sq_ddv_dx, depsilon_sq_ddv_dy, depsilon_sq_ddv_dz
-    real(dp)                            :: depsilon_sq_ddw_dx, depsilon_sq_ddw_dy
-    real(dp)                            :: cfac
-    real(dp), dimension(:), allocatable :: gxx_o, gsh_o, gyy_o
-    integer                             :: va
-
-    ! Add routine to path
-    call init_routine( routine_name)
-
-    ! Derivative of the effective viscosity with respect to the effective strain rate squared
-    allocate( deta_depsilon_sq( self%mesh%vi1:self%mesh%vi2))
-    call self%p_flow_law%calc_deta_depsilon_sq_vav_a( &
-      self%epsilon_sq_vav_a, C%Glens_flow_law_epsilon_sq_0, deta_depsilon_sq)
-
-    allocate( gxx_o( self%mesh%vi1:self%mesh%vi2))
-    allocate( gsh_o( self%mesh%vi1:self%mesh%vi2))
-    allocate( gyy_o( self%mesh%vi1:self%mesh%vi2))
-    do va = self%mesh%vi1, self%mesh%vi2
-
-      ! Derivatives of the effective strain rate squared with respect to the strain
-      ! rates (same arguments as in calc_effective_viscosity)
-      call self%calc_depsilon_sq_dstrain_rates( &
-        self%du_dx_a( va), self%du_dy_a( va), 0._dp, &
-        self%dv_dx_a( va), self%dv_dy_a( va), 0._dp, &
-        0._dp, 0._dp, &
-        depsilon_sq_ddu_dx, depsilon_sq_ddu_dy, depsilon_sq_ddu_dz, &
-        depsilon_sq_ddv_dx, depsilon_sq_ddv_dy, depsilon_sq_ddv_dz, &
-        depsilon_sq_ddw_dx, depsilon_sq_ddw_dy)
-
-      cfac = max( 0.1_dp, geom%Hi( va)) * deta_depsilon_sq( va)
-
-      ! NOTE: d(eps_sq)/d(du/dy) and d(eps_sq)/d(dv/dx) are identical (both 1/2 (du/dy + dv/dx)),
-      !       so gsh serves as both the du/dy-factor in d N_a/d u_a and the dv/dx-factor in d N_a/d v_a
-      gxx_o( va) = cfac * depsilon_sq_ddu_dx
-      gsh_o( va) = cfac * depsilon_sq_ddu_dy
-      gyy_o( va) = cfac * depsilon_sq_ddv_dy
-
-    end do
-    call vec_double2petsc( self%mesh%pai_V, gxx_o, gxx_vec)
-    call vec_double2petsc( self%mesh%pai_V, gsh_o, gsh_vec)
-    call vec_double2petsc( self%mesh%pai_V, gyy_o, gyy_vec)
-
-    ! Finalise routine path
-    call finalise_routine( routine_name)
-
-  end subroutine calc_viscosity_derivative_factors
+  end subroutine calc_Jacobian
 
   subroutine calc_Jacobian_contribution_N( self, geom, J_N)
     !< The part of the Jacobian's coefficient-derivative term arising from N's own
@@ -160,45 +85,46 @@ contains
     type(tMat),                                      intent(  out) :: J_N
 
     ! Local variables:
-    character(len=*), parameter         :: routine_name = 'calc_Jacobian_contribution_N'
-    type(tMat) :: G_u, G_v, Row_u, Row_v, Auu, Auv, Avu, Avv
-    type(tVec) :: gxx_vec, gsh_vec, gyy_vec, coef_map_u_vec, coef_map_v_vec
-    real(dp), dimension(:), allocatable :: uxx, uyy, uxy, vxx, vyy, vxy
-    real(dp), dimension(:), allocatable :: coef_map_u, coef_map_v
-    integer :: ierr
+    character(len=*), parameter                      :: routine_name = 'calc_Jacobian_contribution_N'
+    real(dp), dimension(self%mesh%ti1:self%mesh%ti2) :: d2u_dx2, d2u_dy2, d2u_dxdy
+    real(dp), dimension(self%mesh%ti1:self%mesh%ti2) :: d2v_dx2, d2v_dy2, d2v_dxdy
+    real(dp), dimension(self%mesh%ti1:self%mesh%ti2) :: coef_map_u, coef_map_v
+    type(tVec)                                       :: coef_map_u_vec, coef_map_v_vec
+    type(tVec)                                       :: gxx_vec, gsh_vec, gyy_vec
+    type(tMat)                                       :: G_u, G_v
+    type(tMat)                                       :: Row_u, Row_v
+    type(tMat)                                       :: Auu, Auv, Avu, Avv
+    integer                                          :: ierr
 
     ! Add routine to path
     call init_routine( routine_name)
 
-    allocate( uxx( self%mesh%ti1:self%mesh%ti2))
-    allocate( vxx( self%mesh%ti1:self%mesh%ti2))
-    allocate( uyy( self%mesh%ti1:self%mesh%ti2))
-    allocate( vyy( self%mesh%ti1:self%mesh%ti2))
-    allocate( uxy( self%mesh%ti1:self%mesh%ti2))
-    allocate( vxy( self%mesh%ti1:self%mesh%ti2))
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dx2_b_b , &
+      self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, d2u_dx2)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dy2_b_b , &
+      self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, d2u_dy2)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dxdy_b_b, &
+      self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, d2u_dxdy)
 
-    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dx2_b_b , self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uxx)
-    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dx2_b_b , self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vxx)
-    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dy2_b_b , self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uyy)
-    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dy2_b_b , self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vyy)
-    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dxdy_b_b, self%mesh%pai_Tri, self%u_vav_b, self%mesh%pai_Tri, uxy)
-    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dxdy_b_b, self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, vxy)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dx2_b_b , &
+      self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, d2v_dx2)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dy2_b_b , &
+      self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, d2v_dy2)
+    call multiply_PETSc_matrix_with_vector( self%mesh%M2_d2dxdy_b_b, &
+      self%mesh%pai_Tri, self%v_vav_b, self%mesh%pai_Tri, d2v_dxdy)
 
-    allocate( coef_map_u( self%mesh%ti1:self%mesh%ti2))
-    allocate( coef_map_v( self%mesh%ti1:self%mesh%ti2))
-
-    coef_map_u = 4._dp*uxx + uyy + 3._dp*vxy
-    coef_map_v = 4._dp*vyy + vxx + 3._dp*uxy
+    coef_map_u = 4._dp*d2u_dx2 + d2u_dy2 + 3._dp*d2v_dxdy
+    coef_map_v = 4._dp*d2v_dy2 + d2v_dx2 + 3._dp*d2u_dxdy
 
     call vec_double2petsc( self%mesh%pai_Tri, coef_map_u, coef_map_u_vec)
     call vec_double2petsc( self%mesh%pai_Tri, coef_map_v, coef_map_v_vec)
 
     call calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
 
-    call combine_diag_scaled( self%mesh%M_ddx_b_a, gxx_vec, 1._dp, G_u)
-    call add_diag_scaled(     G_u, self%mesh%M_ddy_b_a, gsh_vec, 1._dp)
-    call combine_diag_scaled( self%mesh%M_ddx_b_a, gsh_vec, 1._dp, G_v)
-    call add_diag_scaled(     G_v, self%mesh%M_ddy_b_a, gyy_vec, 1._dp)
+    call combine_diag_scaled(  self%mesh%M_ddx_b_a, gxx_vec, 1._dp, G_u)
+    call add_diag_scaled( G_u, self%mesh%M_ddy_b_a, gsh_vec, 1._dp)
+    call combine_diag_scaled(  self%mesh%M_ddx_b_a, gsh_vec, 1._dp, G_v)
+    call add_diag_scaled( G_v, self%mesh%M_ddy_b_a, gyy_vec, 1._dp)
 
     call combine_diag_scaled( self%mesh%M_map_a_b, coef_map_u_vec, 1._dp, Row_u)
     call combine_diag_scaled( self%mesh%M_map_a_b, coef_map_v_vec, 1._dp, Row_v)
@@ -211,11 +137,19 @@ contains
     call self%combine_uv_blocks_interleaved( Auu, Auv, Avu, Avv, J_N)
     call zero_BC_rows_in_jacobian_term( self, J_N)
 
-    call MatDestroy( G_u, ierr); call MatDestroy( G_v, ierr)
-    call MatDestroy( Row_u, ierr); call MatDestroy( Row_v, ierr)
-    call MatDestroy( Auu, ierr); call MatDestroy( Auv, ierr); call MatDestroy( Avu, ierr); call MatDestroy( Avv, ierr)
-    call VecDestroy( gxx_vec, ierr); call VecDestroy( gsh_vec, ierr); call VecDestroy( gyy_vec, ierr)
-    call VecDestroy( coef_map_u_vec, ierr); call VecDestroy( coef_map_v_vec, ierr)
+    call VecDestroy( coef_map_u_vec, ierr)
+    call VecDestroy( coef_map_v_vec, ierr)
+    call VecDestroy( gxx_vec, ierr)
+    call VecDestroy( gsh_vec, ierr)
+    call VecDestroy( gyy_vec, ierr)
+    call MatDestroy( G_u, ierr)
+    call MatDestroy( G_v, ierr)
+    call MatDestroy( Row_u, ierr)
+    call MatDestroy( Row_v, ierr)
+    call MatDestroy( Auu, ierr)
+    call MatDestroy( Auv, ierr)
+    call MatDestroy( Avu, ierr)
+    call MatDestroy( Avv, ierr)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -380,6 +314,78 @@ contains
     call finalise_routine( routine_name)
 
   end subroutine calc_Jacobian_contribution_friction
+
+  subroutine calc_viscosity_derivative_factors( self, geom, gxx_vec, gsh_vec, gyy_vec)
+    !< Per-vertex viscosity-derivative factors g = Hbar * deta/d(eps_sq) * d(eps_sq)/d(strain),
+    !< i.e. the chain rule factors such that d N_a/d u_a = gxx*M_ddx_b_a + gsh*M_ddy_b_a
+    !< and d N_a/d v_a = gsh*M_ddx_b_a + gyy*M_ddy_b_a (see
+    !< SSA_FD_SNES_jacobian_derivation.tex) - shared by
+    !< calc_Jacobian_contribution_N and calc_Jacobian_contribution_N_gradients,
+    !< which both chain through this same d N_a/d{u,v} term.
+    !<
+    !< The factors in the chain come from:
+    !<   - deta/d(eps_sq):          the flow law (calc_deta_depsilon_sq_vav_a; zero where
+    !<                              eta is limited)
+    !<   - d(eps_sq)/d(strain):     the definition of the effective strain rate
+    !<                              (calc_depsilon_sq_dstrain_rates; in the SSA, all
+    !<                              vertical strain rates other than dw/dz are zero)
+    !<   - Hbar = max( 0.1, H):     the SSA's product term N = eta * Hbar
+    !<
+    !< Uses the effective strain rate self%epsilon_sq_vav_a as calculated by
+    !< calc_effective_viscosity for the current velocity solution.
+
+    ! In/output variables:
+    class(type_momentum_balance_solver_SSA_FD_SNES), intent(in   ) :: self
+    class(atype_ice_geometry_model_data),            intent(in   ) :: geom
+    type(tVec),                                      intent(  out) :: gxx_vec, gsh_vec, gyy_vec
+
+    ! Local variables:
+    character(len=*), parameter                      :: routine_name = 'calc_viscosity_derivative_factors'
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: deta_depsilon_sq_vav_a
+    real(dp)                                         :: depsilon_sq_ddu_dx, depsilon_sq_ddu_dy, depsilon_sq_ddu_dz
+    real(dp)                                         :: depsilon_sq_ddv_dx, depsilon_sq_ddv_dy, depsilon_sq_ddv_dz
+    real(dp)                                         :: depsilon_sq_ddw_dx, depsilon_sq_ddw_dy
+    real(dp)                                         :: cfac
+    real(dp), dimension(self%mesh%vi1:self%mesh%vi2) :: gxx_o, gsh_o, gyy_o
+    integer                                          :: vi
+
+    ! Add routine to path
+    call init_routine( routine_name)
+
+    ! Derivative of the effective viscosity with respect to the effective strain rate squared
+    call self%p_flow_law%calc_deta_depsilon_sq_vav_a( &
+      self%epsilon_sq_vav_a, C%Glens_flow_law_epsilon_sq_0, deta_depsilon_sq_vav_a)
+
+    do vi = self%mesh%vi1, self%mesh%vi2
+
+      ! Derivatives of the effective strain rate squared with respect to the strain
+      ! rates (same arguments as in calc_effective_viscosity)
+      call self%calc_depsilon_sq_dstrain_rates( &
+        self%du_dx_a( vi), self%du_dy_a( vi), 0._dp, &
+        self%dv_dx_a( vi), self%dv_dy_a( vi), 0._dp, &
+        0._dp, 0._dp, &
+        depsilon_sq_ddu_dx, depsilon_sq_ddu_dy, depsilon_sq_ddu_dz, &
+        depsilon_sq_ddv_dx, depsilon_sq_ddv_dy, depsilon_sq_ddv_dz, &
+        depsilon_sq_ddw_dx, depsilon_sq_ddw_dy)
+
+      cfac = max( 0.1_dp, geom%Hi( vi)) * deta_depsilon_sq_vav_a( vi)
+
+      ! NOTE: d(eps_sq)/d(du/dy) and d(eps_sq)/d(dv/dx) are identical (both 1/2 (du/dy + dv/dx)),
+      !       so gsh serves as both the du/dy-factor in d N_a/d u_a and the dv/dx-factor in d N_a/d v_a
+      gxx_o( vi) = cfac * depsilon_sq_ddu_dx
+      gsh_o( vi) = cfac * depsilon_sq_ddu_dy
+      gyy_o( vi) = cfac * depsilon_sq_ddv_dy
+
+    end do
+
+    call vec_double2petsc( self%mesh%pai_V, gxx_o, gxx_vec)
+    call vec_double2petsc( self%mesh%pai_V, gsh_o, gsh_vec)
+    call vec_double2petsc( self%mesh%pai_V, gyy_o, gyy_vec)
+
+    ! Finalise routine path
+    call finalise_routine( routine_name)
+
+  end subroutine calc_viscosity_derivative_factors
 
   subroutine zero_BC_rows_in_jacobian_term( self, J)
     !< Zero this rank's boundary/Dirichlet rows of a Jacobian coefficient-derivative

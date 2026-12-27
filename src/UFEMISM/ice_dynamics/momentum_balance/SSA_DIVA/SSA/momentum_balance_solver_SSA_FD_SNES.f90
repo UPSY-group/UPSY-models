@@ -40,7 +40,7 @@ module momentum_balance_solver_SSA_FD_SNES
   ! calc_Jacobian_contribution_N (N's own dependence on the velocity),
   ! calc_Jacobian_contribution_N_gradients (dN/dx, dN/dy's dependence), and
   ! calc_Jacobian_contribution_friction (the sliding law's dependence) - so
-  ! build_SSA_FD_SNES_jacobian_petsc only has to MatAXPY them onto the Picard
+  ! calc_Jacobian only has to MatAXPY them onto the Picard
   ! operator. All of these were checked against earlier, less decomposed
   ! equivalents (agreement at, or within a few times, double-precision machine
   ! epsilon) before being retired; see the plan's "PETSc block-matrix assembly"
@@ -195,13 +195,13 @@ module momentum_balance_solver_SSA_FD_SNES
   ! Interfaces for procedures defined in submodules
   interface
 
-    module subroutine build_SSA_FD_SNES_jacobian_petsc( self, ice, geom, J, uv_buv)
+    module subroutine calc_Jacobian( self, ice, geom, J, uv_buv)
       class(type_momentum_balance_solver_SSA_FD_SNES), intent(in   ) :: self
       class(atype_ice_model_data),                     intent(in   ) :: ice
       class(atype_ice_geometry_model_data),            intent(in   ) :: geom
       type(tMat),                                      intent(  out) :: J
       real(dp), dimension(:), allocatable,             intent(inout) :: uv_buv
-    end subroutine build_SSA_FD_SNES_jacobian_petsc
+    end subroutine calc_Jacobian
 
   end interface
 
@@ -326,7 +326,7 @@ contains
 
     ! Prime the Jacobian matrix and the non-dimensionalised initial guess
     call self%update_SSA_coefficients_from_velocity( ice, geom, flow_law, bed_roughness)
-    call build_SSA_FD_SNES_jacobian_petsc( self, ice, geom, self%A_petsc, uv_buv)
+    call calc_Jacobian( self, ice, geom, self%A_petsc, uv_buv)
     uv_buv = uv_buv / velocity_scale
     call vec_double2petsc( self%pai_buv(), uv_buv, self%sol)
     call VecDuplicate( self%sol, self%res_vec, ierr)
@@ -481,9 +481,9 @@ contains
     end do
 
     ! Recompute coefficients and assemble the analytic Jacobian (already scaled to
-    ! dF_hat/du_hat inside build_SSA_FD_SNES_jacobian_petsc)
+    ! dF_hat/du_hat inside calc_Jacobian)
     call sp%update_SSA_coefficients_from_velocity( sp%p_ice, sp%p_geom, sp%p_flow_law, sp%p_bed_roughness)
-    call build_SSA_FD_SNES_jacobian_petsc( sp, sp%p_ice, sp%p_geom, J_new, uv_pack)
+    call calc_Jacobian( sp, sp%p_ice, sp%p_geom, J_new, uv_pack)
     call MatCopy( J_new, Amat_p, DIFFERENT_NONZERO_PATTERN, ierr)
     call MatDestroy( J_new, ierr)
 

@@ -292,8 +292,8 @@ contains
     allocate( self%basal_friction_coefficient_b( self%mesh%ti1:self%mesh%ti2), source = 0._dp)
     allocate( self%tau_dx_b(                     self%mesh%ti1:self%mesh%ti2), source = 0._dp)
     allocate( self%tau_dy_b(                     self%mesh%ti1:self%mesh%ti2), source = 0._dp)
-    allocate( self%u_vav_b_prev(                 self%mesh%nTri             ), source = 0._dp)
-    allocate( self%v_vav_b_prev(                 self%mesh%nTri             ), source = 0._dp)
+    allocate( self%u_vav_b_prev(                 self%mesh%ti1:self%mesh%ti2), source = 0._dp)
+    allocate( self%v_vav_b_prev(                 self%mesh%ti1:self%mesh%ti2), source = 0._dp)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
@@ -393,8 +393,8 @@ contains
     call reallocate_bounds( self%basal_friction_coefficient_b, mesh_new%ti1, mesh_new%ti2)
     call reallocate_bounds( self%tau_dx_b                    , mesh_new%ti1, mesh_new%ti2)
     call reallocate_bounds( self%tau_dy_b                    , mesh_new%ti1, mesh_new%ti2)
-    call reallocate_clean ( self%u_vav_b_prev                , mesh_new%nTri             )
-    call reallocate_clean ( self%v_vav_b_prev                , mesh_new%nTri             )
+    call reallocate_bounds( self%u_vav_b_prev                , mesh_new%ti1, mesh_new%ti2)
+    call reallocate_bounds( self%v_vav_b_prev                , mesh_new%ti1, mesh_new%ti2)
 
     ! Finalise routine path
     call finalise_routine( routine_name)
